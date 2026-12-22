@@ -152,8 +152,8 @@
 
   // Between stages: something good and something bad, in that order
   var UPGRADES = [
-    { id: "fingers", label: "More fingers", detail: "Every splash gets the post next door too. Each blob takes twice as long to load.",
-      apply: function (m) { m.reach = 0.5; m.reload *= 2; } },
+    { id: "fingers", label: "More fingers", detail: "Every splash gets the post next door too. Each blob takes half as long again to load.",
+      apply: function (m) { m.reach = 0.5; m.reload *= 1.5; } },
     { id: "bots", label: "Bot farm", detail: function () { return (touching() ? "Tap Bots" : "Press B") + " for ten seconds of double engagement, once a stage. Targets go up a tenth."; },
       apply: function (m) { m.bots = true; m.target *= 1.1; } },
     { id: "bait", label: "Engagement bait", detail: "Slopped posts keep paying for five seconds more. Fewer real people post.",
@@ -1555,9 +1555,9 @@
     var score = Math.round(run.score);
     var rec = shell.record(score);
     var rank, heading, line, what;
-    // The heading says how it went against the target, in a few words: it
-    // has to sit on one line on a phone's square screen, over two lines of
-    // joke. How much of the feed is slop goes in the numbers.
+    // The heading says how it went against the target, in few enough words to
+    // sit on one line on a phone. How much of the feed is slop goes in the
+    // numbers.
     var target = targetFor(stage), diff = Math.round(run.stageScore) - target, by = fmt(Math.abs(diff));
     var reachedAt = "stage " + (run.reached + 1);
     if (why === "approved") {
@@ -1676,6 +1676,7 @@
       hintNow = { x: L.pivot.x + 2, y: L.pivot.y - 17, word: touching() ? "Tap Bots" : "Bots: press B" };
     }
   }
+
   // The target and the clock decide the round, so each gets a ring once a
   // visit, a moment after the first real post pays: a dashed paper ring round
   // it and a word under it. One at a time, and the clock's follows the
