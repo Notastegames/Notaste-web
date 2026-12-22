@@ -1219,9 +1219,10 @@
     startEngine();
     paintHud();
     noticed = false;
-    // On a small phone the screen can start below the fold, with the touch
-    // buttons off the bottom, and a page can't be scrolled by the screen once
-    // the race is on: bring all of it into view (a kit gap)
+    // Racing again after leaving full-window on a small phone, the screen can
+    // be partly off the page, with the touch buttons off the bottom, and a page
+    // can't be scrolled by the screen once the race is on: bring all of it into
+    // view (a kit gap)
     if (root.classList.contains("kit-touching") && !N.flags.clip) {
       var scr = root.closest(".screen") || root, box = scr.getBoundingClientRect();
       if (box.top < 0 || box.bottom > window.innerHeight) scr.scrollIntoView({ block: "center", behavior: shell.reduceMotion ? "auto" : "smooth" });
@@ -1229,8 +1230,8 @@
   }
 
   // The notice goes up with the countdown, so it's read before Go, and comes
-  // down soon after it (a little later the first time), since on a phone it
-  // sits over your kart. Filming a clip, it's only the title, gone by Go.
+  // down soon after it (a little later the first time), since on a small phone
+  // it sits over your kart. Filming a clip, it's only the title, gone by Go.
   var noticed = false, briefed = false;
   function notice() {
     var go = 250 + 3 * (shell.reduceMotion ? 650 : 700);   // when the kit's countdown says Go
@@ -1363,9 +1364,9 @@
   // the car. Beaten, you also hear from whoever won, in their own conviction.
   var LINES = [
     "The car did not enjoy it. Nobody asked the car.",
-    "Second. The car is being kept in overnight for observation.",
-    "Third. The car's family has been informed.",
-    "Last. The car has asked for some time apart."
+    "The car is being kept in overnight for observation.",
+    "The car's family has been informed.",
+    "The car has asked for some time apart."
   ];
   var WINNERS = {
     Gaz: ["Gaz won. He'd like it noted that he pays road tax.", "Gaz won. He says it was his road anyway."],
@@ -1439,8 +1440,12 @@
   // ---------------------------------------------------------------------------
   // Drawing
   // ---------------------------------------------------------------------------
+  var TEXT = 1;                      // how much bigger the words over the race are: see resize
   function resize(w, h, dpr) {
     W = w; H = h; DPR = dpr;
+    // a big screen (an iPad filling its window, a laptop gone full screen) is
+    // read at arm's length
+    TEXT = Math.min(w, h) >= 640 ? 1.25 : 1;
     ctx = shell ? shell.canvas.getContext("2d") : root.querySelector("canvas").getContext("2d");
     patterns = null;
     mini = null;
@@ -1957,10 +1962,11 @@
     if (player.spin > 0) want = speed > 30 ? Math.atan2(player.vy, player.vx) : camA;
     camA += wrapAngle(want - camA) * (dt ? Math.min(1, dt * 5) : 1);
     var fx = Math.cos(camA), fy = Math.sin(camA);
-    // A phone held upright in full window is mostly height: the camera goes
-    // up a little and in a little, so more of that height is road, not sky
+    // A screen held upright is mostly height: the camera goes up (an iPad a
+    // little, a phone more) and on a phone in a little, so more of that height
+    // is road, not sky, and whoever's ahead shows over your cap
     var tall = H > W * 1.5;
-    var camH = CAM_H * (1 + clamp(H / W - 1.3, 0, 0.9));
+    var camH = CAM_H * (1 + clamp(Math.max((H / W - 1) * 0.6, H / W - 1.3), 0, 0.9));
     var f = Math.min(W * (tall ? 0.95 : 0.85), H * 0.95) * (1 - Math.min(1, speed / MAX) * 0.1) * (player.boost > 0 ? 0.9 : 1);
     // your kart sits low on screen, but clear of the touch buttons when they're showing
     var kartAt = root.classList.contains("kit-touching") ? (tall ? 0.74 : H > W * 1.3 ? 0.7 : 0.66) : (tall ? 0.78 : 0.8);
@@ -2097,8 +2103,8 @@
     }
     if (!a) return null;
     // the word sits beyond the arrow's tail; keep it on the screen
-    var size = 13, tw = a.word.length * size * 0.5 + 8;
-    var len = 22;
+    var size = 13 * TEXT, tw = a.word.length * size * 0.5 + 8;
+    var len = 22 * TEXT;
     if (a.dir === "down") a.box = { x: a.x - tw / 2, y: a.y - len - size - 6, w: tw, h: len + size + 6 };
     else if (a.dir === "up") a.box = { x: a.x - tw / 2, y: a.y, w: tw, h: len + size + 6 };
     else a.box = { x: a.x - len - tw, y: a.y - size - 14, w: len + tw, h: size + 28 };
@@ -2112,7 +2118,7 @@
 
   function drawPointer(c, a) {
     var bob = shell.reduceMotion ? 0 : Math.abs(Math.sin(raceTime * 5)) * 5;
-    var s = a.len;
+    var s = a.len, u = s / 22;
     c.save();
     c.setTransform(DPR, 0, 0, DPR, 0, 0);
     c.translate(a.x, a.y);
@@ -2132,7 +2138,7 @@
     // the arrow, its tip at the origin
     c.rotate(ang);
     c.beginPath();
-    c.moveTo(-5, -s); c.lineTo(5, -s); c.lineTo(5, -11); c.lineTo(11, -11); c.lineTo(0, 0); c.lineTo(-11, -11); c.lineTo(-5, -11);
+    c.moveTo(-5 * u, -s); c.lineTo(5 * u, -s); c.lineTo(5 * u, -11 * u); c.lineTo(11 * u, -11 * u); c.lineTo(0, 0); c.lineTo(-11 * u, -11 * u); c.lineTo(-5 * u, -11 * u);
     c.closePath();
     c.fillStyle = T.paper;
     c.fill();
@@ -2146,10 +2152,10 @@
   }
 
   // A speech bubble over a driver's head: paper, ink outline, a tail, capitals.
-  // Never under 12px. It moves to the nearest clear spot beside, above or
-  // below whatever's in the way (the HUD, a touch button, a stamp, another
-  // bubble), with the tail still pointing at the speaker, and waits if there
-  // isn't one.
+  // Never under 12px, or 15px on a big screen. It moves to the nearest clear
+  // spot beside, above or below whatever's in the way (the HUD, a touch button,
+  // a stamp, another bubble), with the tail still pointing at the speaker, and
+  // waits if there isn't one.
   // Somebody right behind you is out of sight, so theirs comes up from the
   // bottom edge instead, with their name on it: under your kart, clear of the
   // minimap and the touch buttons, one at a time, and not while the notice is
@@ -2160,7 +2166,7 @@
     var astern = sp.astern = !at || at.depth < CAM_D - (sp.astern ? 8 : 28);
     if (astern ? placed.astern || cardBox[2] || Math.hypot(k.x - player.x, k.y - player.y) > 420
                : at.depth > 900 || at.x < -80 || at.x > W + 80) { sp.shown = ""; return; }
-    var size = clamp((astern ? view.f / CAM_D : at.s) * 3.6, 12, 17);
+    var size = clamp((astern ? view.f / CAM_D : at.s) * 3.6, 12 * TEXT, 17 * TEXT);
     c.font = size + "px " + T.display;
     var words = sp.text.toUpperCase().split(" "), lines = [""];
     words.forEach(function (w) {
@@ -2169,7 +2175,7 @@
     });
     var tw = 0;
     lines.forEach(function (l) { tw = Math.max(tw, c.measureText(l).width); });
-    var pad = size * 0.55, lh = size * 1.02, name = astern ? 14 : 0;
+    var pad = size * 0.55, lh = size * 1.02, name = astern ? 14 * TEXT : 0;
     var bw = tw + pad * 2, bh = lines.length * lh + pad * 1.4 + name;
     var bx, by, point;
     if (astern) {
@@ -2236,7 +2242,7 @@
     lines.forEach(function (l, i) { c.fillText(l, bx + bw / 2, by + name + pad * 0.8 + i * lh); });
     if (astern) {
       c.fillStyle = T.red;
-      c.font = "12px " + T.display;
+      c.font = 12 * TEXT + "px " + T.display;
       c.fillText(k.name.toUpperCase(), bx + bw / 2, by + pad * 0.8);
     }
     c.globalAlpha = 1;
@@ -2665,6 +2671,7 @@
       touch: "It accelerates by itself. Steer on the left. Gas and brake on the right."
     },
     againLabel: "Race again",
+    fullOnTouch: true,  // in a phone's square the notice, the bubbles and the buttons land on the karts
     smallCallouts: true,
     callouts: "high",   // in the HUD's row on the sky, not over the road ahead
     countIn: true,      // back from a pause: 3, 2, 1, Go, not straight into a corner
