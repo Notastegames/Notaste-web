@@ -1,7 +1,7 @@
 // Just the Recipe: the cast, drawn in code.
 //
-// The hand (you), the site's chef mascot, the newsletter cat, the author's
-// family in their photos, and the things the adverts are selling. All of it
+// The hand (you), the site's chef mascot, the newsletter cat, the author and
+// the family, and the things the adverts are selling. All of it
 // is the house cut-out style (DESIGN.md, section 7): ink outline first, flat
 // fill, the four inks, halftone for shade. The people are round heads with no
 // neck, oval eyes, furious eyebrows, a frown and a second chin, and one thing
@@ -478,6 +478,35 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Anyone at all, from the shoulders up: the family and the author are what's
+  // on their heads and the colour of their tops. The kids come as a pair.
+  // o: { look, mood }, as for a head; paws, for the cat
+  // ---------------------------------------------------------------------------
+  var PEOPLE = {
+    nan: { top: "red", hat: "perm" },
+    keith: { top: "ink", hat: "flatcap", tache: true },
+    author: { top: "paper", hat: "bun" },
+    grandad: { top: "red", hat: "bald" }
+  };
+  function person(c, who, x, y, r, o) {
+    o = o || {};
+    if (who === "chef") chef(c, x, y, r, o);
+    else if (who === "cat") cat(c, x, y, r, o);
+    else if (who === "kids") {
+      [-1, 1].forEach(function (s) {
+        var kx = x + s * r * 0.95, ky = y + r * 0.35, kr = r * 0.72;
+        shoulders(c, kx, ky, kr, s < 0 ? T.paper : T.ink);
+        // one of them does the talking
+        head(c, kx, ky, kr, { hat: "cap", capColour: s < 0 ? T.red : T.paper, look: [-s * 0.6, 0], mood: s < 0 ? o.mood : null });
+      });
+    } else {
+      var p = PEOPLE[who];
+      shoulders(c, x, y, r, T[p.top]);
+      head(c, x, y, r, { hat: p.hat, tache: p.tache, look: o.look, mood: o.mood });
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // Things: the dish at the top of each page, and what the adverts sell
   // ---------------------------------------------------------------------------
   function steam(c, x, y, h, w) {
@@ -698,6 +727,29 @@
       c.stroke();
       [-0.35, 0.25, 0.8].forEach(function (k) { seg(c, [[x + k * r, y - r * 0.36], [x + k * r, y + r * 0.06]], w * 0.6); });
       blob(c, x - r * 0.62, y - r * 0.55, r * 0.34, r * 0.18, T.paper, w);
+    } else if (kind === "book") {
+      // the book of the website: a fat one, with the chef on the front
+      rrect(c, x - r * 0.62, y - r * 0.98, r * 1.44, r * 1.96, r * 0.06);
+      c.fillStyle = T.paper;
+      c.fill();
+      ink(c, w);
+      c.stroke();
+      [0.7, 0.76].forEach(function (k) { seg(c, [[x + k * r, y - r * 0.9], [x + k * r, y + r * 0.9]], w * 0.4); });
+      rrect(c, x - r * 0.78, y - r * 0.98, r * 1.42, r * 1.96, r * 0.08);
+      c.fillStyle = T.red;
+      c.fill();
+      ink(c, w);
+      c.stroke();
+      c.fillStyle = T.ink;
+      c.fillRect(x - r * 0.78, y - r * 0.98, r * 0.2, r * 1.96);
+      blob(c, x + r * 0.02, y + r * 0.2, r * 0.5, r * 0.5, T.paper, w);
+      head(c, x + r * 0.02, y + r * 0.28, r * 0.32, { hat: "toque", tache: true });
+      // the title, which is mostly his name
+      [[-0.76, 0.46], [-0.62, 0.3]].forEach(function (l) {
+        rrect(c, x + r * 0.02 - l[1] * r, y + l[0] * r, l[1] * 2 * r, r * 0.08, r * 0.03);
+        c.fillStyle = T.paper;
+        c.fill();
+      });
     } else {
       // a spoon
       c.save();
@@ -721,9 +773,10 @@
 
   // ---------------------------------------------------------------------------
   // A family photo: who's in it, inside a box x, y, w, h (the picture part of
-  // the frame). Returns where their head is, for speech bubbles.
+  // the frame), and what they're holding. o: { look, mood, food }
   // ---------------------------------------------------------------------------
-  function photo(c, who, x, y, w, h, look, food) {
+  function photo(c, who, x, y, w, h, o) {
+    o = o || {};
     c.save();
     c.beginPath();
     c.rect(x, y, w, h);
@@ -734,20 +787,17 @@
     c.fillStyle = dots(c, T.ink, true);
     c.fillRect(x, y + h * 0.55, w, h * 0.45);
     var cx = x + w / 2, r = Math.min(w, h) * 0.24, cy = y + h * 0.5;
-    var at = { x: cx, y: cy - r };
-    var lk = look || [0, 0];
+    if (who === "dog") dog(c, cx, cy + r * 0.2, r * 1.15);
+    else if (who === "oven") dish(c, "oven", cx, cy + r * 0.2, r * 1.5);
+    else if (who === "cake") dish(c, "cake", cx, cy + r * 0.35, r * 1.5);
+    else person(c, who, cx, cy, r, o);
     if (who === "nan") {
-      shoulders(c, cx, cy, r, T.red);
-      head(c, cx, cy, r, { hat: "perm", look: lk });
       // a wooden spoon, held like a sceptre
       seg(c, [[cx + r * 1.3, cy + r * 2], [cx + r * 1.55, cy - r * 0.3]], r * 0.34);
       seg(c, [[cx + r * 1.3, cy + r * 2], [cx + r * 1.55, cy - r * 0.3]], r * 0.16, T.paper);
       blob(c, cx + r * 1.58, cy - r * 0.55, r * 0.22, r * 0.34, T.paper, r * 0.12);
       mitten(c, cx + r * 1.36, cy + r * 1.1, r * 0.3);
-      at.y = cy - r * 1.3;
     } else if (who === "keith") {
-      shoulders(c, cx, cy, r, T.ink);
-      head(c, cx, cy, r, { hat: "flatcap", tache: true, look: lk });
       // arms folded: not a soup man
       rrect(c, cx - r * 1.1, cy + r * 1.35, r * 2.2, r * 0.5, r * 0.25);
       c.fillStyle = T.ink;
@@ -756,32 +806,11 @@
       c.stroke();
       mitten(c, cx - r * 0.75, cy + r * 1.55, r * 0.28);
       mitten(c, cx + r * 0.75, cy + r * 1.55, r * 0.28);
-    } else if (who === "dog") {
-      dog(c, cx, cy + r * 0.2, r * 1.15);
-    } else if (who === "me") {
-      shoulders(c, cx, cy, r, T.paper);
-      head(c, cx, cy, r, { hat: "bun", look: lk });
-      dish(c, food || "soup", cx + r * 1.2, cy + r * 1.35, r * 0.6);
+    } else if (who === "author") {
+      dish(c, o.food || "soup", cx + r * 1.2, cy + r * 1.35, r * 0.6);
       mitten(c, cx + r * 0.6, cy + r * 1.6, r * 0.28);
-      at.y = cy - r * 1.3;
-    } else if (who === "kids") {
-      [-1, 1].forEach(function (s) {
-        var kx = cx + s * r * 0.95, ky = cy + r * 0.35, kr = r * 0.72;
-        shoulders(c, kx, ky, kr, s < 0 ? T.paper : T.ink);
-        head(c, kx, ky, kr, { hat: "cap", capColour: s < 0 ? T.red : T.paper, look: [-s * 0.6, 0] });
-      });
-    } else if (who === "grandad") {
-      shoulders(c, cx, cy, r, T.red);
-      head(c, cx, cy, r, { hat: "bald", look: lk });
-    } else if (who === "oven") {
-      dish(c, "oven", cx, cy + r * 0.2, r * 1.5);
-      at = null;
-    } else if (who === "cake") {
-      dish(c, "cake", cx, cy + r * 0.35, r * 1.5);
-      at = null;
     }
     c.restore();
-    return at;
   }
 
   window.RecipeCast = {
@@ -796,6 +825,7 @@
     chef: chef,
     cat: cat,
     dog: dog,
+    person: person,
     dish: dish,
     product: product,
     photo: photo,

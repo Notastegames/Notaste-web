@@ -15,11 +15,11 @@
 // the life story you skipped. Nothing kills you. Everything costs time.
 //
 // What's in the way, and what to do about it:
-// - The life story. Paragraphs, family photos and pull quotes, with white
-//   space wandering down between them. On the words you wade (about a third of
-//   the speed) and the words you touch light up in rust, read; in the white
-//   space you skim at full speed. The share of story you didn't wade through
-//   is "Skipped".
+// - The life story. Paragraphs, family photos and headings, with white space
+//   wandering down between them. On the words you wade (about a third of the
+//   speed) and the words you touch light up in rust, read; in the white space
+//   you skim at full speed. The share of story you didn't wade through is
+//   "Skipped". The author reads the headings out as you go past.
 // - Cookie banners, stretched across the whole page. Your fingertip stops at
 //   their row of buttons. Accept all is huge and lets you through, but it
 //   sends an advert straight after you and more on the next page. Manage
@@ -45,13 +45,17 @@
 //   the next banner or advert, and adverts load as you arrive. On pudding,
 //   some of them are adverts with a tiny Ad tag.
 //
-// Three courses, each a longer page, each announced with a notice:
+// Three courses, each a longer page, each announced with a notice, and each a
+// joke with the punchline on the recipe card at the bottom:
 // - Starter, Nan's tomato soup: the life story, cookie banners, Jump to recipe.
-// - Main, an easy weeknight lasagne: newsletter pop-ups and adverts.
+//   The recipe is a tin.
+// - Main, an easy weeknight lasagne: newsletter pop-ups and adverts. The
+//   recipe is three more recipes, each with a page of its own.
 // - Pudding, a very simple sponge: autoplay videos, fake Jump buttons, a banner
-//   that hides Reject all under Manage, pop-ups that follow you.
-// Each page ends with the recipe card: a few ingredients and one line of
-// method. Reaching it is "Recipe: found". Between courses you get a stamp for
+//   that hides Reject all under Manage, pop-ups that follow you. The recipe
+//   doesn't say how much. That's in the book.
+// Reaching the card is "Recipe: found", and whoever's had enough looks over
+// the top of it and has the last word. Between courses you get a stamp for
 // that page and pick one of three settings, each with a catch: Reader mode,
 // an Ad blocker, Accept all forever, Faster scrolling, Mute all tabs.
 // A page that takes too long times out ("Session expired"), which ends the
@@ -59,11 +63,12 @@
 //
 // The cast, in the house cut-out style (cast.js): the site's chef mascot
 // (toque, curly moustache), who presents the cookie banners and stars in the
-// autoplay videos; the newsletter cat, holding on to its pop-up; and the
-// author's family in the photos, who complain as you skip them: Nan (a perm),
-// Uncle Keith (flat cap and moustache), the kids (backwards caps), Grandad,
-// the author (a bun) and Biscuit the dog. The satire is aimed at the advert
-// web wrapped round the recipe, never at the cook or the family.
+// autoplay videos; the newsletter cat, holding on to its pop-up; the author (a
+// bun), who reads her life story out while you skip it; and her family in the
+// photos, who complain as you do: Nan (a perm), Uncle Keith (flat cap and
+// moustache), the kids (backwards caps), Grandad and Biscuit the dog. The
+// satire is aimed at the advert web wrapped round the recipe. She only goes on
+// because it pays her by the scroll, and she says so.
 //
 // Built on the shared kit (/games/kit/kit.js). page.js builds the pages and
 // holds the words; cast.js draws the characters; this file is the game.
@@ -73,6 +78,7 @@
   var N = window.Notaste, PG = window.RecipePage, CA = window.RecipeCast;
   var root = document.getElementById("game-root");
   if (!N || !PG || !CA || !root) return;
+  var VOICE_DIR = ((document.currentScript && document.currentScript.src) || "/games/just-the-recipe/recipe.js").replace(/recipe\.js(\?.*)?$/, "voice/");
 
   var params = new URLSearchParams(window.location.search);
   var AUTO = N.flags.autopilot;
@@ -91,7 +97,7 @@
   // see about the same amount of page.
   // ---------------------------------------------------------------------------
   var VIEW_W = 106, VIEW_H = 112;
-  var START = 36;                // where the fingertip starts on every page (the page's top sits under the HUD)
+  var START = 28;                // where the fingertip starts on every page (the page's top sits under the HUD)
   var TIP = 1.8;                 // half the width of the fingertip
   var HAND_SPEED = 100;          // keys and pad, units a second
   var AIM_SPEED = 320;           // mouse and finger
@@ -113,6 +119,8 @@
   var VIDEO_LIFE = 11;           // seconds before it gives up
   var MANAGE_WAIT = 1.7;         // loading your preferences
   var TAB_TIME = 1.8;            // the new tab an advert opens
+  var READ_FROM = 34, READ_TO = -22;   // where a heading is, from the fingertip, when the author starts reading it out
+  var PATIENCE = 2;              // the longest an answer waits for someone else to finish talking, in seconds
   // time against par: approved (1:48 for the meal, earned on a good run), then
   // pending review (to about 2:13), not approved (to about 2:46), then rejected
   var LADDER = [1, 1.23, 1.54];
@@ -132,19 +140,21 @@
   };
   var OFFERS = [["reader", "adblock", "forever", "fast"], ["reader", "adblock", "forever", "fast", "mute"]];
 
+  // The results: all three punchlines, and how long they took you
   var RANKS = [
-    { line: "Three recipes, hardly a word of anyone's childhood. Nan has been informed." },
-    { line: "You got all three recipes. You also know what the author did in Tuscany." },
-    { line: "Dinner is very late. You know a lot about the author's kitchen tiles." },
-    { line: "By the time you reached the pudding, it was breakfast." }
+    { line: "One tin of soup, three more recipes and an advert for a book. Worth it." },
+    { line: "A tin of soup, three more recipes and an advert for a book. And you know about the tiles." },
+    { line: "A tin of soup, three more recipes and an advert for a book. Dinner is very late." },
+    { line: "A tin of soup, three more recipes and an advert for a book. It's breakfast now." }
   ];
   // Between courses, by how that page went (pudding has the results screen
-  // instead). The heading says what was found and how long it took.
+  // instead). The heading says what was found and how long it took. Two lines
+  // where it depends which way the story was told.
   var CLEARED = [
-    ["Nan's childhood went largely unread.", "You skipped Italy. All of it."],
-    ["You know about the tiles now.", "You've seen the oven. From the front."],
-    ["It's gone cold.", "The kids have had toast."],
-    ["The soup has been reheated twice.", "It's tomorrow."]
+    ["It was a tin. You read almost none of it.", ["It's in three other recipes. At least you missed Italy.", "It's in three other recipes. At least you missed the oven."]],
+    ["It was a tin. You know about the tiles now.", "It's in three other recipes. They're longer."],
+    ["It was a tin. It's gone cold.", "It's in three other recipes. The kids have had toast."],
+    ["It was a tin. You could have just opened it.", "It's in three other recipes. It's tomorrow."]
   ];
 
   // ---------------------------------------------------------------------------
@@ -158,13 +168,24 @@
   var prevAct = false, autoCd = 0;
   var bubbles = [], fx = [], shake = 0, clock = 0;
   var hint = null, noticed = false, hudEls = null, talkWait = 0, mumble = 0, jingle = 0;
+  // which way the next life story gets told: the first way on a first visit,
+  // then turn about
+  var telling = 0;
+  try { if (localStorage.getItem("notaste.just-the-recipe.played")) telling = Math.random() < 0.5 ? 0 : 1; } catch (e) {}
   var verdict = null;   // the last click's result, for the edge flash: { ok, born }
   var tapAt = null;     // where a finger tapped (touch), and
   var clickAt = null;   // where the mouse clicked: both go to tapped()
   var armed = null;     // where the hand's headed: a button or Jump tapped or clicked on its way up, or a spot tapped
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
-  function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
+  // Off a shuffled pile, so nobody repeats themselves until they've run out of
+  // things to say, or does it twice in a row even then
+  function deal(list) {
+    if (!list.pile || !list.pile.length) list.pile = list.slice();
+    var i = Math.floor(Math.random() * list.pile.length);
+    if (list.pile[i] === list.last) i = (i + 1) % list.pile.length;
+    return (list.last = list.pile.splice(i, 1)[0]);
+  }
   function pct(n) { return Math.round(n * 100) + "%"; }
   function ease(t) { t = clamp(t, 0, 1); return 1 - (1 - t) * (1 - t); }
 
@@ -177,6 +198,10 @@
     run = {
       time: 0, read: 0, total: 0, accepted: 0, rejected: 0, closed: 0, dodged: 0, clicked: 0, jumps: 0,
       owed: 0, times: [], picked: [], expired: false, hints: 0,
+      // the same in today's run for everyone: how the story's told, and the
+      // cookie banners, in the order they'll come up
+      telling: sh.daily ? Math.floor(N.seeded(sh.seed + 31337)() * 2) : telling++ % 2,
+      banners: PG.bannerPile(N.seeded(sh.seed + 15485863)),
       mods: { speed: 1, warn: 1, videoLife: 1, reader: false, adblock: false, forever: false },
       knows: { reject: false, close: false, video: false, jump: false, gap: false, round: false }
     };
@@ -188,17 +213,21 @@
     // each page has its own seeds, taken from the round's (today's, in today's
     // run): one for the layout, which no choice touches, and one for what
     // the choices add to it (page.js, build)
-    var page = PG.build(n, N.seeded(shell.seed + (n + 1) * 7919), N.seeded(shell.seed + (n + 1) * 7919 + 524287), run.mods, run.owed);
+    var page = PG.build(n, N.seeded(shell.seed + (n + 1) * 7919), N.seeded(shell.seed + (n + 1) * 7919 + 524287),
+                        run.mods, run.owed, run.telling, run.banners);
     run.owed = 0;
     G = {
       n: n, def: def, items: page.items, triggers: page.triggers, len: page.len, storyTotal: page.storyTotal,
       recipe: page.items[page.items.length - 1], read: 0, scroll: START, v: 0, clock: 0,
       popups: [], video: null, tab: null, jump: null, blocked: null, blockT: 0, wade: false, wadeT: 0, skimT: 0,
-      calls: {}, over: false, endT: 0, hover: null, warned: false, caught: {}
+      calls: {}, over: false, endT: 0, hover: null, warned: false, caught: {},
+      reading: null, last: null
     };
     hand.x = 50; hand.kv = 0; hand.press = 0; hand.squash = 0;
     prevAct = true;
     bubbles = []; fx = [];
+    leaner = null;
+    waiting = null;
     noticed = false;
     hint = null;
     tapAt = null;
@@ -388,6 +417,8 @@
     G.hover = hovering();
     pickHint(dt);
     tickTags(dt);
+    takeTurns();
+    narrate();
     chatter(dt);
     noises(dt);
 
@@ -436,7 +467,7 @@
       else if (p.kind === "confirm") { var no = sureBox(p).no; if (x >= no[0] && x <= no[1]) takeMeBack(p); }
       else {
         judge(false, hand.x, "Find the X");
-        if (p.kind === "news" && Math.random() < 0.5) say(catAnchor(p), pick(SAY.catWrong));
+        if (p.kind === "news" && Math.random() < 0.5) say(catAnchor(p), "cat", SAY.cat.wrong);
       }
       return;
     }
@@ -464,7 +495,6 @@
   }
 
   function clickButton(b, btn) {
-    var anchor = chefAnchor(b);
     var mid = (btn.x0 + btn.x1) / 2;
     if (btn.type === "reject") {
       b.state = "gone"; b.t = 0;
@@ -474,7 +504,7 @@
       metersNext();
       if (!once("reject", "Cookies: rejected")) shell.sound.stamp();
       puff(hand.x, HY + 2);
-      if (Math.random() < 0.6) say(anchor, pick(SAY.chefRejected));
+      say(leanIn("chef"), "chef", SAY.chef.rejected, { wait: PATIENCE });
     } else if (btn.type === "accept" || btn.type === "confirm") {
       b.state = "gone"; b.t = 0;
       run.accepted++;
@@ -483,12 +513,12 @@
       missed();
       metersNext();
       shell.callout(btn.type === "confirm" ? "Choices: confirmed. All of them" : "Cookies: accepted. All of them", { tilt: 4 });
-      say(anchor, pick(SAY.chefAccepted));
+      say(leanIn("chef"), "chef", SAY.chef.accepted, { wait: PATIENCE });
       puff(hand.x, HY + 2);
       // an advert, straight away, right where you're heading
       var at = Math.max(b.y + b.h + 2, G.scroll + 30);
       var w = 58, x0 = clamp(hand.x - w / 2, 0, 100 - w);
-      var ad = { kind: "advert", y: at, h: PG.PH, loaded: false, art: "pan", head: "Thank you for accepting",
+      var ad = { kind: "advert", y: at, h: PG.PH, loaded: false, art: "pan", head: PG.THANKS[Math.min(run.accepted, PG.THANKS.length) - 1],
                  x0: x0, x1: x0 + w, full: 24, load: 26, pop: 1 };
       shove(at, PG.PH + 6, null);
       insert(ad);
@@ -496,17 +526,18 @@
       // Manage is the way in on the banner that hides Reject all; anywhere
       // else it's a wait you didn't need
       var hidden = !b.buttons.some(function (k) { return k.type === "reject"; });
-      judge(hidden, mid, hidden ? "Reject all is in here" : "Please wait");
+      // (the word goes under the buttons' row, which is busy loading)
+      judge(hidden, mid, hidden ? "Reject all is in here" : "Please wait", 9);
       if (!hidden) missed();
       b.state = "wait"; b.t = 0;
       once("manage", "Preferences: loading", { tilt: -3 });
-      say(anchor, pick(SAY.chefManage));
+      say(chefAnchor(b), "chef", SAY.chef.manage, { wait: 1, still: function () { return b.state === "wait"; } });
       shell.sound.tone(300, 0.3, { type: "triangle", slide: 220, vol: 0.08 });
     }
   }
 
   function newTab(what) {
-    G.tab = { t: 0, life: TAB_TIME, ad: pick(PG.TABS), what: what };
+    G.tab = { t: 0, life: TAB_TIME, ad: deal(PG.TABS), what: what };
     run.clicked++;
     judge(false, hand.x, null);
     shell.callout("Advert: clicked", { tilt: 3 });
@@ -528,7 +559,14 @@
       if (it.kind === "banner" && it.state !== "gone") { to = it.y + it.row - 16; at = it; break; }
       if ((it.kind === "advert" && !it.behind && !run.mods.adblock) || it.kind === "video" || it.kind === "recipe") { to = it.y - 16; at = it; break; }
     }
-    G.jump = { from: G.scroll, to: Math.max(G.scroll + 4, to), at: at };
+    // the one thing that does cut the author off, and she minds (endJump)
+    var mid = G.reading && G.reading.stop == null && saidSoFar(G.reading) < 0.9;
+    if (mid) {
+      G.reading.stop = saidSoFar(G.reading);
+      N.sound.hush();
+      quietAt = 0;
+    }
+    G.jump = { from: G.scroll, to: Math.max(G.scroll + 4, to), at: at, cut: mid };
     shell.sound.tone(260, 0.35, { type: "sawtooth", slide: 1300, vol: 0.08 });
     shell.sound.whoosh();
   }
@@ -539,6 +577,10 @@
   // jump has its whoosh.
   function endJump(hit) {
     var d = G.scroll - G.jump.from, at = G.jump.at;
+    if (!G.calls.cut && (G.jump.cut || d > 40)) {
+      G.calls.cut = true;
+      say(leanIn("author"), "author", G.jump.cut ? SAY.author.cut[0] : SAY.author.cut);
+    }
     G.jump = null;
     var opts = { tilt: -4, sound: false };
     if (hit) { if (hit.kind === "advert") shell.callout("Jumped. Into an advert", opts); return; }
@@ -577,10 +619,10 @@
   function spawnPopup(tr) {
     var w = tr.kind === "adblock" ? 92 : POP_W;
     var p = { kind: tr.kind, w: w, cx: clamp(hand.x, w / 2 + 1, 99 - w / 2), side: hand.x < 50 ? 1 : -1,
-              t: 0, warn: POP_WARN[G.n] * run.mods.warn, state: "warn", track: tr.track, confirm: tr.confirm };
+              t: 0, warn: POP_WARN[G.n] * run.mods.warn, state: "warn", track: tr.track, confirm: tr.confirm, no: deal(PG.NO_THANKS) };
     G.popups.push(p);
     if (tr.kind === "news") {
-      say(catAnchor(p), pick(SAY.catWarn));
+      say(catAnchor(p), "cat", SAY.cat.warn, { wait: 0.6, still: function () { return p.state === "warn"; } });
       shell.sound.tone(660, 0.12, { type: "square", slide: 990, vol: 0.06 });
     } else {
       shell.sound.tone(440, 0.1, { vol: 0.06 });
@@ -601,14 +643,15 @@
           if (!shell.reduceMotion) shake = Math.max(shake, 0.35);
           hand.squash = 1;
           judge(false, null, null);
-          if (p.kind === "news") say(catAnchor(p), pick(SAY.catOpen));
-          else say(chefAt(p.cx + p.w / 2 - 12, HY - POP_TOP - 4), pick(SAY.adblock));
+          var still = { wait: PATIENCE, still: function () { return p.state === "open"; } };
+          if (p.kind === "news") say(catAnchor(p), "cat", SAY.cat.open, still);
+          else say(adblockAnchor(p), "chef", SAY.chef.adblock, still);
         } else {
           p.state = "miss";
           run.dodged++;
           judge(true, null, null);
           if (!once("dodge", "Subscribed: no", { tilt: 4 })) shell.sound.tone(880, 0.08, { vol: 0.05 });
-          if (Math.random() < 0.7) say(catAnchor(p), pick(SAY.catMissed));
+          say(leanIn("cat"), "cat", SAY.cat.missed, { wait: PATIENCE });
         }
       } else if ((p.state === "miss" && p.t > 0.45) || (p.state === "close" && p.t > 0.22)) {
         p.state = "gone";
@@ -625,7 +668,7 @@
     shell.sound.tone(900, 0.08, { slide: 500, vol: 0.08 });
     puff(closeSpan(p)[1] - 3, HY);
     if (p.kind === "news") {
-      say(catAnchor(p), pick(SAY.catClosed));
+      say(leanIn("cat"), "cat", SAY.cat.closed, { wait: PATIENCE });
       // on pudding, closing one sometimes asks if you're sure, with the
       // big red No right under your finger
       if (p.confirm) {
@@ -642,11 +685,12 @@
   function takeMeBack(p) {
     p.state = "gone";
     judge(false, hand.x, "Newsletter again");
-    var w = POP_W, q = { kind: "news", w: w, cx: clamp(hand.x, w / 2 + 1, 99 - w / 2), side: p.side, t: 0, state: "open", confirm: false };
+    var w = POP_W, q = { kind: "news", w: w, cx: clamp(hand.x, w / 2 + 1, 99 - w / 2), side: p.side, t: 0, state: "open", confirm: false,
+                         no: deal(PG.NO_THANKS) };
     G.popups.push(q);
     shell.sound.tone(150, 0.18, { type: "square", slide: 90, vol: 0.12 });
     hand.squash = 1;
-    say(catAnchor(q), "Knew it.");
+    say(catAnchor(q), "cat", SAY.cat.knew, { wait: PATIENCE, still: function () { return q.state === "open"; } });
   }
 
   // ---------- Autoplay videos ----------
@@ -660,7 +704,7 @@
         it.gone = true;
         G.video = { kind: "loose", x: (it.x0 + it.x1) / 2, off: Math.max(0, ahead), t: 0, state: "rise", life: VIDEO_LIFE * run.mods.videoLife, lt: 0 };
         once("video", "Autoplay: on", { tilt: 3 });
-        say(videoAnchor(), pick(SAY.chefVideo));
+        say(videoAnchor(), "chef", SAY.chef.video, { wait: 2.5, still: function () { var v = G.video; return v && (v.state === "rise" || v.state === "dock"); } });
         break;
       }
     }
@@ -696,7 +740,7 @@
     once("videoClosed", "Video: closed");
     shell.sound.tone(900, 0.08, { slide: 400, vol: 0.08 });
     puff(videoX(v)[1] - 3, HY + 2);
-    if (Math.random() < 0.6) say(videoAnchor(), pick(SAY.chefClosed));
+    say(leanIn("chef"), "chef", SAY.chef.closed, { wait: PATIENCE });
   }
 
   // ---------- Adverts ----------
@@ -810,7 +854,8 @@
     if (!shell.reduceMotion) shake = Math.max(shake, 0.25);
     for (var i = 0; i < 4; i++) fx.push({ kind: "spark", x: hand.x, y: HY, a: Math.PI * (1.05 + i * 0.3), t: 0, life: 0.25 });
     if (it.kind === "banner") {
-      if (Math.random() < 0.5) say(chefAnchor(it), pick(SAY.chef));
+      // he always has something to say about the first one
+      if (!(run.accepted + run.rejected) || Math.random() < 0.5) say(chefAnchor(it), "chef", SAY.chef.banner);
     } else if (it.kind === "advert" && !quiet) {
       once("advert", "Advert: unclosable", { tilt: -3 });
     }
@@ -822,28 +867,31 @@
     G.endT = 0;
     var t = G.clock;
     run.times.push(t);
+    G.popups = [];
     run.read += G.read;
     run.total += G.storyTotal;
     shell.callout("Recipe: found", { tilt: -4 });
     [660, 880, 1320].forEach(function (f, i) { shell.sound.tone(f, 0.16, { delay: 0.1 + i * 0.09, vol: 0.1 }); });
-    if (G.n >= 2) { end(); return; }
+    var wait = lastWord();
+    if (G.n >= 2) { end(wait); return; }
 
     var rank = rankOf(t / G.def.par);
     var offer = offers();
     var stamp = N.ladder(rank + 1, 4);
     var skipped = G.storyTotal ? 1 - G.read / G.storyTotal : 1;
+    var line = CLEARED[rank][G.n];
     shell.interlude({
       stamp: stamp,
       tilt: rank % 2 ? 4 : -4,
       heading: G.def.food + " found in " + N.fmtTime(t * 1000) + ".",
-      line: CLEARED[rank][G.n],
+      line: typeof line === "string" ? line : line[run.telling],
       stats: [
         { label: "Life story skipped", value: pct(skipped) },
         { label: "So far", value: N.fmtTime(run.time * 1000) }
       ],
       ask: G.n === 0 ? "Before the main course:" : "Before pudding:",
       choices: offer.map(function (k) { return { label: CHOICES[k].label, detail: CHOICES[k].detail }; }),
-      delay: 1500
+      delay: wait
     }).then(function (i) {
       var k = offer[i] || offer[0];
       run.picked.push(k);
@@ -851,6 +899,19 @@
       startCourse(G.n + 1);
       shell.next();
     });
+  }
+
+  // Whoever's had enough looks over the top of the recipe card and has the
+  // last word on it (page.js, says), once anyone who's talking has finished.
+  // Returns when the panel can come up, in milliseconds: when they're done.
+  function lastWord() {
+    var r = G.def.recipe, text = deal(r.says), at = 0.55;
+    if (talking() > 1.2) { N.sound.hush(); quietAt = 0; }
+    waiting = null;
+    at = Math.max(at, talking() + 0.1);
+    var voice = N.sound.isMuted() ? null : N.sound.line(r.last + "-" + N.sound.slug(text));
+    G.last = { who: r.last, text: text, at: at, said: false };
+    return Math.round((at + Math.max(voice ? voice.duration : 0, 1.2 + text.length * 0.03) + 0.5) * 1000);
   }
 
   // Three settings to choose from, the same for everyone in today's run
@@ -879,10 +940,10 @@
     run.total += passedStory();
     shell.callout("Session expired", { tilt: 5 });
     shell.sound.tone(300, 0.6, { type: "sawtooth", slide: 70, vol: 0.1 });
-    end();
+    end(1700);
   }
 
-  function end() {
+  function end(wait) {
     var par = COURSES[0].par + COURSES[1].par + COURSES[2].par;
     var skipped = run.total ? 1 - run.read / run.total : 1;
     var total = run.time;
@@ -907,19 +968,33 @@
       stats: stats,
       share: (run.expired ? "session expired at the " + where : N.fmtTime(total * 1000) + " to the pudding") +
              ", " + pct(skipped) + " of the life story skipped",
-      delay: 1700
+      delay: wait
     });
   }
 
-  // After the recipe: the page settles with the recipe card in the middle
+  // After the recipe: the page settles with the recipe card in the middle,
+  // someone looks over the top of it, and you print it (handSpot)
+  var PRINT_AT = 1.1;
   function ending(dt) {
     if (!G.over) return;
     G.endT += dt;
-    if (!run.expired) {
-      var to = G.recipe.y + 22 - (VH * 0.5 - HY);
-      G.scroll += (Math.max(G.scroll, to) - G.scroll) * Math.min(1, dt * 3);
-      if (G.endT > 0.7 && G.endT - dt <= 0.7) hand.press = 1;
+    if (run.expired) return;
+    var to = G.recipe.y + 23 - (VH * 0.5 - HY);
+    G.scroll += (Math.max(G.scroll, to) - G.scroll) * Math.min(1, dt * 3);
+    var l = G.last;
+    if (l && !l.said && G.endT >= l.at) {
+      l.said = true;
+      say(lastAnchor(), l.who, l.text, { wait: 1 });
     }
+    takeTurns();
+    if (G.endT > PRINT_AT && G.endT - dt <= PRINT_AT) {
+      hand.press = 1;
+      shell.sound.tone(1600, 0.025, { vol: 0.07 });
+      // forty-six pages
+      for (var i = 0; i < 6; i++) shell.sound.noise(0.05, { type: "bandpass", freq: 1500 + (i % 2) * 500, q: 2, vol: 0.05, delay: 0.12 + i * 0.09 });
+    }
+    hand.press = Math.max(0, hand.press - dt * 5);
+    hand.tilt *= Math.max(0, 1 - dt * 10);
   }
 
   // ---------------------------------------------------------------------------
@@ -1076,6 +1151,8 @@
     if (!run.knows.jump) {
       for (var i = 0; i < G.items.length; i++) {
         var it = G.items[i];
+        // (not one on the far side of a cookie banner: that's first)
+        if (it.kind === "banner" && !it.dead && it.state !== "gone" && it.y + it.row > G.scroll - 0.5) break;
         if (it.kind === "jump" && !it.fake && !it.used && it.y > G.scroll - 2 && it.y < G.scroll + 40) {
           if (!(armed && armed.j === it)) hint = { hv: { what: "jump", j: it }, word: keyed("Jump") };
           return;
@@ -1130,13 +1207,14 @@
   // Right or wrong, said at once where your eyes are: a tick or a cross on
   // what you clicked, what it did in a few words beside it, and the screen's
   // edge flashing green or red (DESIGN.md, 3, "Right and wrong")
-  function judge(ok, x, word) {
+  // (down: how much lower the word goes, to keep off something)
+  function judge(ok, x, word, down) {
     verdict = { ok: ok, born: clock };
     if (x == null) return;
     fx.push({ kind: "mark", ok: ok, x: x, y: HY, t: 0, life: 0.7 });
     if (word) {
       fx = fx.filter(function (e) { return e.kind !== "pill"; });
-      fx.push({ kind: "pill", ok: ok, x: x, y: HY, word: word, t: 0, life: 1.5 });
+      fx.push({ kind: "pill", ok: ok, x: x, y: HY + (down || 0), word: word, t: 0, life: 1.5 });
     }
   }
 
@@ -1286,23 +1364,82 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Speech bubbles. Anchors are where the speaker's head is, in page x and
-  // screen y (units), worked out fresh every frame as the page moves.
+  // Speech: bubbles, and the voices that go with them (DESIGN.md, section 9).
+  //
+  // One voice at a time, and nobody's cut off (but see jumpFrom): a remark
+  // gives way to whoever's talking, bubble and all, and an answer to
+  // something you did waits its turn, if that's soon and it still makes
+  // sense. With the sound off there's nobody to wait for. It's all timed on
+  // the audio's own clock, which stops when the game's paused.
   // ---------------------------------------------------------------------------
-  function say(anchor, text) {
-    if (!text || !anchor) return;
+  var quietAt = 0;        // when whoever's talking will have finished
+  var waiting = null;     // the answer waiting its turn
+  function audioNow() { var a = N.sound.ctx(); return a ? a.currentTime : 0; }
+  // for how much longer someone's talking, in seconds
+  function talking() {
+    var a = N.sound.ctx();
+    return !a || a.state !== "running" || N.sound.isMuted() ? 0 : Math.max(0, quietAt - a.currentTime);
+  }
+  // Out loud, if there's a recording. Returns how long it takes, or 0.
+  // polite: not over the kit's Clerk, either.
+  function speak(who, text, polite) {
+    var takes = N.sound.speak(who, text, { polite: polite });
+    if (takes) quietAt = audioNow() + takes + 0.12;   // and a breath
+    return takes;
+  }
+  (function () {
+    // in the order a round needs them, which is the order they're fetched in
+    PG.voices(telling).forEach(function (v) {
+      var table = {};
+      table[v[0]] = v[1];
+      N.sound.cast(VOICE_DIR, table);
+    });
+  })();
+
+  // anchor: where the speaker's head is, in page x and screen y (units),
+  // worked out fresh every frame as the page moves; no spot, no bubble.
+  // what: the words, or a list to deal from. opts, for an answer: wait, how
+  // long it can wait its turn; still, is it worth saying when that comes?
+  function say(anchor, who, what, opts) {
+    var left = talking();
+    if (left > 0) {
+      if (opts && left <= opts.wait) waiting = { anchor: anchor, who: who, what: what, still: opts.still, by: clock + left + 0.5 };
+      return;
+    }
+    var text = typeof what === "string" ? what : deal(what);
+    if (anchor.enter) anchor.enter();
+    var takes = speak(who, text);
     bubbles = bubbles.filter(function (b) { return b.key !== anchor.key; });
     if (bubbles.length >= 2) bubbles.shift();
-    bubbles.push({ at: anchor.at, key: anchor.key, text: text, t: 0, life: 2.2 + text.length * 0.03 });
+    bubbles.push({ at: anchor.at, key: anchor.key, text: text, t: 0, talk: takes || 0.3 + text.length * 0.04,
+                   life: Math.max(2.2 + text.length * 0.03, takes + 0.4) });
   }
+  function takeTurns() {
+    var w = waiting;
+    if (!w || talking()) return;
+    waiting = null;
+    if (clock <= w.by && (!w.still || w.still())) say(w.anchor, w.who, w.what);
+  }
+
+  // Their mouth moves while they're talking (which: their bubble, or its key)
+  function mood(which) {
+    for (var i = 0; i < bubbles.length; i++) {
+      var b = bubbles[i];
+      if (b === which || b.key === which) return b.t < b.talk && (shell.reduceMotion || Math.floor(b.t * 9) % 2 === 0) ? "shout" : "glare";
+    }
+    return "glare";
+  }
+
   function catAnchor(p) {
     return { key: "cat", at: function () {
       if (p.state === "warn") return { x: p.side > 0 ? 95 : 5, y: HY + 6 };
-      return { x: catX(p), y: HY - POP_TOP - 8 };
+      return p.state === "open" || p.state === "fly" ? { x: catX(p), y: HY - POP_TOP - 8 } : null;
     } };
   }
   function catX(p) { return p.cx - p.w / 2 + 9; }
-  function chefAnchor(b) { return { key: "chef", at: function () { return { x: chefX(b), y: HY + b.y - G.scroll - 9 }; } }; }
+  function chefAnchor(b) {
+    return { key: "chef", at: function () { return b.state === "gone" ? null : { x: chefX(b), y: HY + b.y - G.scroll - 9 }; } };
+  }
   // The chef peeks over a banner from behind Accept all, the button he wants
   // you to press, so his bubble never sits on the tiny Reject all. When
   // Manage moves the buttons, he shuffles along after it.
@@ -1311,15 +1448,83 @@
     return 88;
   }
   function chefX(b) { return b.cx != null ? b.cx : acceptX(b); }
-  function chefAt(x, y) { return { key: "chef", at: function () { return { x: x, y: y }; } }; }
+  function adblockAnchor(p) {
+    return { key: "chef", at: function () { return p.state === "open" ? { x: p.cx + p.w / 2 - 12, y: HY - POP_TOP - 4 } : null; } };
+  }
   function videoAnchor() {
-    // above the video's top edge, so the bubble never sits on its label
-    return { key: "chef", at: function () { var v = G.video; return v && v.state !== "sulk" ? { x: v.x - 6, y: HY + v.off - 0.5 } : null; } };
+    // above the video's top edge, so the bubble never sits on its label, and
+    // if it has to go somewhere else, never on the video
+    return { key: "chef", at: function () {
+      var v = G.video;
+      if (!v || (v.state !== "rise" && v.state !== "dock")) return null;
+      return { x: v.x - 6, y: HY + v.off - 0.5, face: { x: v.x - VIDEO_W / 2, y: HY + v.off, w: VIDEO_W, h: VIDEO_H } };
+    } };
+  }
+  // over the top of the recipe card (drawLast)
+  function lastAnchor() {
+    return { key: "last", at: function () { return { x: LAST_X, y: HY + G.recipe.y - G.scroll - 11.5 }; } };
   }
 
-  // The family, as you skip their photos
+  // Anyone with something to say who isn't on the page (the author, who never
+  // is; the chef, once his banner's gone; the cat, once its pop-up is) leans
+  // in from the edge of it, on the side away from your hand, for as long as
+  // their bubble's up
+  var leaner = null, LEAN_R = 4.6;
+  function leanIn(who) {
+    return {
+      key: "lean",
+      enter: function () {
+        if (!leaner || leaner.who !== who) leaner = { who: who, side: hand.x < 50 ? 1 : -1, k: 0 };
+      },
+      at: function () { return leaner ? { x: leaner.side > 0 ? 95 : 5, y: leanY() - LEAN_R * (leaner.who === "chef" ? 2.3 : 1.4) } : null; }
+    };
+  }
+  function leanY() { return HY - 15; }
+  function tickLeaner(dt) {
+    if (!leaner) return;
+    var up = bubbles.some(function (b) { return b.key === "lean"; });
+    leaner.k = clamp(leaner.k + (up ? dt / 0.18 : -dt / 0.22), 0, 1);
+    if (!up && !leaner.k) leaner = null;
+  }
+
+  // The author reads her headings out as they come up, whether you're reading
+  // or not (the words go rust as she does, drawQuote). She lets you deal with
+  // a banner or a pop-up first, and drops one that's gone by before she could
+  // get to it.
+  function narrate() {
+    if (G.jump || talking() || modal() || bannerNear(G.scroll, 12)) return;
+    for (var i = 0; i < G.items.length; i++) {
+      var it = G.items[i], to = it.y - G.scroll;
+      if (to > READ_FROM) return;
+      if (it.kind !== "story" || to < READ_TO) continue;
+      for (var k = 0; k < it.blocks.length; k++) {
+        var b = it.blocks[k];
+        if (b.type === "quote" && !b.said) {
+          b.said = readOut(b.text);
+          return;
+        }
+      }
+    }
+  }
+  // Starts reading something out: { from, takes }, and stop if a Jump cuts it
+  // short (0 to 1). Null if there's no recording, or not yet.
+  function readOut(words, polite) {
+    var takes = speak("author", words, polite);
+    if (!takes) return null;
+    return (G.reading = { from: audioNow(), takes: takes, stop: null });
+  }
+  function saidSoFar(r) { return !r ? 0 : r.stop != null ? r.stop : clamp((audioNow() - r.from) / r.takes, 0, 1); }
+
+  // The family, as you skip their photos, and the author, if you stop to read
+  var readWait = 0;
   function chatter(dt) {
     talkWait -= dt;
+    readWait -= dt;
+    if (G.wadeT > 1.2 && readWait <= 0 && !talking()) {
+      readWait = 8;
+      say(leanIn("author"), "author", SAY.author.read);
+      return;
+    }
     if (talkWait > 0) return;
     for (var i = 0; i < G.items.length; i++) {
       var it = G.items[i];
@@ -1328,11 +1533,12 @@
       it.said = true;
       var ph = null;
       it.blocks.forEach(function (b) { if (b.type === "photo") ph = b; });
-      if (!ph || !SAY[ph.who] || !SAY[ph.who].length) continue;
-      if (Math.random() < 0.35) continue;
+      var lines = ph && (ph.says || (SAY[ph.who] && SAY[ph.who].photo));
+      if (!lines || talking() || Math.random() < 0.25) continue;
       (function (row, b) {
         var side = b.x0 < 50 ? b.x1 + 5 : b.x0 - 5;
-        say({ key: "photo", at: function () { return { x: side, y: HY + row.y - G.scroll + 9 }; } }, pick(SAY[b.who]));
+        say({ key: "photo", at: function () { return { x: side, y: HY + row.y - G.scroll + 9 }; } }, b.who, lines);
+        b.bubble = bubbles[bubbles.length - 1];
       })(it, ph);
       talkWait = 3;
       break;
@@ -1344,8 +1550,10 @@
   // ---------------------------------------------------------------------------
   var JINGLE = [523, 659, 784, 659, 587, 698, 880, 698];
   function noises(dt) {
+    // both pipe down while someone's talking
+    var voice = talking() > 0;
     mumble -= dt;
-    if (G.wade && G.v > 1 && mumble <= 0) {
+    if (G.wade && G.v > 1 && mumble <= 0 && !voice) {
       mumble = 0.13 + Math.random() * 0.08;
       shell.sound.tone(150 + Math.random() * 90, 0.07, { type: "square", vol: 0.035 });
     }
@@ -1357,7 +1565,7 @@
       if (jingle <= 0) {
         jingle = 0.19;
         v.note = ((v.note || 0) + 1) % JINGLE.length;
-        shell.sound.tone(JINGLE[v.note], 0.12, { type: "square", vol: v.state === "rise" || v.state === "dock" ? 0.07 : 0.03 });
+        shell.sound.tone(JINGLE[v.note], 0.12, { type: "square", vol: (v.state === "rise" || v.state === "dock" ? 0.07 : 0.03) * (voice ? 0.4 : 1) });
       }
     }
   }
@@ -1380,6 +1588,7 @@
     fx = fx.filter(function (e) { return e.t < e.life; });
     bubbles.forEach(function (b) { b.t += dt; });
     bubbles = bubbles.filter(function (b) { return b.t < b.life; });
+    tickLeaner(dt);
     shake = Math.max(0, shake - dt * 3);
     if (G && G.shifted) G.shifted = Math.max(0, G.shifted - dt);
     G && G.items.forEach(function (it) { if (it.kind === "advert" && it.pop < 1) it.pop = Math.min(1, it.pop + dt * 6); });
@@ -1477,13 +1686,20 @@
   // the page you've already read: never on the hand or on what's coming
   // (just-the-recipe.css reads --jtr-callouts).
   function placeCallouts() {
-    // only the pause bar is above them: the HUD's corners are off to the sides
+    // only the pause bar is above them, and the strip the HUD sits on when
+    // it's over the page: otherwise its corners are off to the sides
+    boxes = null;
     var top = 8, bar = root.querySelector(".kit-bar");
     var r = bar && bar.getBoundingClientRect(), base = root.getBoundingClientRect();
     if (r && r.height) top = r.bottom - base.top;
+    top = Math.max(top, stripDepth());
     var fist = (HY - 23) * U;
     var y = Math.max(top + 6, Math.min((top + fist) / 2 - 22, fist - 50));
     root.style.setProperty("--jtr-callouts", Math.round(y) + "px");
+    // the countdown goes above the title, or on the photo of the dish where
+    // there isn't the room (a laptop, a phone on its side)
+    var title = (HY - START + 17) * U;
+    root.style.setProperty("--jtr-count", title - top < 130 ? Math.round((HY - START + 43) * U) + "px" : "max(7%, 3.2rem)");
     boxes = null;
   }
 
@@ -1549,6 +1765,10 @@
     if (!noticed && (shell.state() === "countdown" || shell.state() === "playing")) { noticed = true; notice(); placeCallouts(); }
     if (!hudEls) { buildHud(); paintHud(); }
     if (!T) return;
+    // the author reads the title out during the countdown, once the file's
+    // here and the Clerk's done with the last page's stamp
+    var top0 = G.items[0];
+    if (!top0.said && shell.state() === "countdown") top0.said = readOut(G.def.dish, true);
     var c = ctx;
     c.setTransform(DPR, 0, 0, DPR, 0, 0);
     c.fillStyle = T.ink;
@@ -1576,8 +1796,10 @@
     screenSpace(c, sx, sy);
     if (G.jump && !shell.reduceMotion) drawRush(c);
     drawSideAds(c);
+    drawStrip(c);
     drawVideo(c);
     drawPopups(c);
+    if (!G.tab) drawLeaner(c);
     drawHover(c, G.hover);
     drawHover(c, armed);
     if (!G.tab) drawHand(c);
@@ -1609,6 +1831,31 @@
     }
   }
 
+  // ---------- the strip the HUD sits on ----------
+  // On a phone and an upright iPad the HUD's corners are over the page, and
+  // white on a white wall of words can't be read. So there, and only there,
+  // the browser has a black bar across the top. In CSS pixels; 0 is none.
+  function stripDepth() {
+    var depth = 0;
+    hudBoxes().forEach(function (r) { if (r.corner && r.left < OX + 100 * U && r.right > OX) depth = Math.max(depth, r.bottom + 6); });
+    return depth;
+  }
+  function drawStrip(c) {
+    var d = stripDepth() / U;
+    if (!d) return;
+    c.fillStyle = T.ink;
+    c.fillRect(-MARGIN - 2, -2, VW + 4, d + 2);
+    c.fillStyle = T.ash;
+    c.fillRect(-MARGIN - 2, d, VW + 4, 0.5);
+  }
+
+  // ---------- whoever's leaning in ----------
+  function drawLeaner(c) {
+    if (!leaner) return;
+    var k = shell.reduceMotion ? 1 : ease(leaner.k), s = leaner.side;
+    CA.person(c, leaner.who, s > 0 ? 107 - k * 11 : -7 + k * 11, leanY(), LEAN_R, { look: [-s * 0.8, 0.5], mood: mood("lean") });
+  }
+
   // ---------- the desk round the page ----------
   function drawMargins(c, top, bottom) {
     if (MARGIN > 0.5) {
@@ -1623,8 +1870,8 @@
 
   // Sticky sidebar adverts, where there's room: they stay put below the HUD
   // and swap themselves for a new one every so often, with a little jump.
-  var SIDE_ADS = [["onion", "This onion will make you cry"], ["kettle", "Kettles hate this one trick"], ["fridge", "Win a fridge. Probably."],
-                  ["spoon", "A spoon. Wow."], ["pan", "Pans near you"]];
+  var SIDE_ADS = [["onion", "This onion will make you cry"], ["kettle", "Kettles hate this one trick"], ["book", "The book of the website"],
+                  ["fridge", "Win a fridge. Probably."], ["spoon", "A spoon. Wow."], ["pan", "Pans near you"]];
   function drawSideAds(c) {
     if (MARGIN < 15) return;
     var w = Math.min(MARGIN - 4, 26), h = 46, y = clamp(VH * 0.44, 30, VH - h - 4);
@@ -1688,7 +1935,7 @@
     var def = it.def;
     c.textBaseline = "alphabetic";
     fitText(c, "A recipe site", 2, 8, 40, 5.2, "left", T.paper);
-    fitText(c, "Recipes  My story  Shop", 98, 7.6, 52, 3, "right", T.paper);
+    fitText(c, "My story  My book  Shop", 98, 7.6, 52, 3, "right", T.paper);
     c.fillStyle = T.accent;
     c.fillRect(0, 11, 100, 0.9);
     // the title, with the accent bar the house puts over every title
@@ -1696,7 +1943,8 @@
     var lines = wrap(c, def.dish.toUpperCase(), 94);
     c.fillStyle = T.paper;
     c.textAlign = "left";
-    lines.slice(0, 2).forEach(function (l, i) { text(c, l, 3, 24 + i * s * 0.92); });
+    readAloud(c, lines.slice(0, 2), 3, 24, s * 0.92, it.said);
+    c.fillStyle = T.paper;
     var y = 24 + (Math.min(2, lines.length) - 1) * s * 0.92;
     font(c, 3.4, T.body, "600");
     c.fillStyle = T.paper;
@@ -1707,7 +1955,7 @@
     c.fillStyle = T.paper;
     text(c, "From 2 ratings", 30, y + 12.6);
     // the photo of the dish
-    var py = y + 17, ph = 104 - py - 2;
+    var py = y + 17, ph = it.h - py - 2;
     card(c, 14, py, 72, ph, { r: 1.5 });
     c.save();
     CA.rrect(c, 14, py, 72, ph, 1.5);
@@ -1768,24 +2016,55 @@
     for (var i = 0; i < list.length; i++) (list[i][3] ? readPath : wordsPath).rect(list[i][0], row.y + list[i][1], list[i][2], 1.25);
   }
 
+  // A heading: as big as it can be on two lines, since it's the joke
   function drawQuote(c, row, b) {
     var x0 = b.x0 + 1.5, w = b.x1 - b.x0 - 3;
     c.fillStyle = T.accent;
     c.fillRect(x0, row.y + 1.4, 1, row.h - 2.8);
-    var s = font(c, 4.6);
-    var lines = wrap(c, b.text.toUpperCase(), w - 4);
-    if (lines.length > 2) {
-      s = font(c, 4.6 * 0.8);
-      lines = wrap(c, b.text.toUpperCase(), w - 4);
-    }
-    c.fillStyle = T.paper;
+    var s, lines, str = b.text.toUpperCase();
+    [6.4, 5.6, 4.8, 4].some(function (size) {
+      s = font(c, size);
+      lines = twoLines(c, str, w - 4);
+      return lines;
+    });
+    if (!lines) lines = wrap(c, str, w - 4).slice(0, 3);
     c.textAlign = "left";
     c.textBaseline = "top";
-    var y = row.y + (row.h - lines.length * s * 1.0) / 2 + 0.3;
-    lines.slice(0, 3).forEach(function (l, i) { text(c, l, x0 + 3, y + i * s); });
+    readAloud(c, lines, x0 + 3, row.y + (row.h - lines.length * s) / 2 + 0.3, s, b.said);
     c.textBaseline = "alphabetic";
   }
 
+  // On one line if it fits, or two: broken after a sentence where there is
+  // one ("1988." then "Nothing much happened."), or else about halfway. Null
+  // if it takes more than that.
+  function twoLines(c, str, maxW) {
+    if (textW(c, str) <= maxW) return [str];
+    var words = str.split(" "), best = null, bd = Infinity;
+    for (var i = 1; i < words.length; i++) {
+      var a = words.slice(0, i).join(" "), b = words.slice(i).join(" "), wa = textW(c, a), wb = textW(c, b);
+      if (wa > maxW || wb > maxW) continue;
+      var d = Math.abs(wa - wb) - (/[.,?]$/.test(a) ? maxW : 0);
+      if (d < bd) { bd = d; best = [a, b]; }
+    }
+    return best;
+  }
+
+  // Words the author's reading out go rust as she gets to them, like the
+  // ones you've read yourself (said: what readOut returned)
+  function readAloud(c, lines, x, y, lh, said) {
+    var left = 0;
+    lines.forEach(function (l) { left += l.length + 1; });
+    left *= saidSoFar(said);
+    lines.forEach(function (l, i) {
+      // the whole line's words, up to the one she's on
+      var words = l.split(" "), n = 0;
+      while (n < words.length && left > words[n].length * 0.4) { left -= words[n].length + 1; n++; }
+      if (n < words.length) left = 0;
+      var read = words.slice(0, n).join(" "), rest = words.slice(n).join(" ");
+      if (read) { c.fillStyle = T.accent; text(c, read, x, y + i * lh); }
+      if (rest) { c.fillStyle = T.paper; text(c, rest, x + (read ? textW(c, read + " ") : 0), y + i * lh); }
+    });
+  }
   function drawPhoto(c, row, b) {
     var x = b.x0, y = row.y + 1, w = b.x1 - b.x0, h = row.h - 2;
     var tilt = (b.x0 < 50 ? -1 : 1) * 0.03;
@@ -1800,7 +2079,7 @@
     var capH = lines.length * s * 1.08 + 1.4;
     var px = x + 1.6, py = y + 1.6, pw = w - 3.2, phh = h - 3.2 - capH;
     var look = [clamp((hand.x - (x + w / 2)) / 30, -1, 1), clamp((HY - (HY + y - G.scroll)) / 40, -1, 1)];
-    CA.photo(c, b.who, px, py, pw, phh, look, G.def.art);
+    CA.photo(c, b.who, px, py, pw, phh, { look: look, mood: b.bubble ? mood(b.bubble) : null, food: G.def.art });
     CA.ink(c, 0.4);
     c.strokeRect(px, py, pw, phh);
     font(c, 3, T.body, "700");
@@ -1827,7 +2106,7 @@
     }
     // the chef, peeking over the top of a banner stretched across the whole page
     var cx = chefX(b);
-    if (!fold) CA.chef(c, cx, y - 2.6, 4.6, { look: [clamp((hand.x - cx) / 30, -1, 1), 0.6] });
+    if (!fold) CA.chef(c, cx, y - 2.6, 4.6, { look: [clamp((hand.x - cx) / 30, -1, 1), 0.6], mood: mood("chef") });
     card(c, -1.5, y, 103, h, { r: 0.8 });
     if (!fold) {
       CA.blob(c, cx - 3.6, y + 0.4, 1.4, 1.3, T.paper, 0.4);
@@ -2015,34 +2294,69 @@
   }
 
   // ---------- the recipe, at last ----------
+  // Which is the punchline, so it's in the biggest type the card will take.
+  var LAST_X = 23, PRINT_X = 87.6, PRINT_Y = 7.4;   // (the finger lands clear of the words)
   function drawRecipe(c, it) {
-    var def = it.def, x = 8, y = it.y, w = 84, h = it.h;
+    var def = it.def, r = def.recipe, x = 8, y = it.y, w = 84, h = it.h;
+    drawLast(c, y);
     card(c, x, y, w, h, { r: 1.5 });
+    if (G.last && G.endT > G.last.at) lastHands(c, y);
     c.fillStyle = T.accent;
     c.fillRect(x + 0.3, y + 0.3, w - 0.6, 2.2);
     c.textBaseline = "alphabetic";
-    fitText(c, "The recipe", x + 4, y + 10, 50, 6, "left", T.ink);
-    fitText(c, def.dish, x + 4, y + 15.4, w - 8, 3.4, "left", T.ink);
-    var s = font(c, 3.2, T.body, "600");
-    c.fillStyle = T.ink;
-    c.textAlign = "left";
-    def.recipe.lines.forEach(function (l, i) {
-      CA.blob(c, x + 5.2, y + 20.6 + i * s * 1.25 - s * 0.32, 0.7, 0.7, T.ink);
-      text(c, l, x + 7.4, y + 20.6 + i * s * 1.25);
-    });
-    var my = y + 21 + def.recipe.lines.length * s * 1.25 + 1.5;
-    wrap(c, def.recipe.method, w - 8).slice(0, 3).forEach(function (l, i) { text(c, l, x + 4, my + i * s * 1.2); });
-    // print it, if you like
-    CA.rrect(c, x + w - 24, y + 4.4, 20, 6, 1);
+    fitText(c, "The recipe", x + 4, y + 10.4, 34, 6, "left", T.ink);
+    fitText(c, def.dish, x + 4, y + 15.8, w - 8, 3.4, "left", T.ink);
+    // print it, if you've the paper
+    font(c, 3);
+    var bw = textW(c, "PRINT (46 PAGES)") + 5;
+    CA.rrect(c, x + w - 3 - bw, y + PRINT_Y - 3.2, bw, 6.4, 1);
+    if (G.over && G.endT > PRINT_AT) { c.fillStyle = T.accent; c.fill(); }
     CA.ink(c, 0.45);
     c.stroke();
     c.textBaseline = "middle";
-    fitText(c, "Print", x + w - 14, y + 7.6, 18, 3, "center", T.ink);
+    fitText(c, "Print (46 pages)", x + w - 3 - bw / 2, y + PRINT_Y + 0.25, bw, 3, "center", T.ink);
     c.textBaseline = "alphabetic";
-    // and below it, the comments, which are a whole other game
+    c.fillStyle = T.ink;
+    c.fillRect(x + 4, y + 18.4, w - 8, 0.45);
+    // what you need, then what to do with it
+    var s, lines = r.need.concat(r.steps), gap = 2.4, room = h - 21;
+    [7.4, 6.6, 5.8, 5.2, 4.6, 4, 3.6, 3.2].some(function (size) {
+      s = font(c, size, T.body, "600");
+      return lines.length * s * 1.24 + gap <= room && lines.every(function (l) { return textW(c, l) <= w - 9 - s * 1.2; });
+    });
+    var ty = y + 19 + (room - lines.length * s * 1.24 - gap) / 2 + s * 0.95;
+    c.fillStyle = T.ink;
+    c.textAlign = "left";
+    lines.forEach(function (l, i) {
+      var step = i - r.need.length, ly = ty + i * s * 1.24 + (step >= 0 ? gap : 0);
+      if (step < 0) CA.blob(c, x + 4.8 + s * 0.2, ly - s * 0.32, s * 0.2, s * 0.2, T.ink);
+      else text(c, (step + 1) + ".", x + 4.4, ly);
+      text(c, l, x + 4.4 + s * 1.2, ly);
+    });
+    // and below it the comments, from people who've made it
     font(c, 3, T.body, "600");
     c.fillStyle = T.paper;
-    text(c, "342 comments. Most of them ask if you can use a slow cooker.", x, y + h + 6);
+    text(c, "342 comments", x, y + h + 6.4);
+    for (var k = 0; k < 5; k++) star(c, x + 1.8 + k * 4.4, y + h + 11.2, 1.7, k ? null : T.red);
+    font(c, 3, T.body, "600");
+    c.fillStyle = T.paper;
+    c.textAlign = "left";
+    text(c, r.review, x + 24, y + h + 12.3, 100 - x - 24);
+  }
+
+  // Whoever has the last word, looking over the top of the card, and their
+  // hands on it
+  var LAST_R = 5.4;
+  function drawLast(c, y) {
+    var l = G.last;
+    if (!l || G.endT < l.at - 0.25) return;
+    var k = shell.reduceMotion ? 1 : ease((G.endT - l.at + 0.25) / 0.25);
+    // (the kids are standing on something)
+    var up = l.who === "kids" ? 5.4 : 3.4;
+    CA.person(c, l.who, LAST_X, y + LAST_R * 1.6 - k * (LAST_R * 1.6 + up), LAST_R, { look: [0.7, 0.4], mood: mood("last") });
+  }
+  function lastHands(c, y) {
+    [-1, 1].forEach(function (s) { CA.blob(c, LAST_X + s * LAST_R * 1.25, y + 0.4, 1.7, 1.5, T.paper, 0.45); });
   }
 
   // ---------- the loose video, and the embed it came from ----------
@@ -2220,10 +2534,10 @@
       font(c, 2.5, T.body, "600");
       c.fillStyle = T.ink;
       c.textAlign = "center";
-      text(c, "No thanks, I don't like food", cx, y + 27, w - 2);
+      text(c, p.no, cx, y + 27, w - 2);
       // the cat, hanging on to the top
       if (p.state !== "close") {
-        CA.cat(c, catX({ cx: cx, w: w }), y - 3.2, 4.4, { look: [clamp((hand.x - cx) / 20, -1, 1), 0.5], paws: true });
+        CA.cat(c, catX({ cx: cx, w: w }), y - 3.2, 4.4, { look: [clamp((hand.x - cx) / 20, -1, 1), 0.5], paws: true, mood: mood("cat") });
       }
     } else if (p.kind === "adblock") {
       fitText(c, "Ad blocker detected", x + w / 2, y + 4.1, w - 16, 3.6, "center", T.ink);
@@ -2237,7 +2551,7 @@
       CA.ink(c, 0.4);
       c.stroke();
       fitText(c, "Turn it off", cx, y + 20.3, 32, 3.4, "center", T.paper);
-      if (p.state !== "close") CA.chef(c, x + 10, y - 2.2, 4.2, { look: [0.5, 0.5] });
+      if (p.state !== "close") CA.chef(c, x + 10, y - 2.2, 4.2, { look: [0.5, 0.5], mood: mood("chef") });
     } else {
       // the question over the Yes, the big red No under your finger
       var sb = sureBox(p), row = y + SURE_TOP;
@@ -2271,6 +2585,20 @@
   }
 
   // ---------- the hand ----------
+  // Where it's drawn: its fingertip on the line, except before Go, when it
+  // waits beside the photo with the title and the reading time left showing,
+  // and at the end, when it goes and prints the recipe.
+  function handSpot() {
+    var x = hand.x, k, to;
+    if (G.over && !run.expired) {
+      k = shell.reduceMotion ? 1 : ease(G.endT / 0.7);
+      to = [PRINT_X, HY + G.recipe.y + PRINT_Y - G.scroll];
+    } else {
+      k = !G.clock ? 1 : shell.reduceMotion ? 0 : 1 - ease(G.clock / 0.4);
+      to = [93.5, HY + 36];
+    }
+    return { x: x + (to[0] - x) * k, y: HY + (to[1] - HY) * k };
+  }
   function drawHand(c) {
     var wob = 0;
     if (G.wade && !shell.reduceMotion) wob = Math.sin(clock * 22) * 0.06;
@@ -2281,7 +2609,8 @@
         CA.seg(c, [[hand.x + s * 2.4, HY - 0.6], [hand.x + s * 4.2, HY - 3]], 0.45, T.accent);
       });
     }
-    CA.hand(c, hand.x, HY, 0.95, { press: hand.press, squash: hand.squash, tilt: hand.tilt + wob });
+    var at = handSpot();
+    CA.hand(c, at.x, at.y, 0.95, { press: hand.press, squash: hand.squash, tilt: hand.tilt + wob });
     // stopped: impact lines
     if (G.blocked && !shell.reduceMotion && G.blockT < 0.5) {
       [-1, 1].forEach(function (s) {
@@ -2435,7 +2764,7 @@
     var a = b.at();
     if (!a) return;
     var ax = OX + a.x * U, ay = a.y * U;
-    var size = clamp(U * 3.4, 12, 15);
+    var size = clamp(U * 3.4, 13, 22);
     c.font = size + "px " + T.display;
     var words = b.text.toUpperCase().split(" "), lines = [""];
     words.forEach(function (w) {
@@ -2447,7 +2776,8 @@
     var pad = size * 0.5, lh = size * 1.02;
     var bw = tw + pad * 2, bh = lines.length * lh + pad * 1.3;
     // ...and never on the speaker's own face, just under where it points
-    var face = { x: ax - 6 * U, y: ay + 1, w: 12 * U, h: 11 * U };
+    var f = a.face || { x: a.x - 6, y: a.y, w: 12, h: 11 };
+    var face = { x: OX + f.x * U, y: f.y * U + 1, w: f.w * U, h: f.h * U };
     var spot = placeBubble(clamp(ax - bw / 2, 4, W - bw - 4), ay - bh - size * 0.7, bw, bh, placed.concat([face]));
     var bx = spot[0], by = spot[1];
     // a photo scrolling up under the HUD takes its bubble with it
@@ -2485,7 +2815,7 @@
   // buttons on a banner you're at, and the callout that's showing
   var calloutEl = null, calloutBox = null;
   function keepClear() {
-    var out = [{ x: OX + (hand.x - 8) * U, y: (HY - 24) * U, w: 16 * U, h: 26 * U }];
+    var at = handSpot(), out = [{ x: OX + (at.x - 8) * U, y: (at.y - 24) * U, w: 16 * U, h: 26 * U }];
     var b = bannerNear(G.scroll, 40);
     if (b) out.push({ x: OX - 1.5 * U, y: (HY + b.y + b.row - G.scroll - 2) * U, w: 103 * U, h: (b.rowH + 4) * U });
     var el = root.querySelector(".kit-callouts .stamp-label");
@@ -2509,7 +2839,7 @@
     boxes = [];
     Array.prototype.forEach.call(root.querySelectorAll(".kit-hud-tl, .kit-hud-tr, .kit-bar"), function (el) {
       var r = el.getBoundingClientRect();
-      if (r.width) boxes.push({ left: r.left - base.left, right: r.right - base.left, bottom: r.bottom - base.top });
+      if (r.width) boxes.push({ left: r.left - base.left, right: r.right - base.left, bottom: r.bottom - base.top, corner: !el.classList.contains("kit-bar") });
     });
     return boxes;
   }
@@ -2603,6 +2933,8 @@
       hand: function () { return hand; },
       armed: function () { return armed; },
       hint: function () { return hint; },
+      // who's saying what, for checking they take turns
+      speech: function () { return { talking: talking(), waiting: waiting, bubbles: bubbles, leaner: leaner, reading: G && G.reading }; },
       state: function () { return shell.state(); },
       view: function () { return { U: U, HY: HY, VH: VH, OX: OX, W: W, H: H }; },
       seed: function () { return shell.seed; },
