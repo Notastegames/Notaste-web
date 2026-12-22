@@ -13,15 +13,19 @@
 // dial), the menu, hold, then an agent who puts you through to the next.
 // 1. Billing. One question, four options. Press your option's number as
 //    soon as you've heard it. On hold, tap every beat; this call can't cut
-//    you off (the signal stops at one bar and says so).
+//    you off (the signal stops at one bar and says so). Sam puts you
+//    through to Faults, and it's the car park.
 // 2. Faults. Two questions, and the keypad stays locked until every option
-//    has been read: the memory test. Announcements on hold duck the music;
-//    the beat carries on under them. Lose all your signal and you're cut off.
+//    has been read: the memory test. Announcements on hold duck the music
+//    while they're read; the beat carries on under them. Somebody seems to
+//    pick up (the false pick-up, below). Lose all your signal and you're
+//    cut off.
 // 3. Complaints. Two questions, five options, and "our options have
 //    changed": the numbers come in any order. Halfway through the hold the
 //    fast version starts, in a new key, with extra notes and gaps.
 // 4. Cancellations. Two questions, the options the other way round ("For
-//    a boat, press 7"), and the fast version is faster.
+//    a boat, press 7"), the last of them a way out that isn't one ("To give
+//    up, press 8"), and the fast version is faster.
 //
 // TEACHING IT IN THE FIRST SECONDS. Two moves, one name each, everywhere:
 // "press your problem" (the menu) and "tap at the ring" (on hold). The
@@ -35,14 +39,19 @@
 // and the ring are the brightest things there, and nothing away from the
 // ring blinks or bursts on the beat.
 //
-// THE MENU. Each question is two beats, each option two beats, then "Please
-// choose now", a bar to choose, "Here they are again", the options again
-// (worth half), "Please choose now", another bar, and "Sorry, I didn't catch
-// that": dropped, and redialled. A wrong number transfers you to the
-// department for what you pressed (Boats, The Tuesday team), or for a number
-// that isn't an option, a useless one (Lanyards), and back to the question.
-// Pressing before you're allowed just buzzes; 0, * and # are never options.
-// Spoken numbers are their keypad tones.
+// THE MENU. The question, then the options at an even three beats each (all
+// of a question's get one more if its longest recording needs it), so four
+// or five are read out in about ten seconds; then "Please choose now", a bar
+// to choose, "Here they are again", the options again (worth half), "Please
+// choose now", another bar, and "Sorry, I didn't catch that": dropped, and
+// redialled. Every line starts on a beat, and no recording is sped up to
+// fit: ones that need to be quicker are recorded quicker (line.js). With
+// the sound off it's all just as long, for reading. A wrong number transfers
+// you to the department for what you pressed (Boats, The Tuesday team,
+// Giving up), or for a number that isn't an option, a useless one
+// (Lanyards), and back to the question. Pressing before you're allowed just
+// buzzes; 0, * and # are never options. Spoken numbers are their keypad
+// tones.
 //
 // HOLD. A count-in bar, with your place in the queue read over it, then one
 // bar off the queue for every bar you stay on the line. The notes you tap
@@ -54,10 +63,19 @@
 // and any more are ignored, so a late tap is one mistake, not two. The
 // signal has four bars: a missed note costs one, a stray tap (in no note's
 // zone) costs one, once per gap between notes, and two hits in a row win
-// one back. Lose all four and you're cut off: a dial tone, a redial, and two
-// more places in the queue. Back from a pause or a tab switch mid-hold, the
-// notes still to come are let off and the hold picks up at the start of its
-// bar after a fresh count-in: a pause never costs anything.
+// one back. Carrying on after the last note costs nothing. Lose all four and
+// you're cut off: a dial tone, a redial, and two more places in the queue.
+// Back from a pause or a tab switch mid-hold, the notes still to come are
+// let off and the hold picks up at the start of its bar after a fresh
+// count-in: a pause never costs anything.
+//
+// THE FALSE PICK-UP (planTease). Once a call, from the second: the music
+// stops, the line clicks, the lights come up, the keypad is back, you say
+// "Hello.", and it's the Voice: "Your call is important to us." Then four
+// ticks count you back in. In the third call it says "To save you time, the
+// music is now faster.", and it is, so the count-in is at the new speed.
+// It's a joke, not a trap: the cord doesn't show it coming, taps while it's
+// on are ignored, and the first note after it is let off if it's missed.
 //
 // PATIENCE. Three to start, five at most. A wrong number, a dropped call or
 // a cut-off each cost one. Run out and you hang up, and the round ends.
@@ -93,18 +111,18 @@
 // 4,900 by betting on clean lines.
 //
 // THE LADDER (DESIGN.md, section 6). Finish all four calls: Approved at
-// 4,500 or more, Pending review at 3,400 or more, Not approved below that.
-// Hang up on Complaints or Cancellations: Not approved. Hang up any sooner:
-// Rejected. Tuned with scripted callers picking from what they're offered:
-// good ones are Approved about one run in four (nearly always when they bet
-// on Press 0 a lot and keep a clean line), average ones Pending review,
-// beginners Not approved.
+// 4,400 or more, Pending review at 3,400 or more (and what Approved still
+// needed), Not approved below that. Hang up on Complaints or Cancellations:
+// Not approved. Hang up any sooner: Rejected. Tuned with hundreds of rounds
+// by scripted callers taking any of the three choices they're offered: good
+// ones (taps within about 30ms, the odd slip) are Approved about one run in
+// three, and more often than not if they bet on Press 0 a lot; average ones
+// get Pending review, beginners Not approved.
 //
 // TODAY'S RUN gives everyone the same problem, the same menus (the same
 // options in the same order with the same numbers), the same announcements
 // and the same choices between calls, all dealt from shell.random at the
-// start (planRun). Which useless department a wrong number reaches is left
-// to chance.
+// start (planRun). Which useless department you reach is left to chance.
 //
 // Built on the shared kit (/games/kit/kit.js). line.js is the sound and the
 // clock; draw.js draws the people and the phone.
@@ -137,7 +155,7 @@
   var DIM = 0.5;               // on hold the room dims this much (an ink veil)
   var AHEAD = 0.2;             // the next part of a call is queued this soon
   var PTS = { menu: 100, retry: 50, hold: 600, clean: 100, call: 200, patience: 100, zero: 200, sold: 100 };
-  var APPROVED = 4500, PENDING = 3400;
+  var APPROVED = 4400, PENDING = 3400;
   var DIAL = "08004655";       // the number you dial (it's not a real one)
 
   // ---------------------------------------------------------------------------
@@ -185,7 +203,11 @@
       { note: "Lost count", say: "lost count", dept: dp("Off and on", "Off and On", "Off and On. Lost count. Us too.") }] }
   };
 
+  // Cancellations offers you a way out, always last. It doesn't work either.
+  var GIVE_UP = { giveUp: true, dept: dp("Giving up", "giving up", "Giving up. There's a queue.") };
+
   function optionText(cat, v, n, flip) {
+    if (v.giveUp) return "To give up, press " + n + ".";
     if (CATS[cat].iff) return flip ? "If it's " + v.say + ", press " + n + "." : "Press " + n + " if it's " + v.say + ".";
     return flip ? "For " + v.say + ", press " + n + "." : "Press " + n + " for " + v.say + ".";
   }
@@ -194,25 +216,25 @@
     { dept: "Billing", menuBpm: 96, hold: [92], key: [0, 0], fastAt: null, queue: 4, cats: ["topic"], opts: 4,
       lock: false, scatter: false, flip: false, vo: false, arr: { please: "easy" },
       welcome: "Thank you for calling A Company.",
-      agent: { name: "Sam", look: "glasses", lines: ["Sam, Billing. Oh, that's a fault.", "I'll put you through to Faults."] },
+      agent: { name: "Sam", look: "glasses", lines: ["Sam, Billing. Oh, that's a fault.", "I'll put you through to Faults."], lost: true },
       // goal, move, cost: three short sentences, nothing else
       brief: "Get through four calls. Press your problem when the menu reads it, then tap at the ring on hold. Wrong numbers cost patience.",
-      done: "Sam was lovely. Sam couldn't help. Sam has put you through to Faults." },
-    { dept: "Faults", menuBpm: 104, hold: [100], key: [0, 0], fastAt: null, queue: 5, cats: ["place", "light"], opts: 4,
+      done: "Sam was lovely. Sam couldn't help. Sam put you through to {dept}." },
+    { dept: "Faults", menuBpm: 100, hold: [100], key: [0, 0], fastAt: null, queue: 5, cats: ["place", "light"], opts: 4,
       lock: true, scatter: false, flip: false, vo: true, arr: { please: "tune" },
-      welcome: "Welcome back. We missed you.",
+      welcome: "Welcome back. We missed you.", tease: "Your call is important to us.",
       agent: { name: "Jo", look: "bun", lines: ["Jo, Faults. I can see it from here.", "It has to be a complaint first."] },
       brief: "The keypad stays locked until every option has been read, so remember your number. On hold, every missed note costs a bar of signal. No bars: cut off.",
       done: "Jo can see the fault from her desk. Jo is not allowed to touch it." },
-    { dept: "Complaints", menuBpm: 112, hold: [104, 120], key: [0, 2], fastAt: 3, queue: 5, cats: ["since", "topic"], opts: 5,
+    { dept: "Complaints", menuBpm: 104, hold: [104, 120], key: [0, 2], fastAt: 3, queue: 5, cats: ["since", "topic"], opts: 5,
       lock: true, scatter: true, flip: false, vo: true, arr: { please: "tune", fast: "medium" },
-      welcome: "Our options have changed.",
+      welcome: "Our options have changed.", tease: "To save you time, the music is now faster.",
       agent: { name: "Dee", look: "perm", lines: ["Dee, Complaints. Honestly, I'd leave.", "I didn't say that. Cancellations next."] },
       brief: "Our options have changed: the numbers come in any order. Halfway through the hold the fast version starts, with extra notes and gaps.",
       done: "Dee agrees with you completely. Dee has been asked not to." },
-    { dept: "Cancellations", menuBpm: 120, hold: [112, 132], key: [0, 3], fastAt: 3, queue: 5, cats: ["tried", "place"], opts: 5,
-      lock: true, scatter: true, flip: true, vo: true, arr: { please: "tune", fast: "hard" },
-      welcome: "Thanks for calling. Again.",
+    { dept: "Cancellations", menuBpm: 104, hold: [112, 132], key: [0, 3], fastAt: 3, queue: 5, cats: ["tried", "place"], opts: 5,
+      lock: true, scatter: true, flip: true, giveUp: true, vo: true, arr: { please: "tune", fast: "hard" },
+      welcome: "Thanks for calling. Again.", tease: "Your call is still important. Ish.",
       agent: { name: "", look: "none", lines: ["Cancellations. Hello, my name is"] },
       brief: "The options come the other way round now: the thing first, then its number. The fast version is faster.",
       done: "" }
@@ -229,26 +251,39 @@
     { name: "Customer delight", say: "Customer Delight", line: "Customer Delight. We're closed." }
   ];
 
+  // The next one: none comes round again until they've all had a go, and the
+  // car park goes first
+  var pile = null;
+  function useless() {
+    if (!pile) {
+      pile = shuffle(DEPTS.filter(function (d) { return d.say !== "the car park"; }), Math.random)
+        .concat(DEPTS.filter(function (d) { return d.say === "the car park"; }));
+    } else if (!pile.length) pile = shuffle(DEPTS.slice(), Math.random);
+    return pile.pop();
+  }
+
   var THANKS = ["Thank you.", "Lovely.", "Noted.", "Great choice."];
 
   // Announcements on hold, from the second call. Short, so they fit a bubble.
+  // (The two about how important your call is are kept for the false pick-up:
+  // each call's tease.)
   var VO = [
-    "Your call is important to us.",
     "We're busy. We're always busy.",
     "Our website can't help either.",
     "Calls are recorded. Nobody listens.",
     "Please don't hang up. Please.",
     "Thanks for your patience. All of it.",
-    "Your call is still important. Ish.",
     "Holding is free. So is giving up."
   ];
-  var VO_BARS = [1, 4];
+  var VO_BARS = [1, 6];
 
   // What you say to the phone. Always about the phone. A wrong number gets
   // one of the first two as you press it, or the third when the department
-  // you didn't want answers.
+  // you didn't want answers. hello: when somebody seems to pick up, on the
+  // second, third and fourth calls.
   var YOU = {
     transfer: ["I pressed {n}, you melon.", "That was {n}. I pressed {n}.", "Not {dept}. Never {dept}."],
+    hello: ["Hello.", "Hello. Hello.", "I'm not falling for that."],
     drop: ["I was thinking.", "Hang on. Hang on."],
     cut: ["Don't you dare.", "I was number {q}.", "Hello. Hello. Hello."],
     hang: ["Right. That's it.", "I'm writing a letter."],
@@ -329,10 +364,11 @@
     plan = CALLS.map(function (c) {
       var r = N.seeded(seed());
       return {
-        levels: c.cats.map(function (cat) {
+        levels: c.cats.map(function (cat, li) {
           var answer = facts[cat];
-          var others = shuffle(CATS[cat].values.filter(function (v) { return v !== answer; }), r).slice(0, c.opts - 1);
-          var list = shuffle(others.concat([answer]), r);
+          var quit = c.giveUp && li === c.cats.length - 1 ? [GIVE_UP] : [];
+          var others = shuffle(CATS[cat].values.filter(function (v) { return v !== answer; }), r).slice(0, c.opts - 1 - quit.length);
+          var list = shuffle(others.concat([answer]), r).concat(quit);
           var nums = c.scatter ? shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9], r).slice(0, c.opts) : list.map(function (v, i) { return i + 1; });
           return { cat: cat, options: list.map(function (v, i) { return { v: v, n: nums[i], right: v === answer }; }) };
         }),
@@ -413,11 +449,11 @@
   // is longer (a real voice takes longer than the blips did)
   function roomFor(text, beats, b) {
     var len = Line.length(text);
-    return len ? Math.max(beats, Math.ceil((len / 0.88 + 0.08) / b * 2) / 2) : beats;
+    return len ? Math.max(beats, Math.ceil((len + 0.12) / b * 2) / 2) : beats;
   }
   function speak(t, span, who, text, group) {
     talk(t, t + span, who, text);
-    return Line.say(t, text, who, span * 0.88, group || "voice");
+    return Line.say(t, text, who, span, group || "voice");
   }
   // you say something to the phone. o: { n, q, dept, line (one of the kind's lines) }
   function youSay(kind, o) {
@@ -501,13 +537,14 @@
       p.next = function (t1) { go("level", t1, { li: 1 }); };
     },
 
-    // One question of the menu, read out and then read out again
+    // One question of the menu, read out and then read out again. Every line
+    // starts on a beat, and the options keep an even pace: three beats each,
+    // or more if the longest recording needs it.
     level: function (p) {
       var c = info(), lv = level(), b = menuBeat();
       var t = p.t0;
       p.items = [];
       function item(role, text, beats, k, pass) {
-        beats = roomFor(text, beats, b);
         var it = { t: t, end: t + beats * b, role: role, text: text, k: k, pass: pass };
         var said = speak(t, beats * b, "voice", text);
         it.digitAt = said.length ? said[0].t : null;
@@ -517,24 +554,27 @@
         t += beats * b;
         return it;
       }
-      item("q", CATS[lv.cat].q, 2);
+      function whole(text, beats) { return Math.ceil(roomFor(text, beats, b)); }
+      var lines = lv.options.map(function (o) { return optionText(lv.cat, o.v, o.n, c.flip); });
+      var each = lines.reduce(function (most, text) { return Math.max(most, Math.ceil((Line.length(text) + 0.06) / b)); }, 3);
+      item("q", CATS[lv.cat].q, whole(CATS[lv.cat].q, 2));
       lv.options.forEach(function (o, k) {
-        var it = item("opt", optionText(lv.cat, o.v, o.n, c.flip), 2, k, 1);
+        var it = item("opt", lines[k], each, k, 1);
         o.heard1 = it.digitAt != null ? it.digitAt + 0.05 : it.end;
         o.at1 = it.t;
       });
       p.unlock = t;
-      item("choose", "Please choose now.", 2);
+      item("choose", "Please choose now.", whole("Please choose now.", 2));
       t += 4 * b;
       p.againAt = t;
-      item("again", "Here they are again.", 2);
+      item("again", "Here they are again.", whole("Here they are again.", 2));
       lv.options.forEach(function (o, k) {
-        var it = item("opt", optionText(lv.cat, o.v, o.n, c.flip), 2, k, 2);
+        var it = item("opt", lines[k], each, k, 2);
         o.heard2 = it.digitAt != null ? it.digitAt + 0.05 : it.end;
       });
-      item("choose", "Please choose now.", 2);
+      item("choose", "Please choose now.", whole("Please choose now.", 2));
       t += 4 * b;
-      item("sorry", "Sorry, I didn't catch that.", 2);
+      item("sorry", "Sorry, I didn't catch that.", whole("Sorry, I didn't catch that.", 2));
       metronome(p.t0, Math.round((t - p.t0) / b), b);
       p.end = t;
       p.next = function (t1) { dropped(t1); };
@@ -577,16 +617,15 @@
     // On hold: a count-in, with your place in the queue read over it, then
     // bars until you're through. Back from a pause, just the count-in.
     hold: function (p) {
-      var c = info(), b = 60 / (c.hold[0] + mods.bpm);
+      // counted in at the tempo of the bar it comes in on
+      var b = 60 / tempo(p.idx0 || 0);
       if (!p.resumed) {
         var text = p.reconnect ? "You are now number " + p.queue + " in the queue." : "You are number " + p.queue + " in the queue.";
         speak(p.t0, 3.6 * b, "voice", text);
       }
       p.countAt = p.t0;
       p.b0 = b;
-      for (var i = 0; i < 4; i++) {
-        (function (t, first) { Line.sched(t, function (a) { Line.inst.tick(a, first, "beat"); }, "beat"); })(p.countAt + i * b, i === 0);
-      }
+      countIn(p.countAt, b);
       p.barsAt = p.countAt + 4 * b;
       p.nextT = p.barsAt;
       p.nextIdx = 0;
@@ -612,7 +651,7 @@
       p.lines = [];
       c.agent.lines.forEach(function (line, i) {
         var n = line.split(" ").length;
-        var span = Math.max(0.45 + n * 0.18, Line.length(line) / 0.88 + 0.05);
+        var span = Math.max(0.45 + n * 0.18, Line.length(line) + 0.1);
         speak(t, span, "agent", line);
         p.lines.push({ t: t, end: t + span });
         t += span + (i < c.agent.lines.length - 1 ? 0.35 : 0.2);
@@ -620,8 +659,29 @@
       p.end = t;
       p.next = function (t1) {
         if (call === 3) go("dead", t1);
+        else if (c.agent.lost) go("lost", t1);
         else putThrough();
       };
+    },
+
+    // Sam puts you through to Faults, and it isn't Faults. Everyone gets one
+    // useless department, even if they never press a wrong number, and it's
+    // why you have to ring again.
+    lost: function (p) {
+      var t = p.t0 + 0.4;
+      p.dept = useless();
+      st.lost = p.dept.say;
+      p.deptAt = t;
+      Line.sched(p.t0, function (a) { Line.inst.click(a, "fx"); }, "fx");
+      var span = Math.max(1.6, Line.length(p.dept.line) + 0.15);
+      speak(t, span, "dept", p.dept.line);
+      cue(t + span * 0.85, function () {
+        youSay("transfer", { line: 2, dept: p.dept.say });
+        react.shout = 1.2; react.steam = 2.6;
+      });
+      // your shout gets its moment
+      p.end = t + span + 1.5;
+      p.next = function () { putThrough(); };
     },
 
     // Cancellations: the line goes dead, and the menu starts again
@@ -720,6 +780,9 @@
 
   function transferred(d) {
     run.transfers++; st.transfers++;
+    // the stamp keeps off the key you pressed, which says it was wrong
+    var k = Lay.keys, row = d > 6 ? 0 : 2;
+    root.style.setProperty("--kit-callouts-top", Math.round((k.y + row * (k.kk + k.gap) + k.kk * 0.2) * U) + "px");
     shell.callout("Transferred", { tilt: -5 });
     // said on the key you pressed: wrong, and what it cost
     verdict = { ok: false, key: d, born: animT };
@@ -729,9 +792,10 @@
     // that isn't an option reaches one of A Company's own
     var wrong = null;
     level().options.forEach(function (o) { if (String(o.n) === d) wrong = o; });
-    var dept = wrong ? wrong.v.dept : pick(DEPTS);
+    var dept = wrong ? wrong.v.dept : useless();
     // either you shout now, about the number, or later, about the department
-    var late = Math.random() < 1 / 3;
+    // ("Not giving up. Never giving up.")
+    var late = !!(wrong && wrong.v.giveUp) || Math.random() < 1 / 3;
     if (!late) {
       youSay("transfer", { line: Math.random() < 0.5 ? 0 : 1, n: d });
       react.shout = 1.2; react.steam = 2.6;
@@ -778,23 +842,69 @@
   // ---------------------------------------------------------------------------
   // On hold: planning bars, judging taps
   // ---------------------------------------------------------------------------
+  // the tempo of bar i of this call's hold
+  function tempo(i) { return (barTune(i).fast ? info().hold[1] : info().hold[0]) + mods.bpm; }
+
+  // The false pick-up, once a hold from the second call: the music stops,
+  // the line clicks, the lights come up, you say "Hello." and it's the Voice.
+  // Then a count-in and back to the music. It comes before the fourth bar
+  // (where the fast version starts), or before the last on a short queue.
+  // There's nothing to tap while it's on, so it never costs anything.
+  function teaseBar(p) {
+    var bars = p.queue0 + (p.idx0 || 0);
+    return info().tease && !st.teased && bars >= 3 ? Math.min(3, bars - 1) : -1;
+  }
+  function planTease(p, b) {
+    // a new customer never gets the fast version, so it isn't announced
+    var line = mods.half ? CALLS[1].tease : info().tease, who = call - 1;
+    var from = p.nextT, sayAt = from + 1.15, said = Line.length(line) || 1.8;
+    var to = sayAt + Math.max(said + 0.15, 0.4 + 4 * b);
+    // still in this hold, when the moment's heard: not cut off, nor back from a pause
+    function then(t, fn) { cue(t, function () { if (ph === p) fn(); }); }
+    p.tease = { from: from, sayAt: sayAt, saidAt: sayAt + said, countAt: to - 4 * b, to: to, b: b };
+    then(from, function () { st.teased = true; });
+    Line.sched(from + 0.05, function (a) { Line.inst.click(a, "beat"); }, "beat");
+    then(from + 0.35, function () { youSay("hello", { line: who }); });
+    speak(sayAt, to - sayAt, "voice", line);
+    then(sayAt + said * 0.7, function () { react.steam = 1.8; });
+    countIn(p.tease.countAt, b);
+    p.nextT = to;
+  }
+  // how far into it: 1 from the click, 2 once the Voice speaks up, 3 for the
+  // count-in, 0 when it isn't on
+  function teasePart(v, h) {
+    var z = v.tease;
+    return !z || h < z.from || h >= z.to ? 0 : h >= z.countAt ? 3 : h >= z.sayAt ? 2 : 1;
+  }
+  // four ticks before the music
+  function countIn(t0, b) {
+    for (var i = 0; i < 4; i++) {
+      (function (t, first) { Line.sched(t, function (a) { Line.inst.tick(a, first, "beat"); }, "beat"); })(t0 + i * b, i === 0);
+    }
+  }
+
   function planBar(p) {
     var c = info(), i = p.nextIdx + (p.idx0 || 0);
     var bt = barTune(i), fast = bt.fast;
-    var bpm = (fast ? c.hold[1] : c.hold[0]) + mods.bpm;
-    var b = 60 / bpm, t0 = p.nextT;
+    var bpm = tempo(i), b = 60 / bpm, tease = teaseBar(p);
+    var after = i === tease && p.nextIdx > 0 && !p.tease;
+    if (after) planTease(p, b);
+    var t0 = p.nextT;
     Line.bar(t0, b, bt.tune, bt.ti, fast ? c.key[1] : c.key[0], bt.arr);
-    Line.lead(bt.tune, bt.arr, bt.ti).forEach(function (ln) {
+    Line.lead(bt.tune, bt.arr, bt.ti).forEach(function (ln, k) {
       var beat = ln[0], t = t0 + beat * b;
-      // len: how long the tune holds this note, in beats (drawn as its tail)
-      p.notes.push({ t: t, state: 0, bar: i, beat: beat, b: b, len: ln[1], pitch: ln[2] });
+      // len: how long the tune holds this note, in beats (drawn as its tail).
+      // free: the first note after a false pick-up, let off if you miss it
+      p.notes.push({ t: t, state: 0, bar: i, beat: beat, b: b, len: ln[1], pitch: ln[2], free: after && k === 0 });
       Line.sched(t, function (a) { Line.inst.tick(a, beat === 0, "beat"); }, "beat");
     });
     var bar = { t: t0, end: t0 + 4 * b, b: b, bpm: bpm, i: i, fast: fast, first: fast && i === c.fastAt };
-    if (c.vo && VO_BARS.indexOf(i) >= 0 && p.nextIdx < p.queue0 - 1) {
+    // an announcement, unless a false pick-up is next
+    if (c.vo && VO_BARS.indexOf(i) >= 0 && p.nextIdx < p.queue0 - 1 && i + 1 !== tease) {
       var line = plan[call].vo[(st.vo++) % VO.length];
-      speak(t0 + 0.1 * b, Math.min(7 * b, 0.5 + line.split(" ").length * 0.3), "voice", line);
-      Line.duck(t0, t0 + 8 * b);
+      var span = Math.min(7 * b, Math.max(0.5 + line.split(" ").length * 0.3, Line.length(line) + 0.1));
+      speak(t0 + 0.1 * b, span, "voice", line);
+      Line.duck(t0, t0 + 0.1 * b + span);
       bar.vo = line;
     }
     if (p.nextIdx === p.queue0 - 1) bar.last = true;
@@ -838,6 +948,7 @@
     if (DEBUG) tapLog.push({ call: call, t: +t.toFixed(3), d: target ? +(t - target.t - CENTRE).toFixed(3) : null, via: via });
     if (target && target.state) return;
     if (target && td > windows(target.b).close) {
+      if (target.free) { target.state = 4; return; }
       missNote(target, t < target.t + CENTRE ? "Early" : "Late");
       return;
     }
@@ -866,9 +977,13 @@
       laneFloat(perfect ? "perfect" : "close", (perfect ? "Perfect" : "Close") + (gained ? ": +1 bar" : ""), gained ? 0.9 : 0.6);
       return;
     }
-    // a stray tap: costs a bar of signal, once in each gap between notes
+    // carrying on after the last note, or into a false pick-up: nothing to
+    // tap there, and nobody to hold it against you
     var gap = 0;
     while (gap < p.notes.length && p.notes[gap].t + CENTRE < t) gap++;
+    if (gap === p.notes.length && p.nextIdx >= p.queue0) return;
+    if (p.tease && t > p.tease.from - 0.2 && t < p.tease.to + 0.05) return;
+    // a stray tap: costs a bar of signal, once in each gap between notes
     run.streak = 0;
     st.clean = false;
     hitRun = 0;
@@ -911,6 +1026,7 @@
     for (var i = 0; i < p.notes.length; i++) {
       var n = p.notes[i];
       if (n.state || h <= n.t + CENTRE + windows(n.b).close) continue;
+      if (n.free) { n.state = 4; continue; }
       if (missNote(n)) return;
     }
   }
@@ -994,7 +1110,7 @@
       stamp: stamp,
       tilt: call % 2 ? 4 : -4,
       heading: c.dept + ": put through.",
-      line: c.done,
+      line: c.done.replace("{dept}", st.lost || CALLS[next].dept),
       stats: stats,
       ask: "Call " + (next + 1) + ": " + CALLS[next].dept + ". Before you ring.",
       choices: offers.map(function (o) { return { label: o.label, detail: o.detail }; })
@@ -1030,6 +1146,7 @@
     var dept = CALLS[call].dept;
     var heading = completed ? "Press 1 for billing." : "You hung up on " + dept + ".";
     var line = completed ? RANKS[rank - 1] : HUNG[dept] || RANKS[3];
+    if (rank === 2) line += " Approved needed " + fmt(APPROVED - score) + " more.";
     var onBeat = run.notes ? Math.round(run.hits / run.notes * 100) : 0;
     var stats = [
       { label: "Score", value: fmt(score) },
@@ -1095,7 +1212,8 @@
     }
     if (ph.kind === "hold") {
       var p = ph;
-      while (p.nextIdx < p.queue0 && p.nextT < now + 1.8) planBar(p);
+      // planned before the cord can show them, so every note sets off from the phone
+      while (p.nextIdx < p.queue0 && p.nextT < now + laneAhead() + 0.3) planBar(p);
       checkMisses(p, h);
       if (ph === p) {
         countNotes(p);
@@ -1130,7 +1248,7 @@
     Object.keys(keyFlash).forEach(function (k) { keyFlash[k] += dt; if (keyFlash[k] > 0.25) delete keyFlash[k]; });
     for (var i = floats.length - 1; i >= 0; i--) { floats[i].t += dt; if (floats[i].t > floats[i].life) floats.splice(i, 1); }
     // the wall clock: a minute a second, and much faster on hold
-    if (state === "playing") clockMin += dt * (ph && ph.kind === "hold" ? 22 : 2);
+    if (state === "playing") clockMin += dt * (ph && ph.kind === "hold" && !teasePart(ph, Line.heard()) ? 22 : 2);
   }
 
   // ---------------------------------------------------------------------------
@@ -1290,6 +1408,11 @@
     root.style.setProperty("--kit-callouts-left", Math.round(k.x * U) + "px");
     root.style.setProperty("--kit-callouts-right", Math.round((WW - k.x - k.w) * U) + "px");
     root.style.setProperty("--kit-callouts-top", Math.round((k.y + k.h * 0.3) * U) + "px");
+    // the notice at the start of a call goes under you, clear of the keypad,
+    // where the phone is at the side: its middle, and the room it has (hold-music.css)
+    var beside = (Lay.shape === "wide" || Lay.shape === "upright") && Lay.phone.x * U - 24;
+    root.style.setProperty("--hm-brief-mid", beside > 300 ? Math.round(beside / 2 + 12) + "px" : "50%");
+    root.style.setProperty("--hm-brief-room", beside > 300 ? Math.round(beside) + "px" : "calc(100% - 2rem)");
   }
 
   // The phone: keys kk across with gaps, pad around, a screen lcdH high,
@@ -1318,6 +1441,8 @@
     var p = Lay.phone;
     Lay.table = Math.max(p.y + p.h * 0.62, Math.min(82, p.y + p.h * 0.74));
     Lay.tableTop = false;
+    // the cord leaves the phone below its screen, so the notes never cover the queue
+    Lay.jack.y = p.y + p.h * 0.5;
     var R = clamp(Math.min(WW * 0.115, (p.x - 8) * 0.2, (Lay.table - Lay.top - 4) / 4.4), 11, 17);
     var yx = Math.max(R * 1.5 + 6, WW * 0.2);
     Lay.you = { x: yx, y: Lay.table, R: R, flip: false };
@@ -1583,21 +1708,51 @@
     front = b.cv;
   }
 
+  // The countdown's stamps land high in the middle, which is where your note
+  // is, and the note is the thing to read while they do. So each one lands on
+  // the bare wall instead: under the note, between you and the phone, or on a
+  // phone beside it.
+  var countEl = null, countWas = null;
+  function countAside() {
+    countEl = countEl || root.querySelector(".kit-count");
+    var stamp = countEl && countEl.firstElementChild;
+    if (stamp === countWas) return;
+    countWas = stamp;
+    if (!stamp) return;
+    var n = Lay.note, foot = (n.y + (n.h || 0)) * U, mid, top = "";
+    if (Lay.shape === "wide" || Lay.shape === "upright") {
+      var wide = Lay.shape === "wide", floor = wide ? Lay.table : Lay.table - Lay.you.R * 1.6;
+      mid = (wide ? (Lay.you.x + Lay.you.R * 1.6 + Lay.phone.x) / 2 : n.x + (n.dw || n.w) / 2) * U;
+      top = Math.max(foot + 10, (foot + floor * U - stamp.offsetHeight) / 2) + "px";
+    } else {
+      // between the note and the clock if it fits there
+      var side = (n.x + (n.dw || n.w)) * U, half = stamp.offsetWidth / 2, k = Lay.clock, edge = k ? (k.x - k.r) * U : W;
+      if (edge - side < half * 2 + 8) edge = W;
+      mid = Math.min((side + edge) / 2, W - half - 12);
+    }
+    countEl.style.paddingTop = top;
+    countEl.style.paddingLeft = Math.max(0, mid - W / 2) * 2 + "px";
+    countEl.style.paddingRight = Math.max(0, W / 2 - mid) * 2 + "px";
+  }
+
   function render(dt) {
     if (!ctx || !run) return;
     var state = shell.state();
     if (state !== "playing" && !leading) Line.idle();
     if (state === "paused") wasPaused = true;
+    over = state === "interlude" || state === "results" ? Math.min(1, over + (dt || 0) * 5) : 0;
     if (briefed !== call && (state === "countdown" || state === "playing")) {
       briefed = call;
       shell.brief({ title: "Call " + (call + 1) + ": " + info().dept, text: info().brief, ms: call === 0 ? 7000 : 6200 });
     }
+    if (state === "countdown" || state === "playing") countAside();
     if (!back) buildBack();
     if (!front) buildFront();
     var c = ctx, h = Line.heard(), v = vis();
     // the lights go down on hold (not in the clip frame, which shows it all),
-    // and come up the moment you're cut off
-    var lights = v.kind === "hold" && !react.cut && !N.flags.clip && (state === "playing" || state === "paused" || state === "ending") ? 1 : 0;
+    // and come up the moment you're cut off, or think somebody's picked up
+    var tz = teasePart(v, h), hello = tz === 1 || tz === 2;
+    var lights = v.kind === "hold" && !hello && !react.cut && !N.flags.clip && (state === "playing" || state === "paused" || state === "ending") ? 1 : 0;
     dim = lights > dim ? Math.min(lights, dim + (dt || 0) * 1.6) : Math.max(lights, dim - (dt || 0) * 2.5);
     var sx = 0, sy = 0;
     if (shake > 0 && !shell.reduceMotion) { sx = (Math.random() - 0.5) * 6 * shake; sy = (Math.random() - 0.5) * 6 * shake; }
@@ -1616,7 +1771,7 @@
     c.setTransform(DPR * U, 0, 0, DPR * U, sx * DPR, sy * DPR);
     D.mug(c, Lay.mug.x, Lay.mug.y, Lay.mug.k, mods && mods.kettle ? 1 : 0, shell.reduceMotion ? 0 : animT);
     drawHands(c, me, v, h);
-    var pad = padOn(v);
+    var pad = padOn(v) && !hello;
     if (pad) drawPad(c, v, h);
     // Lights down: on hold everything so far dims (the room, you, the table,
     // the phone and its beat pad), and the cord, the phone's screen, the
@@ -1640,7 +1795,7 @@
     c.setTransform(DPR, 0, 0, DPR, 0, 0);
     var placed = [];
     drawBubbles(c, v, h, placed, agentOn);
-    drawTag(c);
+    drawTag(c, v);
     drawVerdict(c);
     var hn = hint(v, h);
     if (hn) {
@@ -1673,13 +1828,14 @@
   function beatPhase(v, h) {
     if (v.kind !== "hold" || !v.bars) return null;
     if (h >= v.countAt && h < v.barsAt) return ((h - v.countAt) / v.b0) % 1;
+    if (teasePart(v, h) === 3) return ((h - v.tease.countAt) / v.tease.b) % 1;
     var bar = currentBar(v, h);
     if (bar && h < bar.end) return ((h - bar.t) / bar.b) % 1;
     return null;
   }
 
   function drawYou(c, v, h) {
-    var y = Lay.you, R = y.R;
+    var y = Lay.you, R = y.R, tz = teasePart(v, h);
     var calm = shell.reduceMotion;
     var ph01 = calm ? null : beatPhase(v, h);
     var bob = 0, bobble = 0;
@@ -1698,7 +1854,7 @@
     } else if (v.kind === "agent" && Lay.portrait) {
       look = clamp((Lay.portrait.x + Lay.portrait.w / 2 - y.x) / (R * 2), -1, 1);
       up = 0.5;
-    } else if (v.kind === "hold" && h >= v.countAt) {
+    } else if (v.kind === "hold" && h >= v.countAt && tz !== 1 && tz !== 2) {
       // watching the notes come along the cord
       var ring = lane().end;
       look = clamp((ring.x - y.x) / (R * 1.5) + (y.flip ? 0 : 0.5), -1, 1);
@@ -1710,8 +1866,9 @@
     var o = {
       look: look, up: up, bob: bob, bobble: bobble, flip: y.flip,
       shout: react.shout > 0 ? Math.min(1, react.shout * 2) : 0,
-      brows: v.kind === "agent" ? 0.55 : 1,
-      lids: v.kind === "hold" && !react.shout && q > 3 && h > (v.barsAt || 0) + 4,
+      // softer when somebody's picked up, or seems to have
+      brows: v.kind === "agent" || tz === 1 && call < 3 ? 0.55 : 1,
+      lids: v.kind === "hold" && !react.shout && !tz && q > 3 && h > (v.barsAt || 0) + 4,
       sweat: run.patience <= 1, sweatT: react.sweatT,
       steam: react.steam > 0 ? Math.min(1, react.steam) : 0,
       puff: react.puff > 0 ? Math.min(1, react.puff * 2) : 0,
@@ -1806,20 +1963,27 @@
     D.solid(c, D.ell(ring.x, ring.y, rr, rr), fill, Math.max(0.35, nr * 0.24), T.ink);
     D.ink(c, Math.max(0.3, nr * 0.16), T.ink);
     c.beginPath(); c.arc(ring.x, ring.y, rr * 0.55, 0, Math.PI * 2); c.stroke();
-    // the count-in: ghost notes
-    if (h < v.barsAt + 0.2) {
+    // what comes after a false pick-up stays off the cord until the Voice
+    // speaks up, or it would give the game away
+    var hid = v.tease ? v.tease.from : 1e9, shown = v.tease ? clamp((h - v.tease.sayAt) / 0.3, 0, 1) : 1;
+    // a count-in: ghost notes
+    [{ t: v.countAt, b: v.b0 }].concat(v.tease ? [{ t: v.tease.countAt, b: v.tease.b }] : []).forEach(function (cn) {
+      if (cn.t >= hid && !shown) return;
       for (var ci = 0; ci < 4; ci++) {
-        var ct = v.countAt + ci * v.b0, s0 = (ct - h) / ahead * span;
+        var s0 = (cn.t + ci * cn.b - h) / ahead * span;
         if (s0 < -0.5 || s0 > span) continue;
         var cp = laneAt(ln, s0);
+        c.save();
+        c.globalAlpha = cn.t >= hid ? shown : 1;
         D.ink(c, Math.max(0.3, nr * 0.22), T.paper);
         c.beginPath(); c.arc(cp.x, cp.y, nr * 0.9, 0, Math.PI * 2); c.stroke();
+        c.restore();
       }
-    }
+    });
     // bar lines: a paper tick across the cord at each bar
     (v.bars || []).forEach(function (b) {
       var s = (b.t - h) / ahead * span;
-      if (s < nr || s > span) return;
+      if (s < nr || s > span || b.t >= hid && shown < 1) return;
       var p0 = laneAt(ln, s), p1 = laneAt(ln, s + 1);
       var nx = -(p1.y - p0.y), ny = p1.x - p0.x, nl = Math.hypot(nx, ny) || 1;
       nx /= nl; ny /= nl;
@@ -1829,7 +1993,7 @@
     for (var i = v.notes.length - 1; i >= 0; i--) {
       var n = v.notes[i];
       var s = (n.t - h) / ahead * span;
-      if (s > span + nr) continue;
+      if (s > span + nr || n.t >= hid && !shown) continue;
       if (n.state === 1 || n.state === 2) {
         // hit: a burst at the ring, from just outside its paper edge
         var k = clamp((h - n.hitAt) / 0.28, 0, 1), edge = nr * 0.5;
@@ -1859,7 +2023,10 @@
       if (s < -nr * 2) continue;
       var p = laneAt(ln, Math.max(0, s));
       var kind = n.len <= 0.5 ? "quaver" : n.len >= 1.5 ? "minim" : "crotchet";
+      c.save();
+      if (n.t >= hid) c.globalAlpha = shown;
       noteSprite(c, p.x, p.y, nr * (n.beat === 0 ? 1.08 : 0.94), kind);
+      c.restore();
     }
   }
 
@@ -1931,13 +2098,14 @@
     var paper = new Path2D();
     paper.moveTo(0, 0); paper.lineTo(w, 0); paper.lineTo(w, hgt - size * 0.5); paper.lineTo(w - size * 0.6, hgt); paper.lineTo(0, hgt); paper.closePath();
     D.solid(c, paper, T.accent, 0.5);
-    D.shade(c, paper, D.rr(0, hgt * 0.7, w, hgt, 0), 0.9);
+    // shaded along its foot, under the last line: the words are what matter
+    D.shade(c, paper, D.rr(0, hgt - size * 0.56, w, hgt, 0), 0.9);
     D.ink(c, 0.5); c.stroke(paper);
     D.text(c, title, size * 0.7, size * 0.35 + lh * 0.5, size * 0.9, { align: "left" });
     c.fillStyle = T.ink;
     c.fillRect(size * 0.7, lh * 1.02 + size * 0.2, D.measure(c, title, size * 0.9), size * 0.09);
     var nLv = plan[call].levels.length;
-    var cur = v.li != null ? v.li : v.kind === "hold" || v.kind === "agent" || v.kind === "dead" || v.kind === "hung" ? nLv : v.kind === "skip" ? 0 : -1;
+    var cur = v.li != null ? v.li : v.kind === "hold" || v.kind === "agent" || v.kind === "lost" || v.kind === "dead" || v.kind === "hung" ? nLv : v.kind === "skip" ? 0 : -1;
     if (v.kind === "dial" && v.after === "hold") cur = nLv;
     var skipped = mods.skip && nLv > 1 && (cur >= 1 || v.kind === "skip");
     lines.forEach(function (l, i) {
@@ -1982,9 +2150,11 @@
     c.fillRect(l.x, l.y, l.w, l.h);
     c.globalAlpha = 1;
     var s = Math.max(Lay.tmin, l.h * 0.26), big = Math.max(Lay.tmin * 1.6, l.h * 0.62);
-    var px = l.x + l.h * 0.55, py = l.y + l.h / 2, mid = l.x + l.h * 1.1 + (l.w - l.h * 1.1) / 2;
+    // a face on the left (and the sound coming out of it), words in the room beside it
+    var px = l.x + l.h * 0.55, py = l.y + l.h / 2, mid = l.x + l.h * 1.2 + (l.w - l.h * 1.2) / 2, room = l.w - l.h * 1.2 - s * 0.7;
     var talking = talkingNow(h);
     var mouth = talking ? Math.abs(Math.sin(h * 22)) : 0;
+    function word(str, k) { D.text(c, str, mid, py, fit(c, str, s * k, room)); }
     if (lcdFlash && lcdFlash.t < 1) {
       D.text(c, lcdFlash.text, l.x + l.w / 2, py, s * 1.1, { colour: T.ink });
       if (!lcdFlash.good) D.padlock(c, l.x + l.w - s * 1.1, l.y + s * 0.9, s * 0.9, T.ink);
@@ -2020,13 +2190,13 @@
         // Cancellations the number comes last, so it would only flash)
         if (item && item.role === "opt" && said && said.pass === item.pass) shown = String(levelOf(v).options[said.k].n);
         if (shown) D.text(c, shown, mid, py + big * 0.04, big, { colour: T.ink });
-        else if (item && (item.role === "choose" || item.role === "again" || item.role === "sorry" || (!locked && item.role === "opt"))) D.text(c, item.role === "sorry" ? "Sorry" : "Choose", mid, py, s * 1.3);
-        else if (locked) D.text(c, "Listen", mid, py, s * 1.3);
+        else if (item && (item.role === "choose" || item.role === "again" || item.role === "sorry" || item.pass === 2)) word(item.role === "sorry" ? "Sorry" : "Choose", 1.3);
+        else if (locked) word("Listen", 1.3);
         if (locked) D.padlock(c, l.x + l.w - s * 0.9, l.y + s * 0.9, s * 0.75, T.ink);
       } else if (v.kind === "thanks") {
         D.text(c, v.pressed || "", mid, py + big * 0.04, big);
       } else {
-        D.text(c, "A Company", mid, py, s * 1.05);
+        word("A Company", 1.05);
       }
     } else if (v.kind === "transfer") {
       if (h < v.deptAt) D.text(c, "Transferring", l.x + l.w / 2, py, s * 1.15);
@@ -2034,6 +2204,17 @@
         D.text(c, "Through to", l.x + l.w / 2, l.y + s * 0.95, s * 0.85);
         D.text(c, v.dept.name, l.x + l.w / 2, py + s * 0.55, fit(c, v.dept.name, s * 1.25, l.w - s));
       } else D.text(c, "Menu", l.x + l.w / 2, py, s * 1.3);
+    } else if (v.kind === "lost") {
+      if (h >= v.deptAt) {
+        D.text(c, "Through to", l.x + l.w / 2, l.y + s * 0.95, s * 0.85);
+        D.text(c, v.dept.name, l.x + l.w / 2, py + s * 0.55, fit(c, v.dept.name, s * 1.25, l.w - s));
+      }
+    } else if (v.kind === "hold" && teasePart(v, h) === 1) {
+      // as when somebody really does pick up
+      D.text(c, "Connected", l.x + l.w / 2, py, s * 1.2);
+    } else if (v.kind === "hold" && teasePart(v, h) && h < v.tease.saidAt) {
+      D.voiceFace(c, px, py, l.h * 0.84, mouth);
+      word("On hold", 1.2);
     } else if (v.kind === "hold") {
       var left = queueLeft(v, h);
       if (mods.speaker) D.text(c, "Speaker", l.x + l.w * 0.56, l.y + l.h - s * 0.8, s * 0.8);
@@ -2041,18 +2222,17 @@
       D.text(c, String(left), l.x + s * 0.5, py + s * 0.7, big * 0.95, { align: "left" });
       D.signal(c, l.x + l.w - s * 2.3, l.y + l.h - s * 0.5, s * 1.9, signal, T.ink, T.ink);
       var bar = currentBar(v, h);
-      var label = h < v.countAt ? "On hold" : h < v.barsAt ? "Count in" : bar && bar.fast ? "Fast version" : "On hold";
+      var label = h < v.countAt ? "On hold" : h < v.barsAt || teasePart(v, h) ? "Count in" : bar && bar.fast ? "Fast version" : "On hold";
       D.text(c, label, l.x + l.w * 0.56, l.y + s * 0.9, s * 0.85);
     } else if (v.kind === "agent") {
       var a = info().agent;
       D.agentFace(c, px, py + l.h * 0.04, l.h * 0.84, a.look, mouth);
-      var room = l.w - l.h * 1.1 - s * 0.6;
       D.text(c, a.name || "Connected", mid, l.y + s * 1.05, fit(c, a.name || "Connected", s * 1.05, room));
       D.text(c, info().dept, mid, py + s * 0.75, fit(c, info().dept, s * 0.85, room));
     } else if (v.kind === "dead") {
       if (h < v.toneAt) D.text(c, "Call ended", l.x + l.w / 2, py, s * 1.2);
       else if (h < v.againAt) D.text(c, "", l.x + l.w / 2, py, s);
-      else { D.voiceFace(c, px, py, l.h * 0.84, mouth); D.text(c, "Billing", mid, py, s * 1.2); }
+      else { D.voiceFace(c, px, py, l.h * 0.84, mouth); word("Billing", 1.2); }
     } else if (v.kind === "hung") {
       D.text(c, "Hung up", l.x + l.w / 2, py, s * 1.3);
     }
@@ -2139,9 +2319,12 @@
     var lampY = r.y + r.h * 0.3, lampR = Math.min(r.w * 0.085, r.h * 0.12);
     // the count-in fills the lamps, one a beat; then they stay lit, steady,
     // until the hold's over: nothing here blinks, so the eyes stay on the ring
-    var counted = -1;
+    var counted = -1, counting = false;
     if (v.kind === "hold") {
-      if (h >= v.countAt && h < v.barsAt) counted = Math.floor((h - v.countAt) / v.b0);
+      var z = teasePart(v, h) ? v.tease : null;
+      counting = h < v.barsAt || !!z;
+      if (z) counted = Math.floor((h - z.countAt) / z.b);
+      else if (h >= v.countAt && h < v.barsAt) counted = Math.floor((h - v.countAt) / v.b0);
       else if (h >= v.barsAt && !(bar && bar.last && h >= bar.end)) counted = 3;
     }
     for (var i = 0; i < 4; i++) {
@@ -2151,7 +2334,7 @@
     // what's going on, in words
     var word = "";
     if (v.kind === "dial") word = h < v.dialAt ? "Cut off" : "Redialling";
-    else if (h < v.barsAt) word = String(Math.min(4, Math.max(1, Math.floor((h - v.countAt) / v.b0) + 1)));
+    else if (counting) word = String(clamp(counted + 1, 1, 4));
     else if (bar && bar.first && h < bar.t + bar.b * 4) word = "Fast version";
     else if (bar && bar.last) word = "You're next";
     else if (mods && mods.speaker) word = "On speaker";
@@ -2171,24 +2354,33 @@
     floats.forEach(function (f) {
       var k = f.t / f.life, size = Math.max(Lay.tmin, nr * 1.25);
       var x, y;
+      var wrong = f.kind === "miss" || f.kind === "stray" || f.kind === "bad";
+      var marked = wrong || f.kind === "good", mk = marked ? size * 1.05 : 0;
+      var w = D.measure(c, f.text, size) + mk + size * 0.9, tall = size * 1.55;
       if (f.key) {
         var kr = keyRects().filter(function (q) { return q.key === f.key; })[0];
         if (!kr) return;
-        // over the key, kept over the keypad
-        var hw = D.measure(c, f.text, size) / 2 + size * 0.3, kp = Lay.keys;
-        x = clamp(kr.x + kr.w / 2, kp.x + hw, kp.x + kp.w - hw); y = kr.y - 1;
+        // over the top of the key, or under it on the top row, where over it
+        // is the phone's screen
+        x = clamp(kr.x + kr.w / 2 - w / 2, Lay.keys.x, Lay.keys.x + Lay.keys.w - w);
+        y = f.key < 4 ? kr.y + kr.h + 0.4 : kr.y - 0.8 - tall;
       } else {
         // to the right of the ring, clear of your face, the cord, the
         // pointer's dashed ring and (on a phone) the meter's tag under it
-        x = ring.x + nr * 3.2;
-        y = Math.min(Lay.you.flip ? ring.y + size * 0.45 : ring.y - nr * 0.2, WH - 1.5);
+        x = ring.x + nr * 3.1;
+        y = Math.min(Lay.you.flip ? ring.y + size * 0.6 : ring.y, WH - 1) - tall;
       }
       c.save();
       c.globalAlpha = 1 - k * k;
-      // with reduced motion the words fade where they are
-      var rise = shell.reduceMotion ? 0 : k * 3;
-      D.text(c, f.text, x, y - rise, size, { base: "bottom", stroke: size * 0.3, align: f.key ? "center" : "left",
-        colour: f.kind === "miss" || f.kind === "stray" || f.kind === "bad" ? T.red : f.kind === "perfect" || f.kind === "good" ? T.right : T.paper });
+      // on a key, and with reduced motion, the words fade where they are
+      y -= shell.reduceMotion || f.key ? 0 : k * 3;
+      // on a small tab, so they read over the jumper, the keys and the screen:
+      // red with a cross for wrong, green with a tick for right, and a plain
+      // ink one for how close a hit was (the ring's own flash is the green)
+      D.solid(c, D.rr(x, y, w, tall, tall / 2), wrong ? T.red : marked ? T.right : T.ink, Math.max(0.3, size * 0.1), marked ? T.ink : T.paper);
+      if (marked) mark(c, !wrong, x + size * 0.95, y + tall / 2, size * 0.3);
+      D.text(c, f.text, x + size * 0.45 + mk, y + tall / 2 + size * 0.06, size, { align: "left",
+        colour: wrong || !marked && f.kind !== "perfect" ? T.paper : marked ? T.ink : T.right });
       c.restore();
     });
   }
@@ -2209,7 +2401,11 @@
   function boxPx(b) { return { x: b.x * U, y: b.y * U, w: (b.right - b.x) * U, bottom: b.bottom * U }; }
   function ptPx(q) { return { x: q.x * U, y: q.y * U }; }
 
+  // Once the screen between calls or the results are up, the last bubble goes:
+  // the clock has stopped, so nothing else would take it down
+  var over = 0;
   function drawBubbles(c, v, h, placed, agentOn) {
+    if (over >= 1) return;
     var cur = null;
     for (var i = talks.length - 1; i >= 0; i--) {
       var tk = talks[i];
@@ -2220,11 +2416,11 @@
     if (mine) {
       var yb = Lay.youBubble;
       bubble(c, react.said.toUpperCase(), boxPx(yb), ptPx(yb.anchor), yb.side,
-        clamp((2.4 - react.saidT) * 4, 0, 1) * (shell.reduceMotion ? 1 : clamp(react.saidT * 9, 0, 1)), false, placed);
+        (1 - over) * clamp((2.4 - react.saidT) * 4, 0, 1) * (shell.reduceMotion ? 1 : clamp(react.saidT * 9, 0, 1)), false, placed);
     }
     if (!cur) return;
     var fade = clamp((cur.end + 0.5 - h) * 4, 0, 1);
-    var alpha = Math.min(fade, shell.reduceMotion ? 1 : clamp((h - cur.t) * 9, 0, 1));
+    var alpha = (1 - over) * Math.min(fade, shell.reduceMotion ? 1 : clamp((h - cur.t) * 9, 0, 1));
     var text = cur.text.toUpperCase();
     if (cur.who === "agent" && agentOn) {
       // the agent speaks from their frame (from under its name plate, on an upright tablet)
@@ -2353,7 +2549,8 @@
   // the ring at your ear gets the pointer for the first notes of the first
   // hold, and again after a miss (up to three times a round)
   function beatPointer(v, h) {
-    return v.kind === "hold" && h >= v.countAt && ((call === 0 && learned.beat < 6) || again.beat > 0);
+    var tz = teasePart(v, h);
+    return v.kind === "hold" && h >= v.countAt && !react.cut && tz !== 1 && tz !== 2 && ((call === 0 && learned.beat < 6) || again.beat > 0);
   }
 
   function hint(v, h) {
@@ -2397,17 +2594,22 @@
   }
   function tagLive() { return !!tag && animT >= tag.born && animT - tag.born <= TAG_LEN; }
 
-  function drawTag(c) {
+  function drawTag(c, v) {
     if (!tag) return;
     var st0 = shell.state(), age = animT - tag.born;
-    if (age > TAG_LEN || (st0 !== "playing" && st0 !== "paused")) { tag = null; return; }
+    // the queue and the signal are only on the phone's screen on hold: cut
+    // off or put through, their ring goes too (and comes back another time
+    // if it had hardly been up)
+    var gone = tag.what !== "patience" && (v.kind !== "hold" || teasePart(v, Line.heard()));
+    if (gone && age < 1) told[tag.what] = false;
+    if (gone || age > TAG_LEN || (st0 !== "playing" && st0 !== "paused")) { tag = null; return; }
     if (age < 0) return;
     var r, l = Lay.lcd, s = Math.max(Lay.tmin, l.h * 0.26);
     if (tag.what === "patience") {
       var box = root.getBoundingClientRect(), e = hudEls.pips.parentNode.getBoundingClientRect();
       r = { x: e.left - box.left, y: e.top - box.top, w: e.width, h: e.height };
     } else if (tag.what === "queue") {
-      r = { x: l.x * U, y: l.y * U, w: (s * 3.2) * U, h: l.h * U };
+      r = { x: l.x * U, y: l.y * U, w: (s * 2.9) * U, h: l.h * U };
     } else {
       r = { x: (l.x + l.w - s * 2.7) * U, y: (l.y + l.h - s * 2.6) * U, w: s * 2.6 * U, h: s * 2.45 * U };
     }
@@ -2474,7 +2676,13 @@
     // the word goes where there's room: towards the middle of the screen
     var toLeft = left && x > WW * 0.6;
     if (dir === "right") D.text(c, word, -5.2, 0, size, { align: "right", colour: T.paper, stroke: size * 0.32 });
-    else if (dir === "up" && left) D.text(c, word, toLeft ? -4 : 4, 2.6, size, { align: toLeft ? "right" : "left", colour: T.paper, stroke: size * 0.32 });
+    else if (dir === "up" && left) {
+      // on two lines where it would run into the phone (a small phone)
+      var two = !toLeft && x + 4 + D.measure(c, word, size) > Lay.phone.x - 1 && y + 2.6 + size > Lay.phone.y;
+      (two ? [word.slice(0, word.indexOf(" the ")), word.slice(word.indexOf("the "))] : [word]).forEach(function (line, i) {
+        D.text(c, line, toLeft ? -4 : 4, 2.6 + i * size * 1.05, size, { align: toLeft ? "right" : "left", colour: T.paper, stroke: size * 0.32 });
+      });
+    }
     else if (dir === "up") D.text(c, word, 0, 5.6, size, { base: "top", colour: T.paper, stroke: size * 0.32 });
     else {
       // over the arrow, kept on the screen near an edge
@@ -2592,7 +2800,7 @@
           unlock: p.unlock, againAt: p.againAt, lock: info().lock, li: p.li,
           right: right ? { n: right.n, heard1: right.heard1, heard2: right.heard2 } : null,
           notesAhead: p.kind === "hold" ? p.notes.filter(function (n) { return !n.state; }).map(function (n) { return n.t; }) : [],
-          barsAt: p.barsAt, queue: p.kind === "hold" ? queueLeft(p, h) : null,
+          barsAt: p.barsAt, tease: p.tease || null, queue: p.kind === "hold" ? queueLeft(p, h) : null,
           keys: keyRects().map(function (r) { return { key: r.key, x: (r.x + r.w / 2) * U, y: (r.y + r.h / 2) * U }; }),
           pad: (function () { var r = padRect(); return { x: (r.x + r.w / 2) * U, y: (r.y + r.h / 2) * U }; })(),
           U: U, run: run
@@ -2621,7 +2829,8 @@
         return out;
       },
       facts: function () { return facts; },
-      plan: function () { return plan; }
+      plan: function () { return plan; },
+      deal: function (seed) { planRun(N.seeded(seed)); return plan; }
     };
   }
 })();
