@@ -33,6 +33,7 @@
   // Tuning. The field is VIEW world units across the screen's short side.
   // ---------------------------------------------------------------------------
   var VIEW = 400;
+  var VIEW_TALL = 340;               // ...or this many on a phone held upright, which is closer in, so they're bigger
   var START_FOLK = 30;
   var MAX_FOLK = 140;
   var CONVERTS = 4;                  // new believers each time the statue grows
@@ -51,7 +52,7 @@
   var FEE_EVERY = 5;                 // the Priest keeps every fifth brick
   var DEVOTION_PER = 0.006;          // each one smitten makes them love you a bit more
   var DEVOTION_MAX = 2.5;
-  var TEETER = 0.6;                  // how long they wobble on the edge before following you in
+  var TEETER = 1;                    // how long they wobble on the edge before following you in
   var EXTENSION = 25;                // seconds added, once a run, to a stage that's nearly built
   var JUDGEMENT_TIME = 60;           // Judgement Day starts with this long
   var JUDGEMENT_TIER = 30;           // ...the first tier of bricks adds
@@ -59,20 +60,22 @@
   var JUDGEMENT_BONUS = 12;          // ...this many seconds
 
   // The run. Each stage brings its rival god, and some bring back an old one.
+  // The crowd grows by about 16 a stage, so the statues grow faster than that:
+  // it's about three trips each to start with and four by the end.
   var STAGES = [
     { rival: "feed", target: 100, time: 90, pits: 1, plinth: "Our god",
       clear: "The Thonglets have never been happier. They've never been anything else." },
     { rival: "landlord", target: 140, time: 95, pits: 1, plinth: "Still our god", old: 1,
       clear: "The Landlord would like to discuss the statue's rent." },
-    { rival: "rocket", target: 180, time: 100, pits: 1, plinth: "Our god again", old: 1,
+    { rival: "rocket", target: 200, time: 100, pits: 1, plinth: "Our god again", old: 1,
       clear: "Some of them are in space now. They send their love. It takes a while." },
-    { rival: "loudspeaker", target: 240, time: 105, pits: 2, plinth: "Our god. Louder.",
+    { rival: "loudspeaker", target: 300, time: 105, pits: 2, plinth: "Our god. Louder.",
       clear: "Nobody remembers what the shouting was about. Everyone agrees with it." },
-    { rival: "sea", target: 290, time: 110, pits: 1, plinth: "Our god. Wetter.", old: 1,
+    { rival: "sea", target: 330, time: 110, pits: 1, plinth: "Our god. Wetter.", old: 1,
       clear: "The statue's feet are wet. Nobody's mentioned it." },
-    { rival: "office", target: 300, time: 115, pits: 1, plinth: "Our god. Approved.", old: 1,
+    { rival: "office", target: 380, time: 115, pits: 1, plinth: "Our god. Approved.", old: 1,
       clear: "Permit filed. The statue is now officially a statue." },
-    { rival: "all", target: 360, time: 125, pits: 1, plinth: "All of our god",
+    { rival: "all", target: 480, time: 125, pits: 1, plinth: "All of our god",
       clear: "Everything happened at once. The statue survived. Some of them did too." },
     { rival: "judgement", target: Infinity, time: JUDGEMENT_TIME, pits: 1, plinth: "Judge us" }
   ];
@@ -84,17 +87,17 @@
       apply: function (m) { m.walk *= 1.2; m.trip += 0.05; } },
     { id: "multiply", label: "Thou shalt multiply", detail: "Ten new believers now. The Priest takes every fourth brick.",
       apply: function (m) { m.feeEvery = Math.max(2, m.feeEvery - 1); for (var i = 0; i < 10; i++) addFolk(G.place.start.x + rand(-40, 40), G.place.start.y + rand(-40, 40)); } },
-    { id: "two", label: "Thou shalt carry two", detail: "Every brick counts double. They walk slower.",
-      apply: function (m) { m.load = 2; m.walk *= 0.82; } },
+    { id: "two", label: "Thou shalt carry two", detail: "Every brick counts double. They walk a lot slower.",
+      apply: function (m) { m.load = 2; m.walk *= 0.7; } },
     { id: "smite", label: "Thou shalt smite freely", detail: "Smite recharges faster and hits wider. Mind your own.",
       apply: function (m) { m.smiteCd *= 0.6; m.smiteR *= 1.3; } },
-    { id: "loved", label: "Thou shalt be loved", detail: "Devotion up by half. The Priest takes every third brick.",
+    { id: "loved", label: "Thou shalt be loved", detail: "Every brick scores half as much again. The Priest takes every third one.",
       apply: function (m) { G.devotion = Math.min(DEVOTION_MAX, G.devotion + 0.5); m.feeEvery = Math.min(m.feeEvery, 3); } },
     { id: "weekends", label: "Thou shalt work weekends", detail: "Fifteen more seconds a stage. Half as many new believers.",
       apply: function (m) { m.time += 15; m.converts *= 0.5; } },
     { id: "lookup", label: "Thou shalt look up", detail: "Rivals pull half as hard. Your light doesn't reach as far.",
       apply: function (m) { m.lure *= 0.5; m.reach *= 0.85; } },
-    { id: "pit", label: "Thou shalt not fear the pit", detail: "Half of those who fall climb back out. Devotion down a bit.",
+    { id: "pit", label: "Thou shalt not fear the pit", detail: "Half of those who fall climb back out. Bricks score a bit less.",
       apply: function (m) { m.pitSave = 0.5; G.devotion = Math.max(1, G.devotion - 0.2); } },
     { id: "questions", label: "Thou shalt not ask questions", detail: "No more Priest. No more fees. Nobody holds the crowd together.",
       apply: function (m) { m.feeEvery = Infinity; m.noPriest = true; if (G.priest) G.priest.state = "gone"; } },
@@ -116,6 +119,8 @@
                  "God wants you to work weekends.", "Thou shalt not ask questions.", "Thongs on, heads down.",
                  "Questions go in the box. The box is a bin.", "The meek shall inherit the pit."];
   var FEES = ["Admin fee.", "For the church. The church is me.", "Processing charge.", "Thank you for your donation."];
+  var FORGIVING = ["I forgive you. Invoice to follow.", "Mind the hat.", "Struck by god. That's going in the newsletter."];
+  var COLLECTING = ["Collection plate's by the bum.", "Lovely. Now, who's paying for it.", "God says well done. I'm paraphrasing."];
   var FALLING = ["Wheee.", "Worth it.", "Was this the plan.", "Following god."];
   var SMITTEN = ["Thank you.", "Again.", "I felt that in my thong.", "Where's my thong.", "Worth it.", "God noticed me."];
   var PUFFED = ["Who did that.", "Better out than in.", "That was a prayer.", "Not me. I'm holy.", "Offering accepted.",
@@ -127,6 +132,8 @@
   var TEETERING = ["Oh.", "Is that a pit.", "Bit of a drop.", "God's in the pit. Fair enough.", "Are we sure."];
   var TRAILING = ["Following the trail.", "God went this way.", "Wait for us.", "Is god lost or are we."];
   var CHEERS = ["Our god.", "It's beautiful.", "It's got a bum.", "Look at it.", "Worth it."];
+  var SWEPT = ["Glub.", "Nobody mention it.", "Swimming to god."];
+  var SPARED = ["Close one.", "Phew.", "Faith: postponed."];
 
   // What each rival does and what to do about it, shown as a notice when it
   // first turns up. Smite stops the gods with faces; the Sea and the Planning
@@ -160,7 +167,9 @@
   var smiteWait = 0, blessWait = 0, prevAction = false, prevBless = false, shake = 0;
   var timers = {}, stepT = 0, announced = false, firstFall = true;
   var judgeTier = 0, judgeFrom = 0, judgeNext = 30;   // Judgement Day: which tier, and the bricks it starts and ends at
-  var feeCalled = false, guide = null, lostSight = 0;
+  var guide = null, lostSight = 0;
+  var nudge = null;                    // where the pointer sends you when you've stopped getting anywhere
+  var idle = 0;                        // seconds since anybody last picked a brick up or put one on the statue
   var hintNow = null, hintSeen = 0, noticed = false;    // the arrow showing this frame, and how long the sea's has shown
   var clockOn = true;                  // stage one's clock waits for the first brick on the statue
   var mode = "keys";                   // how they're playing, for the keys on the pointer's words
@@ -172,11 +181,33 @@
 
   function rand(a, b) { return a + Math.random() * (b - a); }
   function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
+  // The next line off a shuffled pile, so nothing's said twice until the rest
+  // of its pile has been said once
+  function deal(list) {
+    if (!list.pile || !list.pile.length) {
+      list.pile = list.slice();
+      for (var i = list.pile.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1)), t = list.pile[i];
+        list.pile[i] = list.pile[j]; list.pile[j] = t;
+      }
+      if (list.pile.length > 1 && list.pile[list.pile.length - 1] === list.last) list.pile.unshift(list.pile.pop());
+    }
+    return (list.last = list.pile.pop());
+  }
+  // A text size on the field, in world units: never under 12px on screen
+  function px(n) { return Math.max(n, 12 / SC); }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
   function fmt(n) { return Math.round(n).toLocaleString("en-GB"); }
   function alive(f) { return f.state !== "gone" && f.state !== "fall" && f.state !== "aboard"; }
   function stageInfo() { return STAGES[G.stage]; }
+  // Some things happen every second or two (a fee, a straggler), and nobody
+  // needs a remark about each one: this many seconds between them
+  function due(what, secs) {
+    if (timers[what] > 0) return false;
+    timers[what] = secs;
+    return true;
+  }
   function judgement() { return G.stage > LAST; }
 
   // ---------------------------------------------------------------------------
@@ -184,13 +215,16 @@
   // ---------------------------------------------------------------------------
   var HELP = {
     RESCUE: RESCUE_R,
-    rand: rand, pick: pick,
+    rand: rand, deal: deal,
     say: function (who, text, force) { say(who, text, force); },
-    callout: function (text) { shell.callout(text, { sound: false }); },
+    due: due,
+    stamp: function (text, x, y) { stamp(text, x, y, { sound: false }); },
     steer: steer,
     nearPriest: function (f) { return G.priest && alive(G.priest) && f !== G.priest && dist(f, G.priest) < 90; },
     lose: lose,
     dropPile: function (x, y, n) { G.piles.push({ x: clamp(x, 20, G.WW - 20), y: clamp(y, 40, G.WH - 20), n: n }); },
+    round: function (who) { var pit = inPit(who); if (pit) rim(who, pit); },
+    px: px,
     dots: function (c) { return accentDots(c); },
     roundRect: roundRect,
     calm: function () { return shell.reduceMotion; },
@@ -200,59 +234,98 @@
   // ---------------------------------------------------------------------------
   // The field: laid out fresh for every stage, from the run's seed
   // ---------------------------------------------------------------------------
-  function far(p, list, d) {
-    for (var i = 0; i < list.length; i++) {
-      if (Math.hypot((p.x - list[i].x) * 1.25, p.y - list[i].y) < d) return false;
-    }
-    return true;
-  }
-  // Positions are shares of the field, so a rotated phone keeps the layout.
-  // Pits and rivals keep their distance from each other and from the bricks,
-  // the site and the start, so there's always a way round.
+  // Positions are shares of the field. Each stage is planned twice from the
+  // run's seed, once for a wide field and once for a tall one (a phone or an
+  // iPad held upright), so turning the screen round lays out the same stage
+  // the other way up. Pits and rivals keep their distance from each other and
+  // from the bricks, the site and the start, so there's always a way round.
   function planStage() {
-    var info = stageInfo();
-    var kinds = rivalsFor(G.stage);
-    var wet = kinds.indexOf("sea") >= 0;
-    var left = rng() < 0.5;
-    var plan = { kinds: kinds, wet: wet };
-    plan.quarry = { x: left ? 0.13 : 0.87, y: wet ? 0.74 : 0.34 + rng() * 0.46 };
-    // low enough that the statue's head clears the HUD
-    plan.site = { x: left ? 0.8 : 0.2, y: wet ? 0.64 : 0.64 + rng() * 0.1 };
-    plan.start = { x: left ? 0.25 : 0.75, y: 0.5 };
-    var keep = [plan.quarry, plan.site, plan.start, { x: plan.site.x, y: plan.site.y - 0.22 }];
-    plan.pits = [];
-    var rivals = [];
-    function find(x0, x1, y0, y1, dKeep, dPit, dRival) {
-      var best = null, bestScore = -1;
-      for (var n = 0; n < 120; n++) {
+    var kinds = rivalsFor(G.stage), left = rng() < 0.5;
+    return { kinds: kinds, wide: planWide(kinds, left), tall: planTall(kinds, left) };
+  }
+  function plan() { return G.WH > G.WW * 1.15 ? G.plan.tall : G.plan.wide; }
+
+  // Finds somewhere with room: so far from everything in keep, from a pit and
+  // from a rival. sx and sy are how much a share of each side counts for.
+  // With nowhere that clear, it settles for the roomiest it saw.
+  function scout(keep, pits, rivals, sx, sy) {
+    function gap(q, list) {
+      var g = 9;
+      for (var i = 0; i < list.length; i++) g = Math.min(g, Math.hypot((q.x - list[i].x) * sx, (q.y - list[i].y) * sy));
+      return g;
+    }
+    return function (x0, x1, y0, y1, dKeep, dPit, dRival) {
+      var best = null, most = -1;
+      for (var n = 0; n < 120 && most < 1; n++) {
         var q = { x: x0 + rng() * (x1 - x0), y: y0 + rng() * (y1 - y0) };
-        if (far(q, keep, dKeep) && far(q, plan.pits, dPit) && far(q, rivals, dRival)) return q;
-        // otherwise remember the roomiest spot
-        var room = Math.min(gap(q, keep) / dKeep, gap(q, plan.pits) / dPit, gap(q, rivals) / dRival);
-        if (room > bestScore) { bestScore = room; best = q; }
+        var room = Math.min(gap(q, keep) / dKeep, gap(q, pits) / dPit, gap(q, rivals) / dRival);
+        if (room > most) { most = room; best = q; }
       }
       return best;
-    }
-    for (var i = 0; i < info.pits; i++) plan.pits.push(find(0.32, 0.68, wet ? 0.24 : 0.28, wet ? 0.5 : 0.8, 0.26, 0.36, 1));
-    plan.spots = {};
-    kinds.forEach(function (k) {
-      var s;
-      if (k === "feed") s = find(0.28, 0.72, 0.3, 0.38, 0.36, 0.26, 0.28);
-      else if (k === "landlord") s = find(0.3, 0.7, 0.26, 0.75, 0.2, 0.22, 0.2);
-      else if (k === "rocket") s = find(0.3, 0.7, 0.44, wet ? 0.56 : 0.82, 0.32, 0.3, 0.28);   // tall: low enough for its labels
-      else if (k === "loudspeaker") s = wet ? find(0.3, 0.7, 0.24, 0.34, 0.28, 0.26, 0.28) : find(0.3, 0.7, 0.76, 0.88, 0.28, 0.26, 0.28);
-      else if (k === "office") s = find(left ? 0.54 : 0.3, left ? 0.7 : 0.46, 0.42, 0.8, 0.16, 0.34, 0.26);
-      else s = { x: 0.5, y: 0.5 };
-      plan.spots[k] = s;
-      rivals.push(s);
-    });
-    return plan;
+    };
   }
 
-  function gap(p, list) {
-    var g = 9;
-    for (var i = 0; i < list.length; i++) g = Math.min(g, Math.hypot((p.x - list[i].x) * 1.25, p.y - list[i].y));
-    return g;
+  // Bricks one side, the statue the other. The bottom quarter's kept clear, for
+  // the notice that goes up with the countdown and as a way round afterwards.
+  // With the sea in, the bricks go down in the corner beside the notice, where
+  // the water comes for them and the walk to the statue stays dry.
+  function planWide(kinds, left) {
+    var wet = kinds.indexOf("sea") >= 0;
+    var p = { pits: [], spots: {} }, rivals = [];
+    p.quarry = { x: left ? 0.13 : 0.87, y: wet ? 0.82 : 0.38 + rng() * 0.32 };
+    // low enough that the statue's head clears the HUD
+    p.site = { x: left ? 0.8 : 0.2, y: wet ? 0.62 : 0.62 + rng() * 0.08 };
+    p.start = { x: left ? 0.25 : 0.75, y: 0.5 };
+    var find = scout([p.quarry, p.site, p.start, { x: p.site.x, y: p.site.y - 0.22 }], p.pits, rivals, 1.25, 1);
+    for (var i = 0; i < stageInfo().pits; i++) p.pits.push(find(0.32, 0.68, 0.28, wet ? 0.5 : 0.62, 0.26, 0.36, 1));
+    kinds.forEach(function (k) {
+      var s;
+      if (k === "feed") s = find(0.28, 0.72, 0.39, 0.45, 0.32, 0.26, 0.28);                       // low enough for its arrow
+      else if (k === "landlord") s = find(0.3, 0.7, 0.26, 0.7, 0.2, 0.22, 0.2);
+      else if (k === "rocket") s = find(0.3, 0.7, 0.48, wet ? 0.58 : 0.72, 0.32, 0.3, 0.28);    // it's tall: low enough for its labels
+      else if (k === "loudspeaker") s = wet ? find(0.3, 0.7, 0.26, 0.36, 0.28, 0.26, 0.28) : find(0.3, 0.7, 0.62, 0.72, 0.28, 0.26, 0.28);
+      else if (k === "office") s = find(left ? 0.52 : 0.3, left ? 0.7 : 0.48, 0.42, 0.6, 0.16, 0.34, 0.26);
+      else s = { x: 0.5, y: 0.5 };
+      p.spots[k] = s;
+      rivals.push(s);
+    });
+    return p;
+  }
+
+  // Bricks at the top, the statue below them on the other side, and a walk
+  // down between the two. The bottom is left for the notice and your thumbs.
+  // With the sea in, it's the other way up: the water comes for the bricks.
+  // Worked out with the bricks on the left, then flipped if they're not.
+  function planTall(kinds, left) {
+    var wet = kinds.indexOf("sea") >= 0, two = stageInfo().pits > 1;
+    var queue = kinds.indexOf("office") >= 0;      // the Office and its queue take up the left
+    var p = { pits: [], spots: {} }, rivals = [];
+    p.quarry = { x: 0.2, y: wet ? 0.71 : 0.25 + rng() * 0.05 };
+    p.site = { x: 0.71, y: wet ? 0.42 : 0.62 + rng() * 0.05 };
+    p.start = wet ? { x: 0.22, y: 0.47 } : { x: 0.56, y: 0.28 };
+    var find = scout([p.quarry, p.site, p.start, { x: p.site.x, y: p.site.y - 0.12 }], p.pits, rivals, 1, 1.5);
+    p.pits.push(wet ? find(0.44, 0.56, 0.54, 0.62, 0.24, 1, 1) : find(0.34, 0.48, 0.43, two ? 0.45 : 0.55, 0.26, 1, 1));
+    if (two) p.pits.push(find(0.22, 0.42, 0.65, 0.69, 0.24, 0.36, 1));
+    // There are two ways round the pit, and the short one's down the side the
+    // statue's on. Whoever stays put stands on that one if it's free, so they
+    // have to be dealt with or walked round, and not only looked at.
+    var short = !wet && !queue;
+    function onTheWay() { short = false; return find(0.78, 0.86, 0.36, 0.4, 0.1, 0.2, 0.2); }
+    kinds.forEach(function (k) {
+      var s;
+      if (k === "feed") s = short ? onTheWay() : wet ? find(0.14, 0.26, 0.29, 0.34, 0.26, 0.24, 0.26) : find(0.12, 0.22, queue ? 0.41 : 0.47, queue ? 0.45 : 0.64, 0.28, 0.22, 0.24);
+      else if (k === "landlord") s = find(0.3, 0.7, 0.38, 0.62, 0.2, 0.2, 0.2);
+      else if (k === "rocket") s = wet ? find(0.72, 0.84, 0.64, 0.7, 0.28, 0.24, 0.26) : find(queue ? 0.44 : 0.18, queue ? 0.5 : 0.4, 0.62, 0.7, 0.26, 0.24, 0.24);
+      else if (k === "loudspeaker") s = short ? onTheWay() : wet ? find(0.34, 0.46, 0.24, 0.3, 0.26, 0.24, 0.26) : find(0.12, 0.2, queue ? 0.41 : 0.48, queue ? 0.45 : 0.58, 0.28, 0.24, 0.24);
+      else if (k === "office") s = find(0.2, 0.32, 0.57, 0.6, 0.16, 0.26, 0.24);
+      else s = { x: 0.5, y: 0.5 };
+      p.spots[k] = s;
+      rivals.push(s);
+    });
+    if (!left) {
+      [p.quarry, p.site, p.start].concat(p.pits, rivals).forEach(function (q) { q.x = 1 - q.x; });
+    }
+    return p;
   }
 
   function rivalsFor(i) {
@@ -274,25 +347,36 @@
   }
 
   function layout() {
-    var p = G.plan;
-    if (!p) return;
-    var WW = G.WW, WH = G.WH;
+    if (!G.plan) return;
+    var p = plan(), WW = G.WW, WH = G.WH;
     function at(s) { return { x: s.x * WW, y: s.y * WH }; }
-    var rx = Math.min(70, WW * 0.12);
-    G.place = {
-      quarry: at(p.quarry),
-      site: at(p.site),
-      start: at(p.start),
-      pits: p.pits.map(function (s) { var q = at(s); q.rx = rx; q.ry = 40; return q; })
-    };
-    G.place.fees = { x: G.place.site.x + (p.site.x > 0.5 ? -60 : 60), y: G.place.site.y + 42 };
-    // on a short field the HUD's meters would sit on the bricks, their sign
-    // and the arrow over them, so the pile walks down until they clear
-    var q = G.place.quarry;
+    var rx = clamp(WW * 0.12, 46, 70), ry = clamp(rx * 0.66, 32, 40);
+    var q = at(p.quarry), st = at(p.site);
+    // On a short field the HUD's meters would sit on the bricks, their sign
+    // and the arrow over them, or on the statue's head, so each walks down
+    // until it clears
     hudBoxes().forEach(function (r) {
-      if ((q.x - 60) * SC < r.right && (q.x + 60) * SC > r.left) q.y = Math.max(q.y, Math.min((r.bottom + 4) / SC + 86, WH * 0.8));
+      var low = (r.bottom + 4) / SC;
+      if ((q.x - 60) * SC < r.right && (q.x + 60) * SC > r.left) q.y = Math.max(q.y, Math.min(low + 86, WH * 0.8));
+      if ((st.x - 58) * SC < r.right && (st.x + 58) * SC > r.left) st.y = Math.max(st.y, Math.min(low + STATUE.oy, WH * 0.74));
     });
-    G.rivals.forEach(function (r) { r.place(); });
+    // and on a phone on its side, bricks down in a corner step in from the
+    // button that's there, so your thumb has room for both
+    padBoxes().forEach(function (r) {
+      if ((q.y + 10) * SC < r.y) return;
+      if (r.x < W / 2) q.x = Math.max(q.x, (r.x + r.w + 22) / SC + 24);
+      else q.x = Math.min(q.x, (r.x - 22) / SC - 24);
+    });
+    G.place = {
+      quarry: q,
+      site: st,
+      start: at(p.start),
+      // the Priest's stack goes on the far side of the statue, out of the way
+      // of everyone arriving
+      fees: { x: clamp(st.x + (st.x > WW / 2 ? 62 : -62), 26, WW - 26), y: st.y + 40 },
+      pits: p.pits.map(function (s) { var o = at(s); o.rx = rx; o.ry = ry; return o; })
+    };
+    G.rivals.forEach(function (r) { r.spot = p.spots[r.kind]; r.place(); });
   }
 
   // ---------------------------------------------------------------------------
@@ -304,10 +388,11 @@
     var f = {
       x: x, y: y, vx: 0, vy: 0,
       ox: Math.cos(a) * r, oy: Math.sin(a) * r,   // their place in the crowd
-      state: "follow", t: 0, hat: false, carry: false, load: 0, censored: false,
+      state: "follow", t: 0, hat: false, carry: false, load: 0, dropped: 0, censored: false,
       face: Math.random() < 0.5 ? -1 : 1, back: false, phase: Math.random() * 6,
       speed: WALK * rand(0.9, 1.1), wet: 0, wade: 1, blessed: 0,
-      sx: x, sy: y, trail: false, teeter: 0      // where they last saw the light
+      sx: x, sy: y, trail: false,                // where they last saw the light
+      brink: null, teeter: 0, grip: 0            // the pit they're wobbling over, how long for, and since they touched it
     };
     if (opts) for (var k in opts) f[k] = opts[k];
     G.folk.push(f);
@@ -317,7 +402,7 @@
   function newPriest(x, y) {
     return { x: x, y: y, vx: 0, vy: 0, ox: -0.9, oy: 0.6, state: "follow", t: 0, face: 1, back: false,
              phase: 0, priest: true, censored: false, speed: WALK * 0.8, gone: 0, wet: 0, wade: 1, blessed: 0,
-             sx: x, sy: y, trail: false, teeter: 0 };
+             sx: x, sy: y, trail: false, brink: null, teeter: 0, grip: 0 };
   }
 
   function reset(sh) {
@@ -342,32 +427,18 @@
     var info = stageInfo();
     G.plan = planStage();
     G.permitSize = isFinite(info.target) ? Math.max(40, Math.round(info.target / 3)) : 80;
-    G.rivals = G.plan.kinds.map(function (k) { return R[k](G, HELP, G.plan.spots[k]); });
+    G.rivals = G.plan.kinds.map(function (k) { return R[k](G, HELP, plan().spots[k]); });
     // Stage one is for finding your feet: the clock and the Feed wait for the
     // first brick on the statue
     clockOn = G.stage !== 0;
     if (!clockOn) G.rivals.forEach(function (r) { if (r.kind === "feed") r.wake = Infinity; });
     G.piles = [];
     layout();
-    var st = G.place.start;
-    if (fresh) {
-      for (var i = 0; i < START_FOLK; i++) addFolk(st.x + rand(-50, 50), st.y + rand(-50, 50));
-    } else {
-      // the survivors walk on to the next field
-      G.folk = G.folk.filter(alive);
-      G.folk.forEach(function (f) {
-        f.x = st.x + rand(-55, 55); f.y = st.y + rand(-55, 55);
-        f.vx = f.vy = 0; f.state = "follow"; f.carry = false; f.load = 0; f.wet = 0; f.blessed = 0;
-        f.sx = f.x; f.sy = f.y; f.trail = false; f.teeter = 0;
-      });
-    }
-    clearOfBricks();
-    if (!G.mods.noPriest && (!G.priest || !alive(G.priest))) G.priest = newPriest(st.x - 40, st.y + 10);
-    else if (G.priest && alive(G.priest)) {
-      G.priest.x = G.priest.sx = st.x - 40; G.priest.y = G.priest.sy = st.y + 10;
-      G.priest.state = "follow"; G.priest.vx = G.priest.vy = 0; G.priest.trail = false; G.priest.teeter = 0;
-    }
-    G.light = { x: st.x + (G.plan.start.x < 0.5 ? 40 : -40), y: st.y };
+    if (fresh) for (var i = 0; i < START_FOLK; i++) addFolk(0, 0);
+    else G.folk = G.folk.filter(alive);      // the survivors walk on to the next field
+    if (!G.mods.noPriest && (!G.priest || !alive(G.priest))) G.priest = newPriest(0, 0);
+    G.light = { x: 0, y: 0 };
+    lineUp();
     G.stageTime = info.time + G.mods.time;
     clock = 0;
     timeLeft = G.stageTime;
@@ -381,12 +452,14 @@
     phase = "play";
     announced = false;
     firstFall = true;
-    timers = { prayer: 2.5, sermon: 5, rival: 6, puff: 9, behind: 4, teeter: 0 };
+    timers = { chat: 2.5, puff: 9, teeter: 0, fee: 0, trail: 0, trip: 0 };
+    turn = 0;
     run.reached = G.stage;
     judgeTier = 0;
     judgeFrom = 0;
     judgeNext = JUDGEMENT_TIER;
-    feeCalled = false;
+    stamped = null;
+    idle = 0;
     guide = G.stage === 0 ? "bricks" : null;
     lostSight = 0;
     hintNow = null;
@@ -404,6 +477,42 @@
     bg = null;
     statueImg = null;
     if (hudEls) paintHud();
+  }
+
+  // Everyone round the start, empty-handed, with your light beside them
+  function lineUp() {
+    var st = G.place.start, side = st.x < G.WW / 2 ? 40 : -40;
+    function stand(f, x, y) {
+      f.x = f.sx = x; f.y = f.sy = y;
+      f.vx = f.vy = 0; f.state = "follow"; f.wet = 0; f.blessed = 0; f.trail = false; f.brink = null; f.teeter = 0;
+    }
+    G.folk.forEach(function (f) {
+      stand(f, st.x + rand(-52, 52), st.y + rand(-42, 42));
+      f.carry = false; f.load = f.dropped = 0;
+    });
+    if (G.priest && alive(G.priest)) stand(G.priest, st.x - side, st.y + 10);
+    G.light.x = st.x + side; G.light.y = st.y;
+    clearOfBricks();
+  }
+
+  // The screen's changed shape, so the field has too. Before Go they line up
+  // again; mid-stage each of them stays beside whatever they were nearest
+  // (the bricks, the statue or the start), and never in a pit.
+  function refit() {
+    var was = G.place;
+    layout();
+    if (!clock) { lineUp(); return; }
+    function move(p) {
+      var by = "start", near = 1e9;
+      ["start", "quarry", "site"].forEach(function (k) { var d = dist(p, was[k]); if (d < near) { near = d; by = k; } });
+      var dx = G.place[by].x - was[by].x, dy = G.place[by].y - was[by].y;
+      p.x = clamp(p.x + dx, 16, G.WW - 16); p.y = clamp(p.y + dy, 32, G.WH - 12);
+      if (p.sx != null) { p.sx = clamp(p.sx + dx, 16, G.WW - 16); p.sy = clamp(p.sy + dy, 32, G.WH - 12); p.brink = null; p.teeter = 0; }
+      var pit = inPit(p);
+      if (pit) { p.vx = p.vy = 0; rim(p, pit); }
+    }
+    G.folk.concat(G.piles, [G.light, G.priest]).forEach(function (p) { if (p) move(p); });
+    G.rivals.forEach(function (r) { if (r.kind === "landlord") move(r); });
   }
 
   // Nobody starts close enough to the bricks to pick one up: leading them
@@ -479,14 +588,56 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Speech bubbles: at most three at once, one per speaker
+  // Speech bubbles: at most three at once (two on a phone), one per speaker
   // ---------------------------------------------------------------------------
   function say(who, text, force) {
     if (!who || !text) return;
     for (var j = 0; j < bubbles.length; j++) if (bubbles[j].text === text) return;   // once is plenty
     for (var i = 0; i < bubbles.length; i++) if (bubbles[i].who === who) { if (!force) return; bubbles.splice(i, 1); break; }
-    if (bubbles.length >= 3) { if (!force) return; bubbles.shift(); }
-    bubbles.push({ who: who, text: text, t: 0, life: 2.2 + text.length * 0.03 });
+    if (bubbles.length >= (Math.min(W, H) < 480 ? 2 : 3)) { if (!force) return; bubbles.shift(); }
+    bubbles.push({ who: who, text: text, lines: wrap(text.toUpperCase(), 24), t: 0, life: 2.2 + text.length * 0.03 });
+  }
+
+  // As few lines as it takes, and those as even as they go, so nothing ends
+  // on a line with one word on it
+  function wrap(text, most) {
+    var words = text.split(" ");
+    function lay(n) {
+      var out = [""];
+      words.forEach(function (w) {
+        var line = out[out.length - 1];
+        if (line && (line + " " + w).length > n) out.push(w);
+        else out[out.length - 1] = line ? line + " " + w : w;
+      });
+      return out;
+    }
+    var best = lay(most);
+    for (var n = most - 1; n > 6; n--) {
+      var tighter = lay(n);
+      if (tighter.length > best.length) break;
+      best = tighter;
+    }
+    return best;
+  }
+
+  // A stamp lands on what it's about (the statue, the pit, the Office), not in
+  // the middle of the field, and clear of the HUD. x and y are on the field.
+  var stamped = null;                  // where the last one is, for the bubbles to keep off
+  function stamp(text, x, y, opts) {
+    shell.callout(text, opts);
+    var el = root.querySelector(".kit-callouts .stamp-label");
+    if (!el || !el.offsetWidth) return;
+    var w = el.offsetWidth / 2 + 8, h = el.offsetHeight / 2 + 4, top = 6;
+    var cx = clamp(x * SC, w, Math.max(w, W - w));
+    hudBoxes().forEach(function (r) { if (cx + w > r.left && cx - w < r.right) top = Math.max(top, r.bottom + 4); });
+    var cy = clamp(y * SC, top + h, H - h - 8);
+    shell.placeCallouts({ top: cy - h + 4, left: Math.max(0, cx * 2 - W), right: Math.max(0, W - cx * 2) });
+    stamped = { x: cx - w, y: cy - h, w: w * 2, h: h * 2, keep: true, t: ((opts && opts.ms) || 1500) / 1000 };
+  }
+  // The statue's stamps land just above what's been built, inside the scaffolding
+  function stampStatue(text) {
+    var st = G.place.site;
+    stamp(text, st.x, st.y - Math.max(98, statueShown() + 26));
   }
 
   function someone(test) {
@@ -535,10 +686,13 @@
   // ---------------------------------------------------------------------------
   // Update
   // ---------------------------------------------------------------------------
+  // On a pit or its tape. Everybody walks round the outside of the tape, so
+  // nobody at the front looks as if they're standing in the hole.
+  var TAPE = 7;
   function inPit(p) {
     var pits = G.place.pits;
     for (var i = 0; i < pits.length; i++) {
-      var dx = (p.x - pits[i].x) / pits[i].rx, dy = (p.y - pits[i].y) / pits[i].ry;
+      var dx = (p.x - pits[i].x) / (pits[i].rx + TAPE), dy = (p.y - pits[i].y) / (pits[i].ry + TAPE);
       if (dx * dx + dy * dy < 1) return pits[i];
     }
     return null;
@@ -552,11 +706,12 @@
 
   // Put them back on the edge of the pit, still moving round it
   function rim(f, pit) {
-    var ang = Math.atan2((f.y - pit.y) / pit.ry, (f.x - pit.x) / pit.rx);
+    var rx = pit.rx + TAPE, ry = pit.ry + TAPE;
+    var ang = Math.atan2((f.y - pit.y) / ry, (f.x - pit.x) / rx);
     var c = Math.cos(ang), s = Math.sin(ang);
-    f.x = pit.x + c * (pit.rx + 1.5);
-    f.y = pit.y + s * (pit.ry + 1.5);
-    var nx = c / pit.rx, ny = s / pit.ry, nl = Math.hypot(nx, ny);
+    f.x = pit.x + c * (rx + 1.5);
+    f.y = pit.y + s * (ry + 1.5);
+    var nx = c / rx, ny = s / ry, nl = Math.hypot(nx, ny);
     nx /= nl; ny /= nl;
     var vn = f.vx * nx + f.vy * ny;
     if (vn < 0) { f.vx -= nx * vn; f.vy -= ny * vn; }
@@ -592,8 +747,8 @@
       f.how = how;
       f.t = 0;
       f.carry = false;
-      if (how === "sea") { sfx.splash(); if (Math.random() < 0.5) say(f, pick(["Glub.", "Nobody mention it.", "Swimming to god."]), true); }
-      else { sfx.fall(); if (Math.random() < 0.5) say(f, pick(FALLING), true); }
+      if (how === "sea") { sfx.splash(); if (Math.random() < 0.5) say(f, deal(SWEPT), true); }
+      else { sfx.fall(); if (Math.random() < 0.5) say(f, deal(FALLING), true); }
     });
   }
 
@@ -781,15 +936,17 @@
       f.vy = Math.sin(a) * 170;
       f.state = "stun";
       f.t = 1.4;
-      f.carry = false;
+      // the brick lands at their feet, and they pick it straight back up:
+      // smiting a rival in the middle of your own crowd costs a moment, not the lot
+      if (f.carry) { f.dropped = f.load || 1; f.load = 0; f.carry = false; }
       f.censored = true;
       hit++;
     });
     if (hit) {
       run.smitten += hit;
       G.devotion = Math.min(DEVOTION_MAX, G.devotion + hit * DEVOTION_PER);
-      if (G.priest && G.priest.state === "stun") say(G.priest, "I forgive you. Invoice to follow.", true);
-      else say(someone(function (f) { return f.state === "stun"; }), pick(SMITTEN), true);
+      if (G.priest && G.priest.state === "stun") say(G.priest, deal(FORGIVING), true);
+      else say(someone(function (f) { return f.state === "stun"; }), deal(SMITTEN), true);
     }
     // said where you struck: a rival stopped is right, anything else is wrong
     var words = said || (hit ? (hit > 1 ? hit + " smitten" : "Smitten") : "Missed");
@@ -810,7 +967,7 @@
       n++;
     });
     fx.push({ kind: "halo", x: G.light.x, y: G.light.y, t: 0, life: 0.7 });
-    if (n) say(someone(function (f) { return f.blessed > 0; }), pick(BLESSED), true);
+    if (n) say(someone(function (f) { return f.blessed > 0; }), deal(BLESSED), true);
     judge(n > 0, G.light.x, G.light.y - 20);
     floatUp("bless", G.light.x, G.light.y - 30, n ? G.T.right : G.T.red, n ? (n > 1 ? n + " blessed" : "Blessed") : "Blessed nobody");
   }
@@ -823,14 +980,16 @@
     f.carry = false;
     f.load = 0;
     delivered++;
+    idle = 0;
     fx.push({ kind: "spark", x: G.place.site.x + rand(-14, 14), y: G.place.site.y - rand(10, 40), t: 0, life: 0.4 });
     // stage one's first cut waits for a quiet moment: no ring, nothing on the pointer
     var waits = G.stage === 0 && !told.priest && (teaching() || guide || hintNow);
     if (G.priest && alive(G.priest) && delivered % G.mods.feeEvery === 0 && !waits) {
       run.fees += load;
       sfx.till();
-      say(G.priest, pick(FEES), true);
-      if (!feeCalled) { feeCalled = true; shell.callout("Administration fee", { sound: false, ms: 1100 }); }
+      if (due("fee", rand(8, 13))) say(G.priest, deal(FEES), true);
+      // once a run, on the stack itself, and not while he's being introduced
+      if (!run.feeCalled && told.priest) { run.feeCalled = true; stamp("Administration fee", G.place.fees.x, G.place.fees.y - 34, { sound: false }); }
       floatUp("fee", G.priest.x, G.priest.y - 50, G.T.paper, function (k) { return "Priest's cut: " + k; }, load);
       // the first fee: who the Priest is and what he does
       if (!told.priest) { told.priest = true; note = { who: G.priest, word: "Priest: takes a cut", t: 2.6 }; }
@@ -863,14 +1022,25 @@
         timeLeft += JUDGEMENT_BONUS;
         G.stageTime += JUDGEMENT_BONUS;
         run.score += 500 * G.devotion;
-        shell.callout("Judgement: deferred");
-      } else shell.callout(TIER_CALLS[Math.min(TIER_CALLS.length - 1, n - 1)]);
+        stampStatue("Judgement: deferred");
+      } else stampStatue(TIER_CALLS[Math.min(TIER_CALLS.length - 1, n - 1)]);
       sfx.choir();
       var count = Math.round(CONVERTS * G.mods.converts), last = null;
       for (var i = 0; i < count; i++) last = addFolk(G.place.site.x + rand(-30, 30), G.place.site.y + rand(14, 40)) || last;
-      if (last) say(last, pick(JOINING), true);
+      if (last) say(last, deal(JOINING), true);
     }
     if (bricks >= stageInfo().target) stageClear();
+  }
+
+  function fallIn(f) {
+    var pit = f.pit = f.brink;
+    f.brink = null;
+    f.teeter = 0;
+    lose([f], "pit");
+    // a fall brings the pit's arrow back, three times a stage at most
+    if ((!note || note.pit !== pit) && redo < 3) { redo++; note = { pit: pit, word: "Lead them round", t: 3 }; }
+    if (f.priest) { stamp("Priest: lost", pit.x, pit.y); say(f, "Admin fee waived. Just this once.", true); }
+    else if (firstFall) { firstFall = false; stamp("Faith: tested", pit.x, pit.y, { sound: false }); }
   }
 
   function updateOne(f, dt, crowdR, scatter) {
@@ -886,7 +1056,7 @@
       if (f.t > 0.9) {
         if (f.how === "pit" && Math.random() < G.mods.pitSave) {
           // faith rewarded: they climb back out
-          f.state = "stun"; f.t = 1; f.x = hole.x + (Math.random() < 0.5 ? -1 : 1) * (hole.rx + 8); f.y = hole.y; f.vx = f.vy = 0;
+          f.state = "stun"; f.t = 1; f.x = hole.x + (Math.random() < 0.5 ? -1 : 1) * (hole.rx + TAPE + 4); f.y = hole.y; f.vx = f.vy = 0;
           say(f, "Faith: rewarded.", true);
           return;
         }
@@ -903,20 +1073,25 @@
       f.t -= dt;
       f.vx *= 1 - Math.min(1, dt * 4);
       f.vy *= 1 - Math.min(1, dt * 4);
-      if (f.t <= 0) f.state = "follow";
+      if (f.t <= 0) {
+        if (f.dropped) { f.state = "pick"; f.t = 0.25; } else f.state = "follow";
+      }
       taken = true;
     } else if (f.state === "pick") {
       f.t -= dt;
       f.vx = f.vy = 0;
       if (f.t <= 0) {
         f.carry = true;
-        f.load = G.mods.load;
+        f.load = f.dropped || G.mods.load;
+        f.dropped = 0;
         f.hat = true;
         f.state = "follow";
+        idle = 0;
         sfx.pick();
         // "Now to the statue" once most of them have one
         if (guide === "bricks" && loadedShare() >= 0.5) guide = "site";
-        if (Math.random() < 0.06) puff(f);
+        // lifting's hard work. One at a time, and not often
+        if (timers.puff <= 0 && Math.random() < 0.12) puff(f);
       }
       taken = true;
     } else {
@@ -934,13 +1109,13 @@
         steer(f, G.light.x + f.ox * spread, G.light.y + f.oy * spread * 0.7, speed * (f.wade || 1), dt);
         if (G.mods.trip && !f.priest && Math.hypot(f.vx, f.vy) > 40 && Math.random() < G.mods.trip * dt) {
           f.state = "stun"; f.t = 0.7;
-          if (Math.random() < 0.3) say(f, pick(TRIPPED));
+          if (Math.random() < 0.3 && due("trip", rand(6, 10))) say(f, deal(TRIPPED));
         }
       } else {
         // out of sight: they walk to where they last saw the light, and wait there
         var wx = f.sx + f.ox * spread, wy = f.sy + f.oy * spread * 0.7;
         if (Math.hypot(wx - f.x, wy - f.y) > 12) {
-          if (!f.trail && Math.random() < 0.08) say(f, pick(TRAILING));
+          if (!f.trail && Math.random() < 0.08 && due("trail", rand(5, 9))) say(f, deal(TRAILING));
           f.state = "follow";
           f.trail = true;
           steer(f, wx, wy, speed * 0.85 * (f.wade || 1), dt);
@@ -962,32 +1137,30 @@
 
     // Blind faith: they'll follow the light into a pit, but only the light.
     // Anything else (a shove, a slogan, the long way round) and they walk
-    // round the edge. Even then they wobble on the brink for a moment first.
+    // round the edge. Even then they wobble on the brink for a second first.
     var pit = inPit(f);
     if (pit && f.state === "follow" && !f.trail && lightIn(pit)) {
-      var brink = f.teeter === 0;
-      f.teeter += dt;
-      if (brink) {
-        if (Math.random() < 0.25) say(f, pick(TEETERING));
-        if (timers.teeter <= 0) { timers.teeter = 1; sfx.teeter(); }
+      if (!f.brink) {
+        if (Math.random() < 0.25) say(f, deal(TEETERING));
+        if (due("teeter", 1)) sfx.teeter();
       }
-      if (f.teeter < TEETER) { rim(f, pit); return; }
-      f.pit = pit;
-      f.teeter = 0;
-      lose([f], "pit");
-      // a fall brings the pit's arrow back, three times a stage at most
-      if ((!note || note.pit !== pit) && redo < 3) { redo++; note = { pit: pit, word: "Lead them round", t: 3 }; }
-      if (f.priest) { shell.callout("Priest: lost"); say(f, "Admin fee waived. Just this once.", true); }
-      else if (firstFall) { firstFall = false; shell.callout("Faith: tested", { sound: false }); }
-      return;
+      f.brink = pit;
+      f.grip = 0.25;     // jostled off the edge for a moment, they're still on the brink
+    }
+    if (f.brink) {
+      f.teeter += dt;
+      f.grip -= dt;
+      if (f.state !== "follow" || f.grip <= 0 || !lightIn(f.brink)) {
+        f.brink = null;
+        f.teeter = 0;
+        if (Math.random() < 0.3) say(f, deal(SPARED));
+      } else if (f.teeter >= TEETER) { fallIn(f); return; }
     }
     if (pit) {
       rim(f, pit);
       if (f.state === "march" && Math.random() < 0.02) say(f, "Is that a pit. Nobody said pit.");
-    } else if (f.teeter > 0) {
-      f.teeter = 0;
-      if (Math.random() < 0.3) say(f, pick(["Close one.", "Phew.", "Faith: postponed."]));
     }
+    if (f.brink) return;
     if (f.priest || f.state === "stun" || f.state === "pick") return;
     if (!f.carry) {
       if (dist(f, G.place.quarry) < QUARRY_R) { f.state = "pick"; f.t = 0.35; return; }
@@ -1029,9 +1202,10 @@
     for (var i = 0; i < 5; i++) blobs.push({ x: rand(-6, 6), y: rand(-6, 2), r: rand(2.5, 4.5) });
     fx.push({ kind: "puff", x: f.x + f.face * -6, y: f.y - 4, t: 0, life: 1.4, blobs: blobs });
     sfx.puff();
-    timers.puff = rand(8, 14);
+    timers.puff = rand(9, 15);
+    timers.chat = Math.max(timers.chat, 2.4);
     var neighbour = someone(function (o) { return o !== f && dist(o, f) < 40; });
-    say(neighbour || f, pick(PUFFED), true);
+    say(neighbour || f, deal(PUFFED), true);
   }
 
   // The one thing worth pointing at right now: the Office's queue whenever
@@ -1059,15 +1233,18 @@
         break;
       }
       if (rv === office || !rv.hint || run.learned[rv.kind]) continue;
-      // the Feed's phone is pointed at as soon as it's on, the first time
-      if (rv.kind === "feed" && rv.live()) hintNow = { x: rv.x, y: rv.y - 66, word: "Smite the phone" };
+      // the Feed's phone is pointed at for its first few seconds lit, so you
+      // know what it is. After that, only while it's got hold of somebody.
+      if (rv.kind === "feed" && rv.live() && rv.since < 7) hintNow = { x: rv.x, y: rv.y - 68, word: "Smite the phone" };
       else hintNow = rv.hint();
       if (!hintNow) continue;
       if (/^Smite/.test(hintNow.word)) {
+        // not while there's nothing to smite with
+        if (smiteWait > 1.5) { hintNow = null; continue; }
         // on it: say how
         var aimed = smiteWait <= 0 && rv.aim(G.light.x, G.light.y, reach);
         var word = aimed ? keyed("Smite now", "smite") : hintNow.word.indexOf(":") < 0 ? keyed(hintNow.word, "smite") : hintNow.word;
-        hintNow = { x: hintNow.x, y: hintNow.y, word: word };
+        hintNow = { x: hintNow.x, y: hintNow.y, word: word, on: rv.mark() };
       }
       if (rv.kind === "sea") {
         hintSeen += dt;
@@ -1082,6 +1259,24 @@
       });
       if (held >= 4) hintNow = { x: G.light.x, y: G.light.y - 88, word: keyed("Bless them back", "bless") };
     }
+    // Lost the thread: nothing picked up and nothing put on the statue for a
+    // while. On any stage, the pointer goes back to where they're needed next.
+    nudge = hintNow || guide || idle < 8 || (office && office.blocks()) ? null : loadedShare() >= 0.5 ? "site" : "bricks";
+  }
+
+  // On a touch screen the button the pointer's asking for pulses along with
+  // it, so the word and your thumb meet (thonglets.css)
+  var pads = {}, wanted = null;
+  function askPad() {
+    var word = mode === "touch" && hintNow && phase === "play" ? hintNow.word : "";
+    var want = word === "Smite now" ? "action" : word === "Bless them back" ? "bless" : null;
+    if (want === wanted) return;
+    [wanted, want].forEach(function (key) {
+      if (!key) return;
+      var pad = pads[key] || (pads[key] = root.querySelector('.kit-pad[data-key="' + key + '"]'));
+      if (pad) pad.classList.toggle("is-wanted", key === want);
+    });
+    wanted = want;
   }
   function officeRival() {
     for (var i = 0; i < G.rivals.length; i++) if (G.rivals[i].kind === "office") return G.rivals[i];
@@ -1114,9 +1309,9 @@
       if (!alive(f)) return;
       f.vx = f.vy = 0;
       if (f.state !== "follow" && f.state !== "pray") f.state = "follow";
-      if (n < 2 && Math.random() < 0.15) { say(f, pick(CHEERS), true); n++; }
+      if (n < 2 && Math.random() < 0.15) { say(f, deal(CHEERS), true); n++; }
     });
-    if (G.priest && alive(G.priest)) say(G.priest, "Collection plate's by the bum.", true);
+    if (G.priest && alive(G.priest)) say(G.priest, deal(COLLECTING), true);
   }
 
   function tickTeach(dt) {
@@ -1130,7 +1325,8 @@
 
   function update(dt, input) {
     mode = input.mode === "touch" || root.classList.contains("kit-touching") ? "touch" : input.mode;
-    if (phase !== "play") { clock += dt; tickFx(dt); tickBubbles(dt); tickTeach(dt); return; }
+    if (stamped && (stamped.t -= dt) <= 0) stamped = null;
+    if (phase !== "play") { clock += dt; tickFx(dt); tickBubbles(dt); tickTeach(dt); askPad(); return; }
     if (!announced) {
       announced = true;
       var fresh = G.rivals.filter(function (r) { return r.kind === stageInfo().rival; })[0] || G.rivals[0];
@@ -1154,10 +1350,12 @@
     // stage one: the phone stays dark until the rings have had their say
     if (G.stage === 0 && teaching()) G.rivals.forEach(function (r) { if (r.kind === "feed" && !r.on) r.wake = Math.max(r.wake, 2); });
     G.rivals.forEach(function (r) { r.update(dt); });
+    idle += dt;
     pickHint(dt);
+    askPad();
 
     var live = G.folk.filter(alive);
-    var crowdR = 10 + 3.6 * Math.sqrt(live.length);
+    var crowdR = (10 + 3.6 * Math.sqrt(live.length)) * (G.mods.noPriest ? 1.35 : 1);    // nobody to keep them in line
     var scatter = G.priest && G.priest.state === "gone" && G.priest.gone > 0;
     G.reach = (scatter ? FOLLOW_R * 0.45 : FOLLOW_R) * G.mods.reach;
     G.folk.forEach(function (f) { updateOne(f, dt, crowdR, scatter); });
@@ -1189,8 +1387,8 @@
       timeLeft = EXTENSION;
       G.stageTime += EXTENSION;
       sfx.extend();
-      shell.callout("Extension: granted", { sound: false, ms: 1600 });
-      say(G.priest && alive(G.priest) ? G.priest : someone(), "One extension. Don't make it a habit.", true);
+      stampStatue("Extension: granted");
+      if (G.priest && alive(G.priest)) say(G.priest, "One extension. Don't make it a habit.", true);
     }
     if (!left && !pending) end("empty");
     else if (timeLeft <= 0) end(judgement() ? "judged" : "time");
@@ -1206,37 +1404,28 @@
     G.folk.splice(G.folk.indexOf(f), 1);
     G.priest = newPriest(f.x, f.y);
     G.priest.face = f.face;
-    shell.callout("New priest appointed");
+    stamp("New priest appointed", f.x, f.y - 64);
     say(G.priest, "Same fee.", true);
   }
 
+  // Idle talk, a line at a time: anyone who's lost sight of you first, then
+  // the crowd, the Priest and whoever's bothering them, in turn
+  var turn = 0;
   function chatter(dt, crowded) {
-    timers.prayer -= dt;
-    timers.sermon -= dt;
-    timers.rival -= dt;
-    timers.puff -= dt;
-    timers.behind -= dt;
-    timers.teeter -= dt;
-    if (timers.prayer <= 0) {
-      timers.prayer = rand(3.5, 6);
-      var f = someone(function (o) { return o.state === "follow"; });
-      if (f) say(f, pick(f.carry ? CARRYING : PRAYERS));
-    }
-    if (timers.behind <= 0) {
-      timers.behind = rand(4, 7);
-      var lonely = someone(function (o) { return o.state === "pray"; });
-      if (lonely) say(lonely, pick(LEFT_BEHIND));
-    }
-    if (timers.sermon <= 0 && G.priest && alive(G.priest)) {
-      timers.sermon = rand(6, 9);
-      say(G.priest, pick(SERMONS));
-    }
-    if (timers.rival <= 0 && G.rivals.length) {
-      timers.rival = rand(4, 6);
+    for (var k in timers) timers[k] -= dt;
+    if (crowded && timers.puff <= 0 && Math.random() < dt * 0.6) { puff(crowded); return; }
+    if (timers.chat > 0) return;
+    timers.chat = rand(2.4, 3.8);
+    var lonely = Math.random() < 0.5 && someone(function (o) { return o.state === "pray"; });
+    if (lonely) { say(lonely, deal(LEFT_BEHIND)); return; }
+    turn = (turn + 1) % 4;
+    if (turn === 1 && G.priest && alive(G.priest)) { say(G.priest, deal(SERMONS)); return; }
+    if (turn === 3 && G.rivals.length) {
       var r = pick(G.rivals), line = r.speak();
-      if (line) { say(r.who, line); if (r.kind === "feed") sfx.ping(); }
+      if (line) { say(r.who, line); if (r.kind === "feed") sfx.ping(); return; }
     }
-    if (crowded && timers.puff <= 0 && Math.random() < dt * 0.6) puff(crowded);
+    var f = someone(function (o) { return o.state === "follow"; });
+    if (f) say(f, deal(f.carry ? CARRYING : PRAYERS));
   }
 
   function tickFx(dt) {
@@ -1356,7 +1545,7 @@
   function resize(w, h, dpr) {
     var oldW = G.WW, oldH = G.WH;
     W = w; H = h; DPR = dpr;
-    SC = Math.min(W, H) / VIEW;
+    SC = Math.min(W, H) / (W < 480 && H > W * 1.15 ? VIEW_TALL : VIEW);
     G.WW = W / SC; G.WH = H / SC;
     ctx = (shell ? shell.canvas : root.querySelector("canvas")).getContext("2d");
     S.init(G.T || N.tokens(root), SC * DPR);
@@ -1364,13 +1553,8 @@
     statueImg = null;
     dotsCache = null;
     boxes = null;
-    // keep everyone where they were, in proportion
-    if (G.light && (oldW !== G.WW || oldH !== G.WH)) {
-      var kx = G.WW / oldW, ky = G.WH / oldH;
-      G.folk.concat([G.light, G.priest]).concat(G.piles).forEach(function (p) { if (p) { p.x *= kx; p.y *= ky; } });
-      G.rivals.forEach(function (r) { if (r.kind === "landlord") { r.x *= kx; r.y *= ky; } });
-    }
-    layout();
+    padBox = null;
+    if (G.light && (oldW !== G.WW || oldH !== G.WH)) refit(); else layout();
   }
 
   // The ground and everything on it that never moves, drawn once a stage
@@ -1469,19 +1653,20 @@
   }
 
   function sign(c, x, y, text) {
-    var T = G.T;
-    c.font = "11px " + T.display;
-    var w = c.measureText(text.toUpperCase()).width + 10;
+    var T = G.T, n = px(11), h = n * 0.65;
+    c.font = n + "px " + T.display;
+    var w = c.measureText(text.toUpperCase()).width + n * 0.9;
+    x = clamp(x, w / 2 + 3, G.WW - w / 2 - 3);
     c.fillStyle = T.paper;
     c.strokeStyle = T.ink;
     c.lineWidth = 1.4;
-    c.beginPath(); c.moveTo(x, y + 6); c.lineTo(x, y + 20); c.stroke();
-    c.fillRect(x - w / 2, y - 7, w, 14);
-    c.strokeRect(x - w / 2, y - 7, w, 14);
+    c.beginPath(); c.moveTo(x, y + h - 1); c.lineTo(x, y + h + 12); c.stroke();
+    c.fillRect(x - w / 2, y - h, w, h * 2);
+    c.strokeRect(x - w / 2, y - h, w, h * 2);
     c.fillStyle = T.ink;
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.fillText(text.toUpperCase(), x, y + 0.5);
+    c.fillText(text.toUpperCase(), x, y + n * 0.05);
   }
 
   function seeded(n) {
@@ -1512,9 +1697,11 @@
     c.strokeRect(-46, -22, 92, 22);
     c.fillStyle = T.ink;
     var words = stageInfo().plinth.toUpperCase();
-    var size = 13;
+    var size = Math.max(13, px(11)), least = px(8);
     c.font = size + "px " + T.display;
-    while (c.measureText(words).width > 84 && size > 8) { size--; c.font = size + "px " + T.display; }
+    while (c.measureText(words).width > 86 && size > least) { size = Math.max(least, size - 0.5); c.font = size + "px " + T.display; }
+    if (c.measureText(words).width > 91) words = words.split(". ")[0];    // no room for the rest: just "Our god"
+
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.fillText(words, 0, -10.5);
@@ -1576,11 +1763,14 @@
     return cv;
   }
 
+  // How much of it's built, and how tall that makes it: the plinth's there from the start
+  function statueShare() { return Math.min(1, bricks / (judgement() ? JUDGEMENT_TIER * 4 : stageInfo().target)); }
+  function statueShown() { return 22 + statueShare() * (STATUE.h - 22); }
+
   function drawStatue(c) {
     if (!statueImg) statueImg = buildStatue();
     var T = G.T, st = G.place.site;
-    var share = judgement() ? Math.min(1, bricks / (JUDGEMENT_TIER * 4)) : bricks / stageInfo().target;
-    var shown = bricks >= stageInfo().target ? STATUE.h : 22 + share * (STATUE.h - 22);
+    var share = statueShare(), shown = statueShown();
     var top = st.y - shown;
     c.save();
     c.beginPath();
@@ -1641,10 +1831,8 @@
   }
 
   // Bricks the Landlord dropped, there for the taking
-  function drawPiles(c) {
-    G.piles.forEach(function (p) {
-      for (var i = 0; i < Math.min(p.n, 10); i++) brick(c, p.x - 12 + (i % 4) * 7, p.y - 5 - Math.floor(i / 4) * 5);
-    });
+  function drawPile(c, p) {
+    for (var i = 0; i < Math.min(p.n, 10); i++) brick(c, p.x - 12 + (i % 4) * 7, p.y - 5 - Math.floor(i / 4) * 5);
   }
 
   function drawPerson(c, f) {
@@ -1663,6 +1851,7 @@
     var wading = f.wade < 1 && f.state !== "fall";
     c.fillStyle = T.ash;
     if (!wading) { c.beginPath(); c.ellipse(f.x, f.y, f.priest ? 9 : 7, 2.4, 0, 0, Math.PI * 2); c.fill(); }
+    if (f.dropped) brick(c, f.x + (f.face < 0 ? -15 : 7), f.y - 4);      // knocked off its head, for now
     if (f.blessed > 0) {
       c.save();
       c.globalAlpha = Math.min(1, f.blessed);
@@ -1779,20 +1968,21 @@
     c.save();
     c.translate(x, y);
     c.rotate(-0.05);
-    c.font = "9px " + T.display;
-    var text = word.toUpperCase(), w = c.measureText(text).width + 34;
+    var n = px(10), h = n * 0.72;
+    c.font = n + "px " + T.display;
+    var text = word.toUpperCase(), w = c.measureText(text).width + n * 3.6;
     c.fillStyle = T.red;
-    c.fillRect(-w / 2, -6.5, w, 13);
+    c.fillRect(-w / 2, -h, w, h * 2);
     c.lineWidth = 1.2;
     c.strokeStyle = T.ink;
-    c.strokeRect(-w / 2, -6.5, w, 13);
+    c.strokeRect(-w / 2, -h, w, h * 2);
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.fillStyle = T.paper;
-    c.fillText(text, 0, 0.5);
+    c.fillText(text, 0, n * 0.05);
     c.fillStyle = T.ink;
-    c.fillText("*", -w / 2 + 8, 1.5);
-    c.fillText("*", w / 2 - 8, 1.5);
+    c.fillText("*", -w / 2 + n * 0.9, n * 0.16);
+    c.fillText("*", w / 2 - n * 0.9, n * 0.16);
     c.restore();
   }
 
@@ -1812,7 +2002,7 @@
     c.lineWidth = 2;
     c.strokeStyle = T.ink;
     c.stroke();
-    c.font = Math.max(10, 12 / SC) + "px " + T.display;    // at least 12px on screen
+    c.font = px(10.5) + "px " + T.display;
     c.textAlign = "center";
     c.textBaseline = "bottom";
     c.lineWidth = 3;
@@ -1824,7 +2014,7 @@
   // Where the arrow and its word sit, in CSS pixels, for the HUD and the
   // bubbles to keep clear of. A word near the edge slides in to stay whole.
   function arrowBox(c, a) {
-    var fs = Math.max(10 * SC, 12);
+    var fs = px(10.5) * SC;
     c.font = fs + "px " + G.T.display;
     var half = c.measureText(a.word.toUpperCase()).width / 2 + 4;
     var mid = clamp(a.x * SC, half + 4, W - half - 4);
@@ -1934,56 +2124,64 @@
   }
 
   // A speech bubble: paper, ink outline, a tail, capitals. Drawn in screen
-  // pixels so the words stay readable on a phone. Bubbles that would land on
-  // one another are stacked instead.
+  // pixels so the words stay readable on a phone. It goes over whoever's
+  // talking, stacked if somebody else's is there already, and beside them if
+  // there's no room above.
   function drawBubble(c, b, placed) {
     var T = G.T, who = b.who;
-    var lift = who.lift != null ? who.lift : who.priest ? 44 : 34;
+    var lift = who.lift != null ? who.lift : who.priest ? 44 : 34, half = who.wide || 11;
     var ax = who.x * SC, ay = (who.y - lift) * SC;
-    var size = clamp(SC * 10.5, 11, 15);
+    var size = clamp(SC * 10.5, 12, 18), lines = b.lines;
     c.font = size + "px " + T.display;
-    var words = b.text.toUpperCase().split(" "), lines = [""];
-    words.forEach(function (w) {
-      var tryLine = lines[lines.length - 1] ? lines[lines.length - 1] + " " + w : w;
-      if (tryLine.length > 24 && lines[lines.length - 1]) lines.push(w); else lines[lines.length - 1] = tryLine;
-    });
     var tw = 0;
     lines.forEach(function (l) { tw = Math.max(tw, c.measureText(l).width); });
     var pad = size * 0.5, lh = size * 1.02;
     var bw = tw + pad * 2, bh = lines.length * lh + pad * 1.3;
-    var bx = clamp(ax - bw / 2, 6, W - bw - 6);
     // clear of the HUD and the buttons above wherever it lands
-    var top = 6;
-    hudBoxes().forEach(function (r) { if (bx < r.right + 4 && bx + bw > r.left - 4) top = Math.max(top, r.bottom + 4); });
-    var by = clamp(ay - bh - size * 0.7, top, H - bh - 6);
-    for (var tries = 0; tries < 4; tries++) {
-      var hit = null;
-      for (var k = 0; k < placed.length; k++) {
-        var o = placed[k];
-        if (bx < o.x + o.w + 4 && bx + bw + 4 > o.x && by < o.y + o.h + 4 && by + bh + 4 > o.y) { hit = o; break; }
+    function roof(x) {
+      var top = 6;
+      hudBoxes().forEach(function (r) { if (x < r.right + 4 && x + bw > r.left - 4) top = Math.max(top, r.bottom + 4); });
+      return top;
+    }
+    function hits(x, y, gap, only) {
+      for (var i = 0; i < placed.length; i++) {
+        var o = placed[i];
+        if (only && !o.keep) continue;
+        if (x < o.x + o.w + gap && x + bw + gap > o.x && y < o.y + o.h + gap && y + bh + gap > o.y) return o;
       }
-      if (!hit) break;
+      return null;
+    }
+    var bx = clamp(ax - bw / 2, 6, W - bw - 6), top = roof(bx);
+    var by = clamp(ay - bh - size * 0.7, top, H - bh - 6), tail = "down", hit;
+    for (var tries = 0; tries < 4 && (hit = hits(bx, by, 4)); tries++) {
       by = hit.y - bh - size * 0.8 >= top ? hit.y - bh - size * 0.8 : hit.y + hit.h + size * 0.8;
       by = clamp(by, top, H - bh - 6);
     }
-    // never over the arrow or a marked target: with nowhere else to go, it keeps quiet
-    for (var j = 0; j < placed.length; j++) {
-      var p = placed[j];
-      if (p.keep && bx < p.x + p.w && bx + bw > p.x && by < p.y + p.h && by + bh > p.y) { b.t = b.life; return; }
+    if (by > ay) tail = "up";                      // stacked below the speaker
+    if (hits(bx, by, 0, true) || by + bh > ay + 4) {
+      // over the arrow, a stamp, a marked target or their own face: beside them, if there's room
+      var side = [1, -1].map(function (d) {
+        var x = d > 0 ? ax + half * SC + size * 0.7 : ax - half * SC - size * 0.7 - bw;
+        return { d: d, x: x, y: clamp(ay + 10 * SC - bh / 2, roof(x), H - bh - 6) };
+      }).filter(function (q) { return q.x >= 6 && q.x + bw <= W - 6 && !hits(q.x, q.y, 2); })[0];
+      if (side) { bx = side.x; by = side.y; tail = side.d > 0 ? "left" : "right"; }
+      // with nowhere else to go, it keeps quiet
+      else if (hits(bx, by, 0, true)) { b.t = b.life; return; }
     }
     placed.push({ x: bx, y: by, w: bw, h: bh });
-    var tailX = clamp(ax, bx + 12, bx + bw - 12);
-    var pop = shell.reduceMotion ? 1 : clamp(b.t * 8, 0, 1);
+    var tx = clamp(ax, bx + 12, bx + bw - 12), ty = clamp(ay + 10 * SC, by + 8, by + bh - 8);
+    var pop = shell.reduceMotion ? 1 : clamp(b.t * 8, 0, 1), out = size * 0.7;
     c.globalAlpha = Math.min(pop, clamp((b.life - b.t) * 3, 0, 1));
     c.beginPath();
     var r = Math.min(9, bh / 2);
-    var under = by > ay;      // stacked below the speaker: the tail points up
     c.moveTo(bx + r, by);
-    if (under) { c.lineTo(tailX - 5, by); c.lineTo(tailX - 2, by - size * 0.7); c.lineTo(tailX + 6, by); }
+    if (tail === "up") { c.lineTo(tx - 5, by); c.lineTo(tx - 2, by - out); c.lineTo(tx + 6, by); }
     c.arcTo(bx + bw, by, bx + bw, by + bh, r);
+    if (tail === "right") { c.lineTo(bx + bw, ty - 5); c.lineTo(bx + bw + out, ty - 2); c.lineTo(bx + bw, ty + 5); }
     c.arcTo(bx + bw, by + bh, bx, by + bh, r);
-    if (!under) { c.lineTo(tailX + 6, by + bh); c.lineTo(tailX - 2, by + bh + size * 0.7); c.lineTo(tailX - 5, by + bh); }
+    if (tail === "down") { c.lineTo(tx + 6, by + bh); c.lineTo(tx - 2, by + bh + out); c.lineTo(tx - 5, by + bh); }
     c.arcTo(bx, by + bh, bx, by, r);
+    if (tail === "left") { c.lineTo(bx, ty + 5); c.lineTo(bx - out, ty - 2); c.lineTo(bx, ty - 5); }
     c.arcTo(bx, by, bx + bw, by, r);
     c.closePath();
     c.fillStyle = T.paper;
@@ -2013,14 +2211,27 @@
     return boxes;
   }
 
+  // The touch buttons in the bottom corners (none on a laptop), for the bricks
+  // and the bubbles to keep off
+  var padBox = null;
+  function padBoxes() {
+    if (padBox) return padBox;
+    var base = root.getBoundingClientRect();
+    padBox = [];
+    Array.prototype.forEach.call(root.querySelectorAll(".kit-pad"), function (el) {
+      var r = el.getBoundingClientRect();
+      if (r.width) padBox.push({ x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height });
+    });
+    return padBox;
+  }
+
   function render() {
     if (!ctx || !G.light || !run) return;
     // the stage's notice goes up with the countdown, so it's read before Go
     if (!noticed && (shell.state() === "countdown" || shell.state() === "playing")) {
       noticed = true;
       // the HUD is up now, so lay the field out again round it
-      boxes = null; layout(); bg = null;
-      clearOfBricks();
+      boxes = padBox = null; refit(); bg = null;
       notice();
     }
     if (!hudEls) { buildHud(); paintHud(); }
@@ -2043,10 +2254,11 @@
     if (G.priest && G.priest.state !== "gone") things.push({ y: G.priest.y, f: G.priest });
     things.push({ y: G.place.site.y, draw: drawStatue });
     things.push({ y: G.place.fees.y, draw: drawFees });
-    if (G.piles.length) things.push({ y: G.piles[0].y, draw: drawPiles });
+    G.piles.forEach(function (p) { things.push({ y: p.y, draw: function (c) { drawPile(c, p); } }); });
     G.rivals.forEach(function (r) { things = things.concat(r.stand()); });
     things.sort(function (a, b) { return a.y - b.y; });
     things.forEach(function (t) { if (t.draw) t.draw(c); else drawPerson(c, t.f); });
+    G.rivals.forEach(function (r) { if (r.over) r.over(c); });
 
     var target = null;
     if (phase === "play" && smiteWait <= 0) {
@@ -2059,14 +2271,14 @@
     drawFx(c, fx.filter(function (e) { return e.kind !== "scorch"; }));
 
     c.setTransform(DPR, 0, 0, DPR, 0, 0);
-    if (++boxAge > 60) { boxes = null; boxAge = 0; }
+    if (++boxAge > 60) { boxes = padBox = null; boxAge = 0; }
     var placed = [];
     var arrow = null, keep = null;
     if (phase === "play") {
       if (hintNow) arrow = { x: hintNow.x, y: hintNow.y, word: hintNow.word };
       else if (tag) arrow = null;
-      else if (guide === "bricks") arrow = { x: G.place.quarry.x, y: G.place.quarry.y - 52, word: "Lead them here" };
-      else if (guide) arrow = { x: G.place.site.x, y: G.place.site.y - 50, word: "Now to the statue" };
+      else if ((guide || nudge) === "bricks") arrow = { x: G.place.quarry.x, y: G.place.quarry.y - 52, word: "Lead them here" };
+      else if (guide || nudge) arrow = { x: G.place.site.x, y: G.place.site.y - 50, word: "Now to the statue" };
     }
     if (arrow) {
       arrow.x = clamp(arrow.x, 44, G.WW - 44);
@@ -2080,10 +2292,17 @@
       keep = arrowBox(c, arrow);
       placed.push(keep);
     }
-    // or over the brackets that say a smite will land
+    // or over what it's pointing at, or the brackets that say a smite will land
+    if (arrow && !target && hintNow && hintNow.on) target = hintNow.on;
     if (target) placed.push({ x: (target.x - target.w / 2 - 6) * SC, y: (target.y - target.h - 6) * SC, w: (target.w + 12) * SC, h: (target.h + 12) * SC, keep: true });
-    // bubbles keep clear of what just happened, too
+    // bubbles keep clear of what the rivals' signs say, and of what just happened
+    G.rivals.forEach(function (r) {
+      var b = phase === "play" && r.sign && r.sign();
+      if (b) placed.push({ x: b.x * SC, y: b.y * SC, w: b.w * SC, h: b.h * SC });
+    });
     floaters.forEach(function (f) { placed.push({ x: f.x * SC - 55, y: f.y * SC - 34, w: 110, h: 44 }); });
+    if (stamped) placed.push(stamped);
+    placed = placed.concat(padBoxes());
     bubbles.forEach(function (b) { drawBubble(c, b, placed); });
     if (arrow) {
       c.setTransform(DPR * SC, 0, 0, DPR * SC, 0, 0);
@@ -2117,7 +2336,7 @@
 
   // What it did, rising from where it happened
   function drawFloater(c, f, keep) {
-    var T = G.T, k = f.t / 1.2, size = clamp(SC * 11, 12, 16);
+    var T = G.T, k = f.t / 1.2, size = clamp(SC * 11, 13, 19);
     var x = clamp(f.x * SC, 50, W - 50), y = f.y * SC - (shell.reduceMotion ? 0 : k * 22);
     var top = 6;
     hudBoxes().forEach(function (r) { if (x > r.left - 50 && x < r.right + 50) top = Math.max(top, r.bottom + 4); });
@@ -2148,8 +2367,8 @@
     var el = tag.what === "statue" ? hudEls["statue-bar"].parentNode.parentNode : tag.what === "time" ? hudEls.time : hudEls.faithful.parentNode;
     var base = root.getBoundingClientRect(), e = el.getBoundingClientRect();
     if (!e.width) return;
-    var T = G.T, p = 5, calm = shell.reduceMotion;
-    var r = { x: e.left - base.left - p, y: e.top - base.top - p, w: e.width + p * 2, h: e.height + p * 2 };
+    var T = G.T, p = 5, v = 3, calm = shell.reduceMotion;    // tighter up and down: the next meter's right under it
+    var r = { x: e.left - base.left - p, y: e.top - base.top - v, w: e.width + p * 2, h: e.height + v * 2 };
     c.save();
     c.beginPath();
     roundRect(c, r.x, r.y, r.w, r.h, 8);
@@ -2159,9 +2378,9 @@
     c.lineDashOffset = calm ? 0 : -clock * 20;
     c.stroke();
     c.setLineDash([]);
-    var px = 12;
-    c.font = px + "px " + T.display;
-    var word = tag.word.toUpperCase(), tw = c.measureText(word).width + 14, th = px + 9;
+    var size = clamp(SC * 9, 12, 17);
+    c.font = size + "px " + T.display;
+    var word = tag.word.toUpperCase(), tw = c.measureText(word).width + 14, th = size + 9;
     var right = r.x + r.w / 2 < W / 2;
     var tx = right ? r.x + r.w + 6 : r.x - 6 - tw;
     if (tx < 4 || tx + tw > W - 4) tx = clamp(r.x + (right ? 0 : r.w - tw), 4, W - tw - 4);
@@ -2225,6 +2444,7 @@
     daily: true,
     pitch: "Tiny creatures in thongs who think you're their god. You are not a good one.",
     smallCallouts: true,
+    fullOnTouch: true,
     touch: [
       { key: "bless", label: "Bless", icon: "Bless", side: "left" },
       { key: "action", label: "Smite", icon: "Smite", side: "right" }
@@ -2255,6 +2475,8 @@
                  faithful: G.folk.filter(alive).length, taken: run.taken.join(","), rivals: G.rivals.map(function (r) { return r.kind; }).join(",") };
       },
       state: function () { return shell.state(); },
+      // who's saying what
+      talk: function () { return bubbles.map(function (b) { return { text: b.text, t: b.t }; }); },
       // what the pointer is saying this frame
       teach: function () {
         return { guide: guide, hint: hintNow && hintNow.word, ring: tag && tag.age >= 0 ? tag.word : null,
