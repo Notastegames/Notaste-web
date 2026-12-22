@@ -1904,9 +1904,9 @@
   // Where the photo lands: the middle of the map, or of what the notice leaves
   // of it while that's up (below it, or to its left on a wide screen)
   function photoSpot(cy) {
-    var right = W, top = hudB, notice = root.querySelector(".kit-brief.is-on");
-    if (notice && Lay.wide) right = notice.offsetLeft - notice.offsetWidth / 2;     // it's centred with a transform
-    else if (notice) top = notice.offsetTop + notice.offsetHeight;
+    var right = W, top = hudB, notice = root.querySelector(".kit-brief.is-on"), nw = notice ? notice.offsetWidth : 0;
+    if (nw && Lay.wide) right = notice.offsetLeft - nw / 2;     // it's centred with a transform
+    else if (nw) top = notice.offsetTop + notice.offsetHeight;
     var w = Math.min(W * 0.48, right * 0.86, (cy - top) * 0.72, 260);
     return { x: right / 2, y: (top + cy) / 2, w: Math.max(w, 120) };
   }
@@ -1982,7 +1982,8 @@
     // the photo
     if (t > deliveredAt + 0.15) {
       var k = calm ? 1 : ease((t - deliveredAt - 0.15) / 0.3);
-      var spot = sg.photo || (sg.photo = photoSpot(cy));
+      var spot = sg.photo || photoSpot(cy);
+      if (shell.state() === "playing") sg.photo = spot;     // it stays put (the pause screen hides the notice, so not from there)
       ctx.save();
       ctx.globalAlpha = calm ? k : 1;
       ctx.translate(spot.x, spot.y);
