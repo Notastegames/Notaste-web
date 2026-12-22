@@ -35,6 +35,11 @@
   background: var(--accent);
   border-radius: 1px;
 }
+/* on a small phone the word would push the number into the pause button, and
+   the cell looks like what it is */
+@media (max-width: 380px) {
+  .sth-battery small { display: none; }
+}
 .sth-battery.is-low .sth-fill { animation: sth-blink 0.8s steps(2, jump-none) infinite; }
 @keyframes sth-blink { 50% { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) {

@@ -40,7 +40,7 @@
         ["Does the burger have enough liquid in it?", "A burger isn't a drink", "It's quite juicy", "I'll check the burger", "Good point, thanks", "Perfect. The burger now counts as the drink."]
       ],
       caption: "Left on the step",
-      track: { mins: [12, 47], path: [[104, 50], [50, 50], [50, 20], [20, 20], [20, 50], [35, 50]] },
+      track: { mins: [12, 47], path: [[104, 50], [50, 50], [50, 80], [20, 80], [20, 50], [35, 50]] },
       brief: "Reach a human to get your £2.80 back. Pick the reply that argues back. Playing along drains your battery."
     },
     {
@@ -63,8 +63,8 @@
         ["The chips are cool. That's a compliment.", "Cold, not cool", "Cool, thanks", "Very cool", "What a compliment", "You're welcome. Cool chips for a cool customer."]
       ],
       caption: "Delivered. Eventually",
-      track: { mins: [20, 96], path: [[50, 104], [50, 80], [80, 80], [80, 20], [104, 20], [80, 20], [80, 50], [20, 50], [20, 20], [50, 20], [50, 50], [35, 50]] },
-      brief: "New: it asks for your order number (it's at the top of the chat), it understands you (answer before the ring runs out), and it offers 50p."
+      track: { mins: [20, 96], path: [[50, 104], [50, 80], [20, 80], [20, 50], [80, 50], [80, 80], [50, 80], [50, 50], [35, 50]] },
+      brief: "New: it asks for your order number (it's at the top of the chat), it understands you, which heals it (answer fast to stop that), and it offers 50p."
     },
     {
       key: "hedge", name: "The hedge", short: "the hedge", value: 24.60,
@@ -86,7 +86,7 @@
         ["Hedges keep food fresh. It's well known.", "It is not known", "I'd heard that", "Very fresh", "Thanks, good to know", "Good. It'll stay fresh for weeks in there."]
       ],
       caption: "Left in a safe place",
-      track: { mins: [30, 71], path: [[50, 104], [50, 50], [50, 20], [20, 20], [20, 50], [50, 50], [50, 20], [20, 20], [20, 50], [65, 50]] },
+      track: { mins: [30, 71], path: [[104, 80], [50, 80], [50, 50], [20, 50], [20, 80], [50, 80], [50, 50], [65, 50]] },
       brief: "New: the replies move, it closes the chat on you (say you're there), and a survey (every star helps it: find No thanks)."
     },
     {
@@ -191,8 +191,18 @@
     survey: { ask: "How are we doing?", close: "No thanks" },
     fin: { chip: "Speak to a human", dave: "Speak to a real human",
            typing: "A human is typing", daveTyping: "A real human is typing",
-           reply: ["Hello again. It's Assistant. The human was me.", "Assistant here. The human has gone for lunch.", "Hi. It's me again. I was the human."],
-           daveReply: "Still me, Dave. A real human. Look at the moustache." }
+           reply: ["Hello again. It's Assistant. The human was me.", "Assistant here. The human has gone for lunch.", "Hi. It's me again. I was the human.",
+                   "I asked the human. The human asked me.", "The human is on hold. With me.", "The human read this chat and went home."],
+           daveReply: ["Still me, Dave. A real human. Look at the moustache.", "I've asked around. I'm the realest human here.",
+                       "The real human has the same moustache. It's me."] }
+  };
+
+  // The human you get when an order's bar reaches 0%: a real one. She puts each
+  // order right in a sentence, which is the point of her, and she's never the
+  // joke. (On the fourth order you get Dave instead.)
+  L.HUMAN = {
+    name: "Jean", status: "An actual human",
+    lines: ["Hi. Refunded. Is that all it was?", "Cold chips? Refunded. Sorry about him.", "That's not your hedge. Refunded."]
   };
 
   // Between orders: how you open the next chat, each with its cost
@@ -200,7 +210,7 @@
     { key: "caps", label: "Type in capitals", detail: "True replies hit a third harder. It understands you twice as often." },
     { key: "agent", label: "Say agent repeatedly", detail: "Speak to a human after two true replies, not three. Wrong ones cost double battery." },
     { key: "review", label: "Threaten a review", detail: "It starts at 75%. No voucher this time, so no way out." },
-    { key: "lowpower", label: "Low power mode", detail: "The battery lasts twice as long. The bot types slower." },
+    { key: "lowpower", label: "Low power mode", detail: "The battery lasts twice as long. A quick reply hits no harder." },
     { key: "charge", label: "Plug in the charger", detail: "30% more battery. You're stuck by the plug: no time bonus." },
     { key: "notify", label: "Turn notifications on", detail: "Every timer lasts half as long again. Replies shuffle every message." }
   ];
