@@ -23,7 +23,7 @@
 .hsp-file { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--smoke); margin: 0 0 1.25rem; }
 .hsp-file b { color: var(--paper); font-weight: 600; }
 .hsp h1 { margin: 0 0 1rem; font-size: clamp(2.8rem, 11vw, 5.2rem); line-height: 0.88; }
-.hsp .hsp-lede { font-size: var(--step-1); line-height: 1.4; max-width: 36rem; margin: 0 0 3rem; }
+.hsp .hsp-lede { font-size: var(--step-1); line-height: 1.4; max-width: 36rem; margin: 0 0 3rem; text-wrap: balance; }
 .hsp code, .hsp .mono { font-family: var(--mono); font-size: 0.86em; }
 
 /* The silly bit, said quietly in the margin */
@@ -82,7 +82,7 @@
 .scene h2 a::after { content: ""; position: absolute; inset: 0; border-radius: 10px; }   /* the whole tile is the link */
 .scene h2 a:focus-visible { outline: none; }
 .scene:has(h2 a:focus-visible) .scene-thumb { outline: 3px solid var(--red); outline-offset: 3px; }
-.scene-meta { margin: 0; font-size: var(--step--1); color: var(--smoke); line-height: 1.45; }
+.scene-meta { margin: 0; font-size: var(--step--1); color: var(--smoke); line-height: 1.45; text-wrap: balance; }
 .scene-meta .mono { color: var(--paper); }
 
 /* A scene that isn't made yet: an empty screen and no link */
