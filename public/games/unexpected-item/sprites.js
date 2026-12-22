@@ -634,7 +634,7 @@
         c.beginPath(); c.arc(e[0], e[1], 0.55, Math.PI, Math.PI * 1.9); ink(c, 0.4); c.stroke();
       });
     } },
-    sweetPotato: { name: "Sweet potato", draw: function (c) {
+    sweetPotato: { name: "Sweet potato", span: [-7.5, 6.3], draw: function (c) {
       var p = new Path2D();
       p.moveTo(-6, -2.6); p.quadraticCurveTo(-3, -6.4, 2, -5.8); p.quadraticCurveTo(5.4, -5, 6, -2.6);
       p.quadraticCurveTo(4.4, -0.2, 0, -0.4); p.quadraticCurveTo(-4.4, -0.6, -6, -2.6); p.closePath();
@@ -662,9 +662,9 @@
       ink(c, 0.6); c.stroke(p);
       line(c, [[-1.6, -6.4], [-0.8, -4.8], [0.2, -4.4]], 0.4);
     } },
-    banana: { name: "Banana", draw: function (c) { bananaBody(c, T.paper, 0, false); } },
-    greenBanana: { name: "Banana, green", draw: function (c) { bananaBody(c, T.accent, 0, false); } },
-    bananas: { name: "Bananas", draw: function (c) {
+    banana: { name: "Banana", span: [-8.1, 7.1], draw: function (c) { bananaBody(c, T.paper, 0, false); } },
+    greenBanana: { name: "Banana, green", span: [-8.1, 7.1], draw: function (c) { bananaBody(c, T.accent, 0, false); } },
+    bananas: { name: "Bananas", span: [-7.7, 5.7], foot: 1.3, draw: function (c) {
       // a bunch: three fanned out from one stalk
       [-0.42, 0, 0.42].forEach(function (a) {
         c.save();
@@ -676,7 +676,7 @@
         c.restore();
       });
     } },
-    plantain: { name: "Plantain", draw: function (c) { bananaBody(c, T.paper, 0, true); } },
+    plantain: { name: "Plantain", span: [-8.1, 7.1], draw: function (c) { bananaBody(c, T.paper, 0, true); } },
     sprout: { name: "Sprout", draw: function (c) { sproutBody(c, 0, 0, 1); } },
     cabbage: { name: "Small cabbage", draw: function (c) {
       var p = new Path2D();
@@ -892,13 +892,20 @@
 
   // a piece of fruit drawn straight onto a context: centre x, bottom y, at
   // `size` units of the context's own (for the look-up tiles, in CSS pixels)
-  function drawFruit(c, kind, x, y, size, scale) {
-    var keep = SCALE;
+  // room: the space there is across, if a long one (span: how far it goes
+  // either side) has to come out smaller to fit it
+  function drawFruit(c, kind, x, y, size, scale, room) {
+    var keep = SCALE, k = size / 13, span = FRUIT[kind].span;
+    if (span) {
+      if (room) k = Math.min(k, room / (span[1] - span[0]));
+      x -= (span[0] + span[1]) / 2 * k;             // and in the middle
+      y -= (FRUIT[kind].foot || 0) * k;             // and standing on y
+    }
     SCALE = scale || SCALE;
     c.save();
     c.translate(x, y);
-    c.scale(size / 13, size / 13);
-    SCALE = SCALE * size / 13;
+    c.scale(k, k);
+    SCALE = SCALE * k;
     FRUIT[kind].draw(c);
     c.restore();
     SCALE = keep;

@@ -2322,7 +2322,7 @@
     c.textBaseline = "top";
     c.fillText("ON THE SCALE", hx + hw / 2, by + 5);
     var hs = Math.min(hw - 12, bh - ls - 18);
-    S.drawFruit(c, look.item.answer, hx + hw / 2, by + ls + 10 + hs * 0.95 + (bh - ls - 18 - hs) / 2, hs, DPR);
+    S.drawFruit(c, look.item.answer, hx + hw / 2, by + ls + 10 + hs * 0.95 + (bh - ls - 18 - hs) / 2, hs, DPR, hw - 14);
 
     // the four options
     var ox = hx + hw + 8, ow = right - 8 - ox;
@@ -2353,7 +2353,7 @@
       if (side) {
         // picture on the left, name on the right
         ps = Math.min(th - 10, tw * 0.46);
-        S.drawFruit(c, look.opts[i], tx + 6 + ps / 2, ty + th / 2 + ps * 0.46, ps, DPR);
+        S.drawFruit(c, look.opts[i], tx + 6 + ps / 2, ty + th / 2 + ps * 0.46, ps, DPR, ps);
         lines = wrap(c, name, tw - ps - 16);
         c.textAlign = "left";
         c.textBaseline = "middle";
@@ -2365,7 +2365,7 @@
         c.textBaseline = "bottom";
         lines.forEach(function (ln, k) { c.fillText(ln, tx + tw / 2, ty + th - 4 - (lines.length - 1 - k) * ls * 0.95); });
         ps = Math.min(tw - 10, th - labelH - 12);
-        S.drawFruit(c, look.opts[i], tx + tw / 2, ty + 8 + ps * 0.96, ps, DPR);
+        S.drawFruit(c, look.opts[i], tx + tw / 2, ty + 8 + ps * 0.96, ps, DPR, tw - 14);
       }
       // the number to press
       var nr = clamp(ls * 0.7, 9.5, 16);
