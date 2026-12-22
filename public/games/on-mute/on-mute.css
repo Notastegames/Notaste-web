@@ -93,12 +93,7 @@
 /* Callouts land in a lane of their own, sized by the game to fit it */
 #game-root .kit-callouts .stamp-label { font-size: var(--om-callout, 0.9rem); }
 
-/*
-  The kit fits its panels to the screen (kit.css, @container kit). Its
-  smallest labels drop under 12px on a phone, so they stop at 12px here.
-*/
-#game-root .kit-stats dt,
-#game-root .kit-choice-detail,
+/* The notice stays at the kit's smallest size, 12px, on every screen */
 #game-root .kit-brief-text { font-size: max(0.75rem, 12px); }
 #game-root .kit-stat small { font-size: max(0.62em, 0.75rem); }
 
