@@ -75,6 +75,17 @@
     }
   };
 
+  // Whose voice each of those is recorded in: the god's own, unless it's here
+  var THEIRS = { caught: "tiny", freed: "tiny", down: "tiny", robbed: "tiny", tempted: "tiny", chants: "tiny", wet: "tiny", waiting: "tiny", priest: "priest" };
+  var CAST = {};
+  Object.keys(SAY).forEach(function (kind) {
+    CAST[kind] = {};
+    Object.keys(SAY[kind]).forEach(function (what) {
+      var who = THEIRS[what] || kind;
+      CAST[kind][who] = (CAST[kind][who] || []).concat(SAY[kind][what]);
+    });
+  });
+
   function ring(c, x, y, rx, ry, colour, w, dash) {
     c.save();
     if (dash) c.setLineDash(dash);
@@ -143,7 +154,7 @@
     var me = {
       kind: "feed", name: "The Feed", spot: spot,
       x: 0, y: 0, on: false, off: 0, glow: 0, wake: 4, since: 0,   // since: how long it's been lit
-      who: { x: 0, y: 0, lift: 60, wide: 22, state: "rival" },
+      who: { voice: "feed", x: 0, y: 0, lift: 60, wide: 22, state: "rival" },
       intro: SAY.feed.intro,
       place: function () { me.x = me.spot.x * G.WW; me.y = me.spot.y * G.WH; me.who.x = me.x; me.who.y = me.y; },
       live: function () { return me.on && me.off <= 0; },
@@ -152,7 +163,13 @@
         me.since = me.live() ? me.since + dt : 0;
         if (!me.on) {
           me.wake -= dt;
-          if (me.wake <= 0) { me.on = true; H.say(me.who, me.intro, true); H.sfx.ping(); }
+          if (me.wake <= 0) {
+            me.on = true;
+            // its hello is for the first stage; after that it just starts up again
+            if (G.stage) H.say(me.who, H.deal(SAY.feed.lines), true);
+            else H.say(me.who, me.intro, true, true);
+            H.sfx.ping();
+          }
         }
         if (me.off > 0) me.off = Math.max(0, me.off - dt);
       },
@@ -243,7 +260,7 @@
     var me = {
       kind: "landlord", name: "A Landlord", spot: spot,
       x: 0, y: 0, vx: 0, vy: 0, rent: 0, away: 0, face: 1, t: 0, grab: 0,
-      who: { x: 0, y: 0, lift: 52, wide: 14, state: "rival" },
+      who: { voice: "landlord", x: 0, y: 0, lift: 52, wide: 14, state: "rival" },
       intro: SAY.landlord.intro,
       place: function () {
         if (!me.placed) { me.x = me.spot.x * G.WW; me.y = me.spot.y * G.WH; me.placed = true; }
@@ -297,7 +314,7 @@
         var got = me.rent;
         me.rent = 0;
         me.away = 9;
-        H.say(me.who, H.deal(SAY.landlord.smitten), true);
+        H.say(me.who, H.deal(SAY.landlord.smitten), true, true);
         return got ? "Rent: refunded" : "Landlord: evicted";
       },
       speak: function () { return me.away > 0 ? null : H.deal(SAY.landlord.lines); },
@@ -376,7 +393,7 @@
     var me = {
       kind: "rocket", name: "Space Billionaire", spot: spot,
       x: 0, y: 0, phase: "idle", t: 7, aboard: [], lift: 0, claimed: 0, full: 0,
-      who: { x: 0, y: 0, lift: 84, wide: 24, state: "rival" },
+      who: { voice: "rocket", x: 0, y: 0, lift: 84, wide: 24, state: "rival" },
       intro: SAY.rocket.intro,
       place: function () { me.x = me.spot.x * G.WW; me.y = me.spot.y * G.WH; me.who.x = me.x; me.who.y = me.y; },
       update: function (dt) {
@@ -397,7 +414,7 @@
         } else if (me.phase === "boarding" && me.t <= 0) {
           me.phase = "launch"; me.t = 2.2;
           G.folk.forEach(function (f) { if (f.state === "board") f.state = "follow"; });
-          if (me.aboard.length) H.say(me.who, H.deal(SAY.rocket.gone), true);
+          if (me.aboard.length) H.say(me.who, H.deal(SAY.rocket.gone), true, true);
           H.sfx.launch();
         } else if (me.phase === "launch") {
           me.lift += dt * (40 + me.lift * 2.4);
@@ -446,7 +463,7 @@
         me.aboard.forEach(function (f) { f.state = "stun"; f.t = 1; f.x = me.x + H.rand(-20, 20); f.y = me.y + H.rand(6, 20); f.vx = H.rand(-60, 60); f.vy = 60; });
         G.folk.forEach(function (f) { if (f.state === "board") f.state = "follow"; });
         me.aboard = [];
-        H.say(me.who, H.deal(SAY.rocket.smitten), true);
+        H.say(me.who, H.deal(SAY.rocket.smitten), true, true);
         return "Launch: scrubbed";
       },
       speak: function () { return me.phase === "away" ? null : H.deal(SAY.rocket.lines); },
@@ -527,7 +544,7 @@
     var me = {
       kind: "loudspeaker", name: "The Loudspeaker", spot: spot,
       x: 0, y: 0, t: 6, quiet: 0, shout: 0,
-      who: { x: 0, y: 0, lift: 52, wide: 20, state: "rival" },
+      who: { voice: "loudspeaker", x: 0, y: 0, lift: 52, wide: 20, state: "rival" },
       intro: SAY.loudspeaker.intro,
       place: function () { me.x = me.spot.x * G.WW; me.y = me.spot.y * G.WH; me.who.x = me.x; me.who.y = me.y; },
       update: function (dt) {
@@ -537,7 +554,7 @@
         if (me.t <= 0) {
           me.t = H.rand(8, 10);
           me.shout = 0.8;
-          H.say(me.who, H.deal(SAY.loudspeaker.lines), true);
+          H.say(me.who, H.deal(SAY.loudspeaker.lines), true, true);
           H.sfx.blare();
           var chanter = null;
           G.folk.forEach(function (f) {
@@ -546,7 +563,7 @@
             if (!inside(f, me, EAR * G.mods.lure)) return;
             f.state = "march"; f.t = 3.2; chanter = f;
           });
-          if (chanter) H.say(chanter, H.deal(SAY.loudspeaker.chants));
+          if (chanter) H.say(chanter, H.deal(SAY.loudspeaker.chants), true, true);
         }
       },
       capture: function (f, dt) {
@@ -566,7 +583,7 @@
         if (!me.aim(x, y, r)) return null;
         me.quiet = 12;
         G.folk.forEach(function (f) { if (f.state === "march") f.state = "follow"; });
-        H.say(me.who, H.deal(SAY.loudspeaker.smitten), true);
+        H.say(me.who, H.deal(SAY.loudspeaker.smitten), true, true);
         return "Microphone: confiscated";
       },
       speak: function () { return null; },
@@ -710,7 +727,7 @@
     var me = {
       kind: "office", name: "The Planning Office", spot: spot,
       x: 0, y: 0, permit: 0, left: 0, queued: 0, nag: 0, told: false,
-      who: { x: 0, y: 0, lift: 76, wide: 36, state: "rival" },
+      who: { voice: "office", x: 0, y: 0, lift: 76, wide: 36, state: "rival" },
       intro: SAY.office.intro,
       place: function () { me.x = me.spot.x * G.WW; me.y = me.spot.y * G.WH; me.who.x = me.x; me.who.y = me.y; },
       blocks: function () { return me.left <= 0; },
@@ -733,7 +750,7 @@
           me.told = false;
           H.stamp("Permit: approved", me.x, me.y - 18);
           H.sfx.stamp();
-          H.say(me.who, H.deal(SAY.office.stamped), true);
+          H.say(me.who, H.deal(SAY.office.stamped), true, true);
         }
       },
       waiting: function (f) {
@@ -819,7 +836,7 @@
 
   window.ThongletRivals = {
     feed: feed, landlord: landlord, rocket: rocket, loudspeaker: loudspeaker, sea: sea, office: office,
-    say: SAY,
+    say: SAY, cast: CAST,
     names: { feed: "The Feed", landlord: "A Landlord", rocket: "Space Billionaire", loudspeaker: "The Loudspeaker", sea: "The Sea", office: "The Planning Office" }
   };
 })();
