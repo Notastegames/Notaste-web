@@ -317,6 +317,17 @@
     return e;
   }
 
+  // A heading, a joke or a question, a sentence to a span, so kit.css can keep
+  // a sentence in one piece when the words need two lines ("Day 6 of 30. / You
+  // made it to bed.")
+  function setWords(box, text) {
+    box.textContent = "";
+    (String(text || "").match(/\S[^]*?(?:[.?][”"]?(?=\s)|$)/g) || []).forEach(function (sentence, i) {
+      if (i) box.appendChild(document.createTextNode(" "));
+      box.appendChild(el("span", "", sentence));
+    });
+  }
+
   // A sentence for screen readers: a full stop at the end, unless it has one
   function stop(text) { return /[.?!:]$/.test(text) ? text : text + "."; }
 
@@ -1015,10 +1026,10 @@
         finishTimer = window.setTimeout(function () {
           interStamp.textContent = opts.stamp || "Approved";
           interStamp.style.setProperty("--tilt", (opts.tilt != null ? opts.tilt : -4) + "deg");
-          interHeading.textContent = opts.heading || "";
-          interLine.textContent = opts.line || "";
+          setWords(interHeading, opts.heading);
+          setWords(interLine, opts.line);
           fillStats(interStats, opts.stats);
-          interAsk.textContent = opts.ask || "";
+          setWords(interAsk, opts.ask);
           interChoices.textContent = "";
           var choices = opts.choices && opts.choices.length ? opts.choices : [{ label: opts.go || "Next stage" }];
           var buttons = choices.map(function (c, i) {
@@ -1138,8 +1149,8 @@
         shareBtn.textContent = "Share result";
         resultStamp.textContent = stampWord;
         resultStamp.style.setProperty("--tilt", (result.place % 2 ? -5 : 4) + "deg");
-        resultHeading.textContent = result.heading;
-        resultLine.textContent = result.line || "";
+        setWords(resultHeading, result.heading);
+        setWords(resultLine, result.line);
         fillStats(resultStats, result.stats);
         if (!flags.autopilot) shell.store.set("played", 1);
         fillNext();

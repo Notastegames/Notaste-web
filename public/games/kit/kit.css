@@ -409,9 +409,28 @@
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
 }
 
+/* Where words need another line, they break between their sentences first (each
+   is a span: setWords in kit.js), so a punchline stays in one piece. Inside one,
+   no word ends up on a line by itself. */
+.kit-heading,
+.kit-line,
+.kit-ask,
+.kit-note,
+.kit-hint,
+.kit-choice-label { text-wrap: balance; }
+.kit-choice-detail,
+.kit-brief-text { text-wrap: pretty; }
+.kit-heading span,
+.kit-ask span,
+.kit-line span { display: inline-block; }
+/* that can take a joke an extra line, which a short screen hasn't got */
+@container kit (max-height: 500px) {
+  .kit-line span { display: inline; }
+}
+
 .kit-heading {
   margin: 0.45rem 0 0;
-  max-width: 16ch;
+  max-width: min(100%, 47rem);
   font-size: clamp(1.7rem, 2vw + 1.2rem, 2.6rem);
   line-height: 0.95;
 }
@@ -647,9 +666,9 @@
   .kit-note,
   .kit-hint { padding-block: 0.2rem; }
   /* the results, on the square a small phone shows in the page: each number
-     sits beside its label, and the heading takes the whole width */
+     sits beside its label */
   .kit-results:not(.kit-inter) { gap: 0.4rem; padding-top: 0.85rem; }
-  .kit-results .kit-heading { max-width: none; font-size: 1.2rem; }
+  .kit-results .kit-heading { font-size: 1.2rem; }
   .kit-results .kit-stats { gap: 0.15rem 0.9rem; }
   .kit-results .kit-stats div { display: flex; align-items: baseline; gap: 0.35em; }
 }
