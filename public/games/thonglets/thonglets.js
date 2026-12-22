@@ -106,7 +106,9 @@
   ];
 
   // ---------------------------------------------------------------------------
-  // What they say. Crude is fine; cruel isn't (DESIGN.md, section 2).
+  // What they say. Crude is fine; cruel isn't (DESIGN.md, section 2). Every
+  // line here and in rivals.js is recorded, and found by its words (sayAloud),
+  // so a new or changed one needs its file in voice/ as well.
   // ---------------------------------------------------------------------------
   var PRAYERS = ["Is it statue time.", "I've done a little shrine.", "Bless this thong.", "Lord, it's ridden up again.",
                  "I named my bum after you.", "Is god watching me wee.", "I'd die for you. Please don't check.",
@@ -134,6 +136,10 @@
   var CHEERS = ["Our god.", "It's beautiful.", "It's got a bum.", "Look at it.", "Worth it."];
   var SWEPT = ["Glub.", "Nobody mention it.", "Swimming to god."];
   var SPARED = ["Close one.", "Phew.", "Faith: postponed."];
+  var SAVED = "Faith: rewarded.", MARCHED = "Is that a pit. Nobody said pit.";
+  var WAIVED = "Admin fee waived. Just this once.", APPOINTED = "Same fee.", EXTENDED = "One extension. Don't make it a habit.";
+  // The Priest says these and nothing else. He's above "Ha. Bum."
+  var PRIESTLY = [].concat(SERMONS, FEES, FORGIVING, COLLECTING, R.say.sea.priest, WAIVED, APPOINTED, EXTENDED);
 
   // What each rival does and what to do about it, shown as a notice when it
   // first turns up. Smite stops the gods with faces; the Sea and the Planning
@@ -216,7 +222,7 @@
   var HELP = {
     RESCUE: RESCUE_R,
     rand: rand, deal: deal,
-    say: function (who, text, force) { say(who, text, force); },
+    say: say,
     due: due,
     stamp: function (text, x, y) { stamp(text, x, y, { sound: false }); },
     steer: steer,
@@ -415,7 +421,8 @@
                converts: 1, lure: 1, reach: 1, pitSave: 0, noPriest: false };
     G.devotion = 1;
     run = { score: 0, statues: 0, lost: 0, fees: 0, smitten: 0, taken: [], daily: daily, reached: 0, extended: false,
-            learned: {} };    // rivals you've already smitten: their arrows stop showing
+            learned: {},      // rivals you've already smitten: their arrows stop showing
+            heard: {} };      // lines that have been said out loud
     G.folk = [];
     G.priest = null;
     G.stage = FIRST;
@@ -428,6 +435,7 @@
     G.plan = planStage();
     G.permitSize = isFinite(info.target) ? Math.max(40, Math.round(info.target / 3)) : 80;
     G.rivals = G.plan.kinds.map(function (k) { return R[k](G, HELP, plan().spots[k]); });
+    G.plan.kinds.forEach(recordings);
     // Stage one is for finding your feet: the clock and the Feed wait for the
     // first brick on the statue
     clockOn = G.stage !== 0;
@@ -571,6 +579,8 @@
       choices: offers.map(function (c) { return { label: c.label, detail: c.detail }; })
     };
     paintHud();
+    opts.delay = lastWords(1200);
+    recordings(STAGES[next].rival);
     shell.interlude(opts).then(function (i) {
       var c = offers[i] || offers[0];
       if (c) { run.taken.push(c.id); c.apply(G.mods); }
@@ -590,13 +600,112 @@
   // ---------------------------------------------------------------------------
   // Speech bubbles: at most three at once (two on a phone), one per speaker
   // ---------------------------------------------------------------------------
-  function say(who, text, force) {
-    if (!who || !text) return;
+  // force: something's just happened, so it goes up whatever else is.
+  // big: ...and it's worth hearing, so out loud it waits its turn (sayAloud).
+  function say(who, text, force, big) {
+    if (!who || !text || (who.priest && PRIESTLY.indexOf(text) < 0)) return;
     for (var j = 0; j < bubbles.length; j++) if (bubbles[j].text === text) return;   // once is plenty
-    for (var i = 0; i < bubbles.length; i++) if (bubbles[i].who === who) { if (!force) return; bubbles.splice(i, 1); break; }
-    if (bubbles.length >= (Math.min(W, H) < 480 ? 2 : 3)) { if (!force) return; bubbles.shift(); }
-    bubbles.push({ who: who, text: text, lines: wrap(text.toUpperCase(), 24), t: 0, life: 2.2 + text.length * 0.03 });
+    for (var i = 0; i < bubbles.length; i++) if (bubbles[i].who === who) {
+      if (isAloud(bubbles[i])) {
+        if (!big) return;            // they finish what they're saying
+        hush();                      // unless something's happened to them
+      } else if (!force) return;
+      bubbles.splice(i, 1);
+      break;
+    }
+    if (bubbles.length >= (Math.min(W, H) < 480 ? 2 : 3)) {
+      if (!force) return;
+      bubbles.splice(isAloud(bubbles[0]) ? 1 : 0, 1);    // the oldest makes way, unless it's being said
+    }
+    var b = { who: who, text: text, lines: wrap(text.toUpperCase(), 24), t: 0, life: 2.2 + text.length * 0.03,
+              rank: big ? BIG : force ? 2 : 1, said: false };
+    bubbles.push(b);
+    return b;
   }
+
+  // ---------------------------------------------------------------------------
+  // Out loud (DESIGN.md, section 9). What's heard is rationed, or it'd be a
+  // racket: one voice at a time, with some quiet between them. The big moments
+  // (a god turning up or being smitten, a launch, a permit, the statue finished)
+  // are always heard. Other news needs a gap to come along soon, and a remark or
+  // idle chat needs a longer one, now. Anything you've heard already this run
+  // drops a place, so there's room for something new. The rest stay written
+  // down. People finish what they're saying, unless something happens to them.
+  // Only the Loudspeaker talks over anybody. It's a loudspeaker.
+  // ---------------------------------------------------------------------------
+  var VOICE_DIR = ((document.currentScript && document.currentScript.src) || "/games/thonglets/thonglets.js").replace(/thonglets\.js(\?.*)?$/, "voice/");
+  var BEAT = 0.3;                    // the event's own sound goes first
+  var BIG = 3;
+  var QUIET = [7, 4.5, 3, 0.3];      // how much quiet it needs in front of it: heard it before, a remark, news, a big moment
+  var PATIENCE = [0, 0, 1.6, 5];     // ...and how long it waits for that
+  var LAST_WORDS = 3.4;              // the longest a finished stage waits for people to finish
+  var heard = { b: null, until: 0, pan: null };    // the bubble being said, when it ends (the sound's own clock), and which side it's on
+
+  // Seconds since anybody last spoke: less than none while somebody is
+  function quietFor() {
+    var ac = heard.b && N.sound.ctx();
+    return ac ? ac.currentTime - heard.until : 99;
+  }
+  function isAloud(b) { return heard.b === b && quietFor() < 0; }
+  function hush() {
+    if (quietFor() >= 0) return;
+    N.sound.hush();
+    heard.until = N.sound.ctx().currentTime;
+  }
+  function voiceOf(who) { return who.priest ? "priest" : who.voice || "tiny"; }
+
+  // Called for every bubble with a place on screen, until it's said or it's too late
+  function sayAloud(b) {
+    if (b.said || (b.rank > 1 && b.t < BEAT) || (shell.state() !== "playing" && shell.state() !== "ending")) return;
+    var rank = b.rank - (phase === "play" && run.heard[b.text] ? 1 : 0);
+    if (quietFor() < QUIET[rank] && !(rank === BIG && b.who.voice === "loudspeaker")) {
+      b.said = b.t >= PATIENCE[rank];
+      return;
+    }
+    b.said = true;
+    var secs = N.sound.speak(voiceOf(b.who), b.text, { vol: 1.4, dest: sideOf(b.who) });
+    if (!secs) return;               // muted, or it isn't here yet
+    run.heard[b.text] = true;
+    heard.b = b;
+    heard.until = N.sound.ctx().currentTime + secs;
+    b.life = Math.max(b.life, b.t + secs + 0.2);
+  }
+
+  // From where they're standing: a little to the left or the right
+  function sideOf(who) {
+    var ac = N.sound.ctx();
+    if (!heard.pan && ac && ac.createStereoPanner) {
+      heard.pan = ac.createStereoPanner();
+      heard.pan.connect(N.sound.out());
+    }
+    if (heard.pan) heard.pan.pan.value = clamp(who.x / G.WW * 2 - 1, -1, 1) * 0.5;
+    return heard.pan;
+  }
+
+  // How long the next screen waits (ms) for whoever's talking, and for any big
+  // moment there's still time for, the newest first. The Clerk talks on that
+  // screen, and he doesn't wait.
+  function lastWords(least) {
+    var secs = Math.max(BEAT, -quietFor());
+    if (!N.sound.isMuted()) bubbles.slice().reverse().forEach(function (b) {
+      var line = !b.said && b.rank === BIG && N.sound.line(voiceOf(b.who) + "-" + N.sound.slug(b.text));
+      if (line && secs + line.duration < LAST_WORDS) secs += QUIET[BIG] + line.duration;
+      else b.said = true;
+    });
+    return Math.max(least, secs * 1000 + 150);
+  }
+
+  // Everybody's lines, likeliest first, because the files arrive in the order
+  // they're named. The gods' come with the stage they turn up on.
+  function recordings(kind) {
+    if (R.cast[kind]) N.sound.cast(VOICE_DIR, R.cast[kind]);
+  }
+  N.sound.cast(VOICE_DIR, { tiny: PRAYERS, priest: SERMONS });
+  N.sound.cast(VOICE_DIR, { tiny: CARRYING, priest: FEES });
+  N.sound.cast(VOICE_DIR, {
+    tiny: [].concat(TEETERING, FALLING, SPARED, SMITTEN, BLESSED, PUFFED, JOINING, CHEERS, LEFT_BEHIND, TRAILING, TRIPPED, SWEPT, SAVED, MARCHED),
+    priest: PRIESTLY
+  });
 
   // As few lines as it takes, and those as even as they go, so nothing ends
   // on a line with one word on it
@@ -747,8 +856,9 @@
       f.how = how;
       f.t = 0;
       f.carry = false;
-      if (how === "sea") { sfx.splash(); if (Math.random() < 0.5) say(f, deal(SWEPT), true); }
-      else { sfx.fall(); if (Math.random() < 0.5) say(f, deal(FALLING), true); }
+      if (how === "sea") sfx.splash(); else sfx.fall();
+      if (f.priest) say(f, WAIVED, true, true);
+      else if (Math.random() < 0.5) say(f, deal(how === "sea" ? SWEPT : FALLING), true);
     });
   }
 
@@ -945,7 +1055,7 @@
     if (hit) {
       run.smitten += hit;
       G.devotion = Math.min(DEVOTION_MAX, G.devotion + hit * DEVOTION_PER);
-      if (G.priest && G.priest.state === "stun") say(G.priest, deal(FORGIVING), true);
+      if (G.priest && G.priest.state === "stun") say(G.priest, deal(FORGIVING), true, true);
       else say(someone(function (f) { return f.state === "stun"; }), deal(SMITTEN), true);
     }
     // said where you struck: a rival stopped is right, anything else is wrong
@@ -1039,7 +1149,7 @@
     lose([f], "pit");
     // a fall brings the pit's arrow back, three times a stage at most
     if ((!note || note.pit !== pit) && redo < 3) { redo++; note = { pit: pit, word: "Lead them round", t: 3 }; }
-    if (f.priest) { stamp("Priest: lost", pit.x, pit.y); say(f, "Admin fee waived. Just this once.", true); }
+    if (f.priest) stamp("Priest: lost", pit.x, pit.y);
     else if (firstFall) { firstFall = false; stamp("Faith: tested", pit.x, pit.y, { sound: false }); }
   }
 
@@ -1057,7 +1167,7 @@
         if (f.how === "pit" && Math.random() < G.mods.pitSave) {
           // faith rewarded: they climb back out
           f.state = "stun"; f.t = 1; f.x = hole.x + (Math.random() < 0.5 ? -1 : 1) * (hole.rx + TAPE + 4); f.y = hole.y; f.vx = f.vy = 0;
-          say(f, "Faith: rewarded.", true);
+          say(f, SAVED, true);
           return;
         }
         f.state = "gone";
@@ -1158,7 +1268,7 @@
     }
     if (pit) {
       rim(f, pit);
-      if (f.state === "march" && Math.random() < 0.02) say(f, "Is that a pit. Nobody said pit.");
+      if (f.state === "march" && Math.random() < 0.02) say(f, MARCHED);
     }
     if (f.brink) return;
     if (f.priest || f.state === "stun" || f.state === "pick") return;
@@ -1301,17 +1411,19 @@
     return root.classList.contains("kit-touching") ? "(tap Smite)" : "(click, or Space)";
   }
 
-  // The statue's finished: everyone jumps up and down about it
+  // The statue's finished: everyone jumps up and down about it. One of them
+  // says so out loud (if there's time), and then the Priest gets on to the money.
   function cheer() {
     bubbles = [];
-    var n = 0;
+    hush();
     G.folk.forEach(function (f) {
       if (!alive(f)) return;
       f.vx = f.vy = 0;
       if (f.state !== "follow" && f.state !== "pray") f.state = "follow";
-      if (n < 2 && Math.random() < 0.15) { say(f, deal(CHEERS), true); n++; }
     });
-    if (G.priest && alive(G.priest)) say(G.priest, deal(COLLECTING), true);
+    say(someone(alive), deal(CHEERS), true);
+    say(someone(alive), deal(CHEERS), true, true);
+    if (G.priest && alive(G.priest)) say(G.priest, deal(COLLECTING), true, true);
   }
 
   function tickTeach(dt) {
@@ -1330,7 +1442,7 @@
     if (!announced) {
       announced = true;
       var fresh = G.rivals.filter(function (r) { return r.kind === stageInfo().rival; })[0] || G.rivals[0];
-      if (fresh && fresh.intro && fresh.wake !== Infinity) say(fresh.who, fresh.intro, true);
+      if (fresh && fresh.intro && fresh.wake !== Infinity) say(fresh.who, fresh.intro, true, true);
     }
     clock += dt;
     if (clockOn) timeLeft = Math.max(0, timeLeft - dt);
@@ -1388,7 +1500,7 @@
       G.stageTime += EXTENSION;
       sfx.extend();
       stampStatue("Extension: granted");
-      if (G.priest && alive(G.priest)) say(G.priest, "One extension. Don't make it a habit.", true);
+      if (G.priest && alive(G.priest)) say(G.priest, EXTENDED, true, true);
     }
     if (!left && !pending) end("empty");
     else if (timeLeft <= 0) end(judgement() ? "judged" : "time");
@@ -1405,7 +1517,7 @@
     G.priest = newPriest(f.x, f.y);
     G.priest.face = f.face;
     stamp("New priest appointed", f.x, f.y - 64);
-    say(G.priest, "Same fee.", true);
+    say(G.priest, APPOINTED, true, true);
   }
 
   // Idle talk, a line at a time: anyone who's lost sight of you first, then
@@ -1413,8 +1525,9 @@
   var turn = 0;
   function chatter(dt, crowded) {
     for (var k in timers) timers[k] -= dt;
+    if (quietFor() < 0) return;
     if (crowded && timers.puff <= 0 && Math.random() < dt * 0.6) { puff(crowded); return; }
-    if (timers.chat > 0) return;
+    if (timers.chat > 0 || quietFor() < QUIET[1]) return;
     timers.chat = rand(2.4, 3.8);
     var lonely = Math.random() < 0.5 && someone(function (o) { return o.state === "pray"; });
     if (lonely) { say(lonely, deal(LEFT_BEHIND)); return; }
@@ -1439,8 +1552,9 @@
     for (var i = bubbles.length - 1; i >= 0; i--) {
       var b = bubbles[i];
       b.t += dt;
-      var gone = b.who.state === "gone" || b.who.state === "aboard";
-      if (b.t >= b.life || gone) bubbles.splice(i, 1);
+      // whoever's gone up in the rocket has nothing to add. Last words from a pit or the sea hang about
+      var gone = b.who.state === "aboard" || (b.who.state === "gone" && !b.who.how);
+      if ((b.t >= b.life && b.said) || (gone && !isAloud(b))) bubbles.splice(i, 1);
     }
   }
 
@@ -1488,7 +1602,7 @@
         value: fmt(newBest ? score : best), highlight: newBest }
     ];
     if (run.daily) stats.unshift({ label: "Run", value: shell.today });
-    shell.finish({ place: rank, total: 4, stamp: stamp, heading: heading, line: line, stats: stats,
+    shell.finish({ place: rank, total: 4, stamp: stamp, heading: heading, line: line, stats: stats, delay: lastWords(1400),
                    share: fmt(score) + " points, " + (judgement() ? "Judgement Day" : "stage " + (G.stage + 1) + " of 7") });
   }
 
@@ -2166,9 +2280,10 @@
       }).filter(function (q) { return q.x >= 6 && q.x + bw <= W - 6 && !hits(q.x, q.y, 2); })[0];
       if (side) { bx = side.x; by = side.y; tail = side.d > 0 ? "left" : "right"; }
       // with nowhere else to go, it keeps quiet
-      else if (hits(bx, by, 0, true)) { b.t = b.life; return; }
+      else if (hits(bx, by, 0, true)) { if (!isAloud(b)) { b.t = b.life; b.said = true; } return; }
     }
     placed.push({ x: bx, y: by, w: bw, h: bh });
+    sayAloud(b);
     var tx = clamp(ax, bx + 12, bx + bw - 12), ty = clamp(ay + 10 * SC, by + 8, by + bh - 8);
     var pop = shell.reduceMotion ? 1 : clamp(b.t * 8, 0, 1), out = size * 0.7;
     c.globalAlpha = Math.min(pop, clamp((b.life - b.t) * 3, 0, 1));
@@ -2476,7 +2591,7 @@
       },
       state: function () { return shell.state(); },
       // who's saying what
-      talk: function () { return bubbles.map(function (b) { return { text: b.text, t: b.t }; }); },
+      talk: function () { return bubbles.map(function (b) { return { text: b.text, t: b.t, who: voiceOf(b.who), aloud: isAloud(b) }; }); },
       // what the pointer is saying this frame
       teach: function () {
         return { guide: guide, hint: hintNow && hintNow.word, ring: tag && tag.age >= 0 ? tag.word : null,
