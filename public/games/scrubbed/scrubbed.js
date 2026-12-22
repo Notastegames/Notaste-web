@@ -2368,27 +2368,6 @@
   window.addEventListener("blur", function () { held = false; heldId = null; });
 
   // ---------------------------------------------------------------------------
-  // iPads. Thrust is a finger held on the screen all round, and Safari takes a
-  // held finger for the start of a text selection (its copy menu comes up over
-  // the game), and a drag down the screen for the way out of full screen,
-  // which pauses the round. So mid-round a touch on the open screen or on the
-  // game's own buttons is only ever the game's (the pause, sound and window
-  // buttons still get their taps), and an iPad fills the window instead of
-  // going into Safari's full screen, as an iPhone does.
-  // ---------------------------------------------------------------------------
-  function midRound() { var s = shell && shell.state(); return s === "playing" || s === "countdown" || s === "ending"; }
-  root.addEventListener("touchstart", function (e) {
-    if (!midRound() || !e.cancelable) return;
-    if (e.target.closest && e.target.closest("a, button:not(.kit-pad), .kit-panel")) return;
-    e.preventDefault();
-  }, { passive: false });
-  document.addEventListener("selectstart", function (e) { if (midRound()) e.preventDefault(); });
-  var screenEl = root.closest(".screen");
-  var apple = /iP(hone|ad|od)/.test(navigator.platform || "") ||
-    (/Mac/.test(navigator.platform || "") && navigator.maxTouchPoints > 1);
-  if (apple && screenEl) screenEl.requestFullscreen = screenEl.webkitRequestFullscreen = null;
-
-  // ---------------------------------------------------------------------------
   // Start it up
   // ---------------------------------------------------------------------------
   shell = N.createGame({

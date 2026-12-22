@@ -2565,15 +2565,6 @@
   // ---------------------------------------------------------------------------
   // Start it up
   // ---------------------------------------------------------------------------
-  // An iPad fills the window rather than going into Safari's full screen,
-  // which closes (and so pauses the round) when a finger drags down the
-  // screen, and steering here is a finger on the screen. Given a screen that
-  // can't ask for full screen, the kit fills the window instead.
-  var screenEl = root.closest(".screen");
-  var apple = /iP(hone|ad|od)/.test(navigator.platform || "") ||
-    (/Mac/.test(navigator.platform || "") && navigator.maxTouchPoints > 1);
-  if (apple && screenEl) screenEl.requestFullscreen = screenEl.webkitRequestFullscreen = null;
-
   shell = N.createGame({
     root: root,
     slug: "just-the-recipe",

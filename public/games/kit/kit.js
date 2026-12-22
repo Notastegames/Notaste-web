@@ -1218,7 +1218,9 @@
 
     // ---------- Fullscreen ----------
     // Real fullscreen where the browser allows it, otherwise the screen fills
-    // the window (iPhones can't make a page element fullscreen).
+    // the window: iPhones can't make a page element fullscreen, and on an iPad
+    // Safari closes it (which pauses the round) when a finger drags down the
+    // screen, which is how half the games are played.
     function isFull() {
       return !!(document.fullscreenElement || document.webkitFullscreenElement) || screen.classList.contains("kit-full");
     }
@@ -1238,9 +1240,12 @@
       return screen.getBoundingClientRect().height > window.innerHeight ||
         (window.innerWidth > window.innerHeight && window.innerHeight < 500);
     }
+    // An iPad says it's a Mac, but one you can touch
+    var apple = /iP(hone|ad|od)/.test(navigator.platform || "") ||
+      (/Mac/.test(navigator.platform || "") && navigator.maxTouchPoints > 1);
     function enterFull() {
       var req = screen.requestFullscreen || screen.webkitRequestFullscreen;
-      if (req) {
+      if (req && !apple) {
         var p = req.call(screen);
         if (p && p.catch) p.catch(fakeFull);
       } else {
@@ -1430,6 +1435,19 @@
     root.addEventListener("pointercancel", lift);
     // stop the long-press menu on the buttons
     touch.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+    // Mid-round a finger on the game is only ever the game's. Safari takes a
+    // held or double-tapped one for the start of a text selection, and puts
+    // its copy menu or magnifier up over the round. Games read pointer events,
+    // which still come; the kit's own buttons keep the taps they need to
+    // become clicks.
+    root.addEventListener("touchstart", function (e) {
+      if (!active[state] || state === "paused") return;
+      if (e.target.closest && e.target.closest("a, button:not(.kit-pad), .kit-panel")) return;
+      if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+    document.addEventListener("selectstart", function (e) {
+      if (active[state] && state !== "paused") e.preventDefault();
+    });
 
     // ---------- Gamepads ----------
     var padStartWas = false;
