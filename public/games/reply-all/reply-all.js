@@ -47,6 +47,16 @@
 // And the line you stopped stays up a moment where you're looking, struck
 // out in red, so the joke gets read; then the grumble, if there is one.
 //
+// ON A PHONE a round fills the screen (fullOnTouch), and the first office and
+// the last two stand in more, shorter rows (or, on its side, fewer and
+// longer), so everyone's big enough to read and to hit (PHONE_PLANS).
+//
+// VOICES
+// Only the grumbles are said out loud, one at a time, never the emails. Lines
+// come off shuffled piles (deal), a bubble stays up until it's been said, and
+// the end of a stage or of the day waits for whoever's talking. The server
+// melting doesn't.
+//
 // Between stages (shell.interlude) IT offer three fixes, each with a cost:
 // turn the server off and on again, a bigger server, etiquette training,
 // hiding the reply all button, inbox rules, or an intern.
@@ -112,6 +122,15 @@
   // overlap a little (a bar sits over the desk in front of the row above).
   // ---------------------------------------------------------------------------
   var PX = 100, PY = 64, CH = 76;
+  // How the desks can stand: how many in each row, back to front. Where that
+  // leaves everyone small on a touch screen (a phone), nine and sixteen can go
+  // tall or wide instead, with the short rows centred, so a phone either way
+  // up has bigger people rather than empty floor. (Twelve already fill one,
+  // and Mute thread wants three or four in a row.) Never on keys: those are
+  // laid out like the plain arrangements (KEY_ROWS).
+  var PLANS = { 9: [[3, 3, 3]], 12: [[4, 4, 4], [3, 3, 3, 3]], 16: [[4, 4, 4, 4]] };
+  var PHONE_PLANS = { 9: [[2, 2, 1, 2, 2], [4, 5]], 16: [[2, 3, 3, 3, 3, 2], [5, 6, 5]] };
+  var SMALL = 1.5;                   // screen pixels to a local unit: under this, people are small
   var CAP = 100;                     // the server's capacity
   var DRAIN = 2.6;                   // load it clears each second
   var LOAD = { normal: 10, quick: 7, stubborn: 15, ooo: 2, boss: 6, intern: 8 };   // what each reply adds to the server
@@ -161,16 +180,16 @@
     stubborn: ["Per my last email", "As I said", "To reiterate", "Circling back", "Just to be clear", "Please see below",
                "Further to my email", "As previously stated", "See attached. All of it"],
     boss: ["Please stop replying all", "Sent on behalf of the CEO", "The CEO is aware", "Please do not reply to this email",
-           "The CEO has asked everyone to stop", "Please reply to confirm you have stopped replying"],
+           "The CEO has asked everyone to stop"],
     ooo: ["I am out of the office", "Back Monday", "On annual leave", "Limited access to email", "Out until further notice"]
   };
-  var BOSS_JOKE = "Please reply to confirm you have stopped replying";   // always the assistant's second email
+  var BOSS_JOKE = "Please reply to confirm you have stopped replying";   // the assistant's second email, always, and only then
   var GRUMBLES = ["Fine.", "I was only saying.", "It was important.", "I'll say it in the meeting.", "Rude.", "Noted.",
                   "Who did that.", "I had a point.", "Saving it for Friday.", "I'll print it out then.", "Pillock."];
   var BIRTHDAY = "It's my birthday.";      // the one in the party hat. Nobody noticed, because of the email.
   var SERVER_LAST = ["I quit.", "I'm going home.", "Not today."];
   var MUTED = ["Muted. By a numpty.", "Who muted me.", "I've been muted.", "Rude.", "I'll write a letter."];
-  var FLINCH = ["Still typing.", "As I was saying.", "I'm not done.", "Further to that."];
+  var FLINCH = ["Still typing.", "As I was saying.", "I'm not done.", "Further to that.", "What.", "Can I help you."];
   var SNIPES = ["Reply all, you melon.", "Who replied all. Numpty.", "Oh, here we go.", "Plonker."];
   var CHEERS = ["Email's down.", "Is it lunch.", "Do we just talk now.", "Best day ever.", "We'll have to talk to each other."];
   var HOMES = ["Home time.", "Same again tomorrow.", "Forward me the thread.", "Logging off. Loudly."];
@@ -251,6 +270,29 @@
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function lerp(a, b, f) { return a + (b - a) * clamp(f, 0, 1); }
   function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
+  // Lines come off a shuffled pile, a pile to a list, so nobody repeats one
+  // until the rest have been heard, and a new pile starts with the ones heard
+  // longest ago. busy: lines to leave for later, because somebody's in the
+  // middle of them.
+  var piles = [];
+  function deal(list, busy) {
+    var p = piles.filter(function (x) { return x.list === list; })[0];
+    if (!p) piles.push(p = { list: list, left: shuffle(list.slice(), Math.random), said: [] });
+    function next() {
+      for (var i = 0; i < p.left.length; i++) {
+        if ((busy || []).indexOf(p.left[i]) >= 0) continue;
+        p.said.push(p.left.splice(i, 1)[0]);
+        return p.said[p.said.length - 1];
+      }
+      return null;
+    }
+    var line = next();
+    if (line) return line;
+    var half = Math.ceil(p.said.length / 2);
+    p.left = p.left.concat(shuffle(p.said.slice(0, half), Math.random), shuffle(p.said.slice(half), Math.random));
+    p.said = [];
+    return next() || pick(list);
+  }
   function fmt(n) { return Math.round(n).toLocaleString("en-GB"); }
   function info() { return STAGES[run.stage]; }
   function stoppable(d) { return d.kind === "normal" || d.kind === "quick" || d.kind === "stubborn"; }
@@ -309,7 +351,7 @@
       bossWait: st.boss ? st.boss.first : 0, boss: null, bossSent: 0,
       internWait: 3, internOops: 14, intern: null,
       stageOut: 0, stageStopped: 0, recentOut: [], keyAcc: 0,
-      briefed: false, hint: null, groaned: 0, lastLand: -10,
+      briefed: false, hint: null, groaned: 0, lastLand: -10, flinched: -10,
       bursts: st.bursts.slice(), forwards: 0,
       pokes: [], slapped: 0, lights: 0, reshow: false, verdict: null
     };
@@ -384,6 +426,31 @@
     return Math.round(rem * (PAD_REM + PAD_GAP) + 6);
   }
 
+  // The arrangement that draws people biggest
+  function fitPlan(plans, gridH) {
+    var best = null;
+    plans.forEach(function (plan) {
+      var cols = Math.max.apply(null, plan);
+      var k = Math.min((W - 12) / (cols * PX), gridH / ((plan.length - 1) * PY + CH));
+      if (!best || k > best.k) best = { plan: plan, cols: cols, k: k };
+    });
+    return best;
+  }
+  // Everyone to a desk, a row at a time from the back, a short row centred
+  // (so its columns come in halves). The CEO's assistant has the corner office.
+  function seat(plan) {
+    var spots = [];
+    plan.forEach(function (count, row) {
+      for (var c = 0; c < count; c++) spots.push({ row: row, col: (L.cols - count) / 2 + c });
+    });
+    if (G.boss) {
+      var corner = plan[0] - 1, was = spots[G.boss.i];
+      spots[G.boss.i] = spots[corner];
+      spots[corner] = was;
+    }
+    G.desks.forEach(function (d, i) { d.row = spots[i].row; d.col = spots[i].col; });
+  }
+
   function layout(force) {
     if (!G || !run) return;
     var top = hudTop();
@@ -391,27 +458,23 @@
     fitPad();
     if (!force && Math.abs(top - L.top) < 3 && L.W === W && L.H === H && L.touch === touch) return;
     L.top = top; L.W = W; L.H = H; L.touch = touch;
-    var n = G.desks.length;
     var strip = Math.round(clamp(H * 0.17, 62, 104));
     if (touch) strip = Math.round(Math.max(strip, padRoom()));     // the Mute button sits in the strip, not on a desk
     var gridH = H - strip - top - 2;
-    var opts = n === 9 ? [[3, 3]] : n === 12 ? [[4, 3], [3, 4]] : [[4, 4]];
-    var best = null;
-    opts.forEach(function (o) {
-      var k = Math.min((W - 12) / (o[0] * PX), gridH / ((o[1] - 1) * PY + CH));
-      if (!best || k > best.k) best = { cols: o[0], rows: o[1], k: k };
-    });
+    var n = G.desks.length, best = fitPlan(PLANS[n], gridH);
+    if (touch && best.k < SMALL && PHONE_PLANS[n]) best = fitPlan(PLANS[n].concat(PHONE_PLANS[n]), gridH);
     L.k = Math.min(best.k, 2.4);
-    L.cols = best.cols; L.rows = best.rows;
-    // spare room goes into the aisles, a little, rather than round the edges
-    // (and on a tall screen, the rest above and below the office)
-    var k = L.k;
+    L.cols = best.cols; L.rows = best.plan.length;
+    // spare room goes into the aisles rather than round the edges: a little
+    // across, and down, as much as a two-line bubble needs to sit between two
+    // rows without covering anybody (the rest goes above and below the office)
+    var k = L.k, lane = 3 + 3.4 * bubbleSize() - 6 * k;
     var spareX = (W - 12) - L.cols * PX * k, spareY = gridH - ((L.rows - 1) * PY + CH) * k;
     L.px = PX * k + (L.cols > 1 ? clamp(spareX / (L.cols - 1), 0, PX * k * 0.22) : 0);
-    L.py = PY * k + (L.rows > 1 ? clamp(spareY / (L.rows - 1), 0, PY * k * 0.22) : 0);
+    L.py = PY * k + (L.rows > 1 ? clamp(spareY / (L.rows - 1), 0, Math.max(PY * k * 0.22, lane)) : 0);
     L.ox = (W - ((L.cols - 1) * L.px + PX * k)) / 2;
     L.oy = top + (gridH - ((L.rows - 1) * L.py + CH * k)) / 2;
-    G.desks.forEach(function (d, i) { d.col = i % L.cols; d.row = Math.floor(i / L.cols); });
+    seat(best.plan);
     // the strip: the server on the left, Mute thread (or the touch button) on
     // the right, and the sign and the intern's spot in between
     var sh = strip - 12;
@@ -483,6 +546,26 @@
     for (var i = 0; i < G.desks.length; i++) if (G.desks[i].col === col && G.desks[i].row === row) return G.desks[i];
     return null;
   }
+  // The desk nearest a spot on the grid (a phone's rows don't all line up)
+  function deskNear(col, row) {
+    var best = null, bd = 1e9;
+    G.desks.forEach(function (d) {
+      var dist = Math.abs(d.row - row) * 10 + Math.abs(d.col - col);
+      if (dist < bd) { bd = dist; best = d; }
+    });
+    return best;
+  }
+  // The first and last desks in a row
+  function rowEnds(row) {
+    var ends = null;
+    G.desks.forEach(function (d) {
+      if (d.row !== row) return;
+      if (!ends) ends = { l: d, r: d };
+      if (d.col < ends.l.col) ends.l = d;
+      if (d.col > ends.r.col) ends.r = d;
+    });
+    return ends;
+  }
 
   // Desks the notice card is sitting on: nobody starts typing under it
   var briefBox = null, briefAge = 99;
@@ -531,9 +614,7 @@
     d.dur = base * k * (0.9 + shell.random() * 0.2) * (warm() ? 1.5 : 1);
     d.hits = d.kind === "stubborn" ? 2 : 1;
     // something nobody else is typing right now
-    var taken = G.desks.map(function (o) { return o.state === "typing" ? o.line : ""; });
-    var fresh = LINES[d.kind].filter(function (l) { return taken.indexOf(l) < 0; });
-    d.line = pick(fresh.length ? fresh : LINES[d.kind]);
+    d.line = deal(LINES[d.kind], G.desks.map(function (o) { return o.state === "typing" && o !== d ? o.line : ""; }));
     d.gaze = null;
     sfx.itch();
   }
@@ -589,7 +670,7 @@
       // nothing to stop: a glare, and no harm done. Poke a few people in a row
       // who aren't typing, though (mashing the keys), and they slap your hand away.
       sfx.tap();
-      if (d.state === "idle") { d.gaze = { x: 0, y: 0.1, t: 0.9 }; if (Math.random() < 0.15) say1(d, pick(GLARES)); }
+      if (d.state === "idle") { d.gaze = { x: 0, y: 0.1, t: 0.9 }; if (Math.random() < 0.15) say1(d, deal(GLARES)); }
       G.pokes = G.pokes.filter(function (t) { return G.time - t < POKE_TIME; });
       G.pokes.push(G.time);
       if (G.pokes.length >= POKES) {
@@ -608,7 +689,10 @@
       d.flinch = 0.55;
       sfx.flinch();
       addStamp(d, "Not yet", 0.8);
-      say1(d, pick(FLINCH), true);
+      // (said out loud now and then, not every time: the afternoon is full of long emails)
+      var quiet = G.time - G.flinched < 5;
+      say1(d, deal(FLINCH), true, quiet);
+      if (!quiet) G.flinched = G.time;
       return;
     }
     stop(d, how);
@@ -634,17 +718,17 @@
     run.score += pts;
     // the points beside the tick, where the bar was (the line they were
     // typing never sits on their own bar, and the hand is drawn under both)
-    var tk = at(d, 11, 3);
-    G.pops.push({ x: tk.x + clamp(L.k * 7, 10, 16) + 4, y: Math.max(tk.y, L.top + 14), text: "+" + pts, t: 0, ok: true, left: true, rise: 6 });
+    var tk = markSpot(d);
+    G.pops.push({ x: tk.x + tk.r + 2, y: tk.y, text: "+" + pts, t: 0, ok: true });
     if (how !== "intern") judge(d, true);
-    addStamp(d, close && how !== "mute" ? "Just in time" : pick(STOPS), 0.75);
-    if (how === "mute") { dropBubble(d); if (Math.random() < 0.25) say1(d, pick(MUTED)); }
+    addStamp(d, close && how !== "mute" ? "Just in time" : deal(STOPS), 0.75);
+    if (how === "mute") { dropBubble(d); if (Math.random() < 0.25) say1(d, deal(MUTED)); }
     else if (how === "intern") { dropBubble(d); if (Math.random() < 0.3) say1(d, "Who are you."); }
     else {
       // what they were typing stays up a moment, struck out, then what they think of that
       var grumble = null;
       if (d.look.id === "party" && !G.birthday && Math.random() < 0.6) { G.birthday = true; grumble = BIRTHDAY; }
-      else if (Math.random() < 0.3) grumble = pick(GRUMBLES);
+      else if (Math.random() < 0.3) grumble = deal(GRUMBLES);
       strikeLine(d, grumble);
     }
     sfx.stop(close);
@@ -682,8 +766,8 @@
     run.streak = 0;
     // a miss: said at the desk, where your eyes are, and the arrow comes back
     judge(d, false);
-    var c = at(d, 40, 8);
-    G.pops.push({ x: c.x + clamp(L.k * 8, 8, 18), y: Math.max(c.y, L.top + 24), text: "Server +" + Math.max(1, Math.round(LOAD[d.kind] / cap() * 100)) + "%", t: 0, ok: false });
+    var tk = markSpot(d);
+    G.pops.push({ x: tk.x + tk.r + 2, y: tk.y, text: "Server +" + Math.max(1, Math.round(LOAD[d.kind] / cap() * 100)) + "%", t: 0, ok: false });
     if (run.hints < RESHOW && !G.reshow) { run.hints++; G.reshow = true; }
     run.out++;
     G.stageOut++;
@@ -694,9 +778,9 @@
     // a neighbour has something to say about it
     if (Math.random() < 0.3) {
       var near = G.desks.filter(function (o) {
-        return o !== d && o.state === "idle" && stoppable(o) && Math.abs(o.col - d.col) + Math.abs(o.row - d.row) === 1;
+        return o !== d && o.state === "idle" && stoppable(o) && Math.abs(o.col - d.col) + Math.abs(o.row - d.row) <= 1.5;
       });
-      if (near.length) say1(pick(near), pick(SNIPES));
+      if (near.length) say1(pick(near), deal(SNIPES));
     }
   }
 
@@ -800,7 +884,7 @@
         b.stateT = 0;
         b.dur = 2.6;
         G.bossSent++;
-        b.line = G.bossSent === 2 ? BOSS_JOKE : pick(LINES.boss.filter(function (l) { return l !== BOSS_JOKE || G.bossSent > 2; }));
+        b.line = G.bossSent === 2 ? BOSS_JOKE : deal(LINES.boss);
         say1(b, b.line, true);
         lookAt(b, 1.4);      // the office turns round
         G.bossWait = lerp(info().boss.gap[0], info().boss.gap[1], G.time / info().time);
@@ -851,12 +935,13 @@
   // ---------------------------------------------------------------------------
   // The end of a stage, the end of the day, and the end of the server
   // ---------------------------------------------------------------------------
-  function calmDown() {
+  // (finish: whoever's in the middle of saying something gets to the end of it)
+  function calmDown(finish) {
     G.desks.forEach(function (d) {
       if (d.state === "typing") { d.state = "idle"; d.t = 0; }
       d.incoming = false;
     });
-    G.bubbles = [];
+    G.bubbles = G.bubbles.filter(function (b) { return finish && b.said > performance.now() / 1000; });
     G.flights = [];
     G.pendingOoo = [];
   }
@@ -865,7 +950,7 @@
     if (G.phase !== "play") return;
     G.phase = "clear";
     G.endT = 0;
-    calmDown();
+    calmDown(true);
     sfx.bell();
     var share = run.load / cap();
     var saved = Math.round((1 - share) * 500 * (run.stage + 1) / 10) * 10;
@@ -890,7 +975,9 @@
       line: info().clear,
       stats: stats,
       ask: "Stage " + (next + 1) + ": " + STAGES[next].name + ". IT have three suggestions.",
-      choices: offers.map(function (o) { return { label: o.label, detail: o.detail }; })
+      choices: offers.map(function (o) { return { label: o.label, detail: o.detail }; }),
+      // whoever's in the middle of a grumble gets to finish it before the Clerk reads the stamp
+      delay: Math.max(1200, (talking - performance.now() / 1000) * 1000 + 200)
     }).then(function (i) {
       var o = offers[i] || offers[0];
       if (o) { run.taken.push(o.id); o.apply(run.mods); }
@@ -915,10 +1002,21 @@
     G.endT = 0;
     run.score += 2500;
     say("Home time", 3);
-    var folk = shuffle(G.desks.filter(function (d) { return d.kind !== "ooo" && d.kind !== "boss"; }), Math.random);
-    var lines = shuffle(HOMES.slice(), Math.random);
-    folk.slice(0, 2).forEach(function (d, n) { G.bubbles.push(bub(d, lines[n], 2.4)); if (!n) voice(d, lines[n], true); });
-    end("home");
+    var wait = Math.max(0, talking - performance.now() / 1000);
+    lastWords(HOMES, 2.4, wait);
+    end("home", wait);
+  }
+  // Two people have something to say about how it ended. One says it out loud,
+  // after a wait if somebody's still talking.
+  function lastWords(list, life, wait) {
+    var folk = shuffle(G.desks.filter(function (d) {
+      return d.kind !== "ooo" && d.kind !== "boss" && !G.bubbles.some(function (b) { return b.desk === d; });
+    }), Math.random);
+    folk.slice(0, 2).forEach(function (d, n) {
+      var b = bub(d, deal(list), life);
+      if (!n) b.wait = wait;
+      G.bubbles.push(b);
+    });
   }
 
   function melt() {
@@ -934,15 +1032,13 @@
     sfx.melt();
     // the lights go, the server has its say, and the office has never been happier
     G.lights = 1;
-    G.serverSays = { text: pick(SERVER_LAST), t: 0 };
-    var folk = shuffle(G.desks.filter(function (d) { return d.kind !== "ooo"; }), Math.random);
-    var lines = shuffle(CHEERS.slice(), Math.random);
-    folk.slice(0, 2).forEach(function (d, n) { G.bubbles.push(bub(d, lines[n], 3)); if (!n) voice(d, lines[n], true); });
+    G.serverSays = { text: deal(SERVER_LAST), t: 0 };
+    lastWords(CHEERS, 3, 0);
     for (var p = 0; p < 6; p++) addPuff(true);
     end("melt");
   }
 
-  function end(why) {
+  function end(why, wait) {
     var home = why === "home";
     var rank = home ? (run.out <= APPROVED_OUT ? 1 : 2) : (run.stage >= 2 ? 3 : 4);
     var stamp = ["Approved", "Pending review", "Not approved", "Rejected"][rank - 1];
@@ -967,7 +1063,7 @@
       line: RESULT_LINES[rank - 1],
       stats: stats,
       share: fmt(score) + " points, " + (home ? "home by 17:00" : "server melted at " + run.meltAt) + ", " + outText,
-      delay: home ? 2200 : 2600
+      delay: home ? Math.max(2200, (wait + 2) * 1000) : 2600      // the last words are said before the Clerk's
     });
   }
 
@@ -1030,7 +1126,7 @@
       if (p.wait <= 0 && G.phase === "play") {
         G.pendingOoo.splice(i, 1);
         launch({ from: p.desk, to: "server", load: LOAD.ooo, kind: "ooo", dur: 0.6 });
-        say1(p.desk, pick(LINES.ooo));
+        say1(p.desk, deal(LINES.ooo));
         sfx.ooo();
         run.learned.oooSeen = (run.learned.oooSeen || 0) + 1;
       }
@@ -1066,12 +1162,13 @@
     G.bubbles = G.bubbles.filter(function (b) {
       b.t += dt;
       if (b.struck != null) b.struck += dt;
+      if (b.wait != null && b.t >= b.wait) { b.wait = null; voice(b, true); }
       if (b.typing && b.desk.state !== "typing") return false;
       if (b.t >= b.life && b.then) {
         // the struck line goes, and the grumble pops up in its place
         b.text = b.then; b.then = null; b.struck = null; b.pin = null;
         b.t = 0; b.life = 1.4 + b.text.length * 0.03;
-        voice(b.desk, b.text);
+        voice(b);
         return true;
       }
       return b.t < b.life;
@@ -1144,9 +1241,9 @@
   }
 
   function bub(d, text, life) { return { desk: d, text: text, t: 0, life: life || (1.4 + text.length * 0.03) }; }
-  function bubbleMax() { return W < 420 ? 2 : 3; }
-  // say1: one speech bubble, one per speaker, a few at once
-  function say1(d, text, force) {
+  function bubbleMax() { return W * H < 200000 ? 2 : 3; }      // two on a phone's small square, or they'd cover the office
+  // say1: one speech bubble, one per speaker, a few at once. quiet: not out loud
+  function say1(d, text, force, quiet) {
     if (!d || !text) return;
     for (var i = 0; i < G.bubbles.length; i++) {
       if (G.bubbles[i].desk === d) { if (!force && !G.bubbles[i].typing) return; G.bubbles.splice(i, 1); break; }
@@ -1160,18 +1257,22 @@
     var b = bub(d, text);
     b.boss = d.kind === "boss";
     G.bubbles.push(b);
-    voice(d, text);
+    if (!quiet) voice(b);
   }
   // Spoken lines (DESIGN.md, section 9): only the grumbles, never the emails
   // being typed, and only one voice at a time, so the room never talks over
-  // the game. Two voices for the floor, by who's at the desk.
+  // the game. Two voices for the floor, by who's at the desk. The bubble
+  // stays up until it's been said.
   var WOMEN = { perm: 1, band: 1, bun: 1, bobble: 1, phones: 1, party: 1, assistant: 1 };
-  function voice(d, text, force) {
-    if (d && d.look) N.sound.speak(WOMEN[d.look.id] ? "woman" : "man", text, { polite: !force });
+  var talking = 0;       // when whoever's talking will have finished (seconds, by the page's clock)
+  function voice(b, force) {
+    var long = N.sound.speak(WOMEN[b.desk.look.id] ? "woman" : "man", b.text, { polite: !force });
+    if (!long) return;
+    talking = b.said = performance.now() / 1000 + long;
+    b.life = Math.max(b.life, b.t + long + 0.15);
   }
   (function () {
-    var said = [].concat(GRUMBLES, [BIRTHDAY], MUTED, FLINCH, SNIPES, CHEERS, HOMES, GLARES, ["I'm only the messenger.", "Who are you."])
-      .filter(function (t) { return t !== "Reply all, you melon."; });   // its take came out wrong: silent until it's recorded again
+    var said = [].concat(GRUMBLES, [BIRTHDAY], MUTED, FLINCH, SNIPES, CHEERS, HOMES, GLARES, ["I'm only the messenger.", "Who are you."]);
     N.sound.cast(VOICE_DIR, { man: said, woman: said });
   })();
   function dropBubble(d) { G.bubbles = G.bubbles.filter(function (b) { return b.desk !== d; }); }
@@ -1275,7 +1376,7 @@
       var cost = along + across * 1.5 + (1 - o.t) * o.dur * 1.2;
       if (cost < bestCost) { bestCost = cost; best = o; }
     });
-    var to = best || deskAtCell(clamp(d.col + dx, 0, L.cols - 1), clamp(d.row + dy, 0, L.rows - 1));
+    var to = best || deskNear(d.col + dx, d.row + dy);
     if (to && to !== d) { cursor = to.i; sfx.move(); }
   }
 
@@ -1462,19 +1563,17 @@
     drawStrip(c);
     // red brackets: the row Mute thread would stop
     if (muteTarget >= 0 && st === "playing") {
-      var first = deskAtCell(0, muteTarget), lastD = deskAtCell(L.cols - 1, muteTarget);
-      if (first && lastD) {
-        var a = at(first, 8, -2), b = at(lastD, 98, 62);
-        A.brackets(c, a.x, a.y, b.x - a.x, b.y - a.y, T.red, Math.min(22, L.k * 18), 3);
-      }
+      var ends = rowEnds(muteTarget);
+      var a = at(ends.l, 8, -2), b = at(ends.r, 98, 62);
+      A.brackets(c, a.x, a.y, b.x - a.x, b.y - a.y, T.red, Math.min(22, L.k * 18), 3);
     }
     drawTapes(c);
     drawFlights(c);
     drawFx(c);
     drawStamps(c);
-    drawMarks(c);
-    // the cursor
+    // the cursor, with the tick or the cross over its brackets
     if (G.phase === "play" && (st === "playing" || st === "countdown")) drawCursor(c);
+    drawMarks(c);
     if (G.intern) drawIntern(c);
     drawLights(c);
     var arrowBox = drawHint(c, true);
@@ -1767,9 +1866,9 @@
   function drawTapes(c) {
     c.setTransform(DPR, 0, 0, DPR, 0, 0);
     G.tapes.forEach(function (tp) {
-      var first = deskAtCell(0, tp.row), lastD = deskAtCell(L.cols - 1, tp.row);
-      if (!first || !lastD) return;
-      var a = at(first, 0, 30), b = at(lastD, 100, 30);
+      var ends = rowEnds(tp.row);
+      if (!ends) return;
+      var a = at(ends.l, 0, 30), b = at(ends.r, 100, 30);
       var reveal = shell.reduceMotion ? 1 : clamp(tp.t / 0.25, 0, 1);
       var alpha = shell.reduceMotion ? clamp(tp.t * 6, 0, 1) * clamp((1.2 - tp.t) * 4, 0, 1) : clamp((1.2 - tp.t) * 4, 0, 1);
       A.tape(c, a.x, b.x, a.y, Math.max(20, 14 * L.k), reveal, alpha, "Muted");
@@ -1809,6 +1908,9 @@
     });
   }
 
+  // What a stop scored or a miss cost, on a small tab beside the tick or the
+  // cross, so it reads over a desk as well as on the black: green on ink, or
+  // paper on red
   function drawPops(c) {
     c.setTransform(DPR, 0, 0, DPR, 0, 0);
     var size = clamp(L.k * 9, 12, 16);
@@ -1817,37 +1919,32 @@
     c.textBaseline = "middle";
     G.pops.forEach(function (p) {
       var k = p.t / 0.9;
-      var y = p.y - (shell.reduceMotion ? 0 : k * (p.rise != null ? p.rise : 16));
+      var y = p.y - (shell.reduceMotion ? 0 : k * 6);
+      var text = p.text.toUpperCase(), w = A.textWidth(c, text, size) + size * 0.8, h = size * 1.35;
+      var x = clamp(p.x, 4, W - w - 4);
       c.globalAlpha = 1 - k * k;
-      if (p.ok === false) {
-        // a miss: paper on a red tab, so it reads on the black
-        var text = p.text.toUpperCase(), w = A.textWidth(c, text, size) + size * 0.8, h = size * 1.35;
-        var x = clamp(p.x, w / 2 + 4, W - w / 2 - 4);
-        A.rr(c, x - w / 2, y - h / 2, w, h, 3);
-        A.fill(c, T.red, 2, T.ink);
-        c.fillStyle = T.paper;
-        A.text(c, text, x, y + size * 0.05, size);
-        return;
-      }
-      // (left: p.x is where the text starts, not its middle)
-      var half = c.measureText(p.text).width / 2, px = clamp(p.left ? p.x + half : p.x, half + 4, W - half - 4);
-      c.lineWidth = 3;
-      c.strokeStyle = T.ink;
-      c.strokeText(p.text, px, y);
+      A.rr(c, x, y - h / 2, w, h, 3);
+      A.fill(c, p.ok ? T.ink : T.red, 2, T.ink);
       c.fillStyle = p.ok ? T.right : T.paper;
-      c.fillText(p.text, px, y);
+      A.text(c, text, x + w / 2, y + size * 0.05, size);
     });
     c.globalAlpha = 1;
+  }
+
+  // Where the tick or the cross goes: just left of the bar, and under the
+  // HUD's row for the desks at the back
+  function markSpot(d) {
+    var p = at(d, 11, 3), r = clamp(L.k * 7, 10, 16);
+    return { x: p.x, y: Math.max(p.y, L.top + r + 2), r: r };
   }
 
   // A tick or a cross where the bar was (DESIGN.md, section 3)
   function drawMarks(c) {
     c.setTransform(DPR, 0, 0, DPR, 0, 0);
-    var r = clamp(L.k * 7, 10, 16);
     G.desks.forEach(function (d) {
       var v = d.verdict;
       if (!v) return;
-      var p = at(d, 11, 3);      // just left of where the bar was, clear of the pop
+      var p = markSpot(d), r = p.r;
       var grow = shell.reduceMotion ? 1 : v.t < 0.1 ? 0.6 + v.t * 4 : 1;
       c.save();
       c.globalAlpha = clamp((0.8 - v.t) * 5, 0, 1);
@@ -1902,19 +1999,12 @@
     c.lineDashOffset = shell.reduceMotion ? 0 : -tag.t * 20;
     c.stroke();
     c.setLineDash([]);
-    var px = Math.max(12, hintSize() * 0.6);      // as big as the arrow's word
-    c.font = px + "px " + T.display;
-    var tw = A.textWidth(c, tag.word.toUpperCase(), px) + 14, th = px + 9;
+    var w = A.tagBox(c, [tag.word.toUpperCase()], wordSize());
     var bob = shell.reduceMotion ? 0 : Math.sin(tag.t * 6) * 1.5;
     // the clock's word under it; the server's over it (the strip is at the bottom)
-    var tx = clamp(r.x - p + 6, 4, W - tw - 4);
-    var ty = tag.what === "server" ? r.y - p - th - 4 + bob : r.y + r.h + p + 3 + bob;
-    A.rr(c, tx, ty, tw, th, 4);
-    A.fill(c, T.ink, 2, T.paper);
-    c.fillStyle = T.paper;
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    A.text(c, tag.word.toUpperCase(), tx + tw / 2, ty + th / 2 + px * 0.05, px);
+    w.x = clamp(r.x - p + 6, 4, W - w.w - 4);
+    w.y = tag.what === "server" ? r.y - p - w.h - 4 + bob : r.y + r.h + p + 3 + bob;
+    A.tag(c, w);
   }
 
   function drawCursor(c) {
@@ -1979,44 +2069,57 @@
     c.fillText("INTERN", bx + w / 2, by + h / 2 + fs * 0.05);
   }
 
-  // The arrow's size (its word is 0.6 of it, 12px at the least)
+  // The arrow's size, and its words' (the ring's are the same)
   function hintSize() { return clamp(L.k * 20, 20, 28); }
-  // The arrow: first pass just reserves its space (so bubbles keep clear)
+  function wordSize() { return Math.max(12, hintSize() * 0.6); }
+  // The arrow, with its words on an ink tag. The first pass just reserves
+  // their space (so bubbles keep clear)
   function drawHint(c, measureOnly) {
     var h = G.hint;
     if (!h) return null;
-    var x, y, dir = "down";
-    // at a desk: from the side, over their monitor, so it never covers anyone
-    if (h.desk) { var q = at(h.desk, 56, 25); x = q.x; y = q.y; dir = "left"; }
-    else if (h.mute) { x = L.mute.x; y = L.mute.y - L.mute.r - 4; }
+    var size = hintSize(), s = size / 22, px = wordSize(), word = h.word.toUpperCase();
+    var bob = shell.reduceMotion ? 0 : Math.abs(Math.sin(performance.now() / 250)) * 5;
+    var x, y, w;
+    c.setTransform(DPR, 0, 0, DPR, 0, 0);
+    if (h.desk) {
+      // at a desk: from the side, over their monitor, so it never covers
+      // anyone. The words go over the arrow, clear of the bar, if they fit
+      // there without running on to the next desk's bar or off the screen;
+      // otherwise under it, on two lines, where no bar is
+      var tip = at(h.desk, 56, 25), bar = at(h.desk, 65, 0);
+      x = tip.x; y = tip.y;
+      w = A.tagBox(c, [word], px);
+      w.x = Math.max(x + 2, bar.x);
+      w.y = y - 13 * s - w.h;
+      if (w.x + w.w > Math.min(W - 9, origin(h.desk).x + L.px + 14 * L.k)) {      // (9: the edge, and the bob)
+        w = A.tagBox(c, wrap(word, 8), px);
+        w.x = Math.min(x + 4, W - w.w - 9);
+        w.y = y + 13 * s;
+      }
+      if (measureOnly) {
+        var left = Math.min(x, w.x), top = Math.min(w.y, y - 11 * s);
+        return { x: left - 2, y: top - 2, w: Math.max(x + size + 5, w.x + w.w + 5) - left + 4, h: Math.max(w.y + w.h, y + 11 * s) - top + 4 };
+      }
+      w.x += bob;
+      A.arrow(c, x + bob, y, size, "left");
+      A.tag(c, w);
+      return null;
+    }
+    if (h.mute) { x = L.mute.x; y = L.mute.y - L.mute.r - 4; }
     else if (h.pad) {
       var pad = root.querySelector('.kit-pad[data-key="mute"]');
       if (!pad) return null;
       var r = pad.getBoundingClientRect(), base = root.getBoundingClientRect();
       x = r.left - base.left + r.width / 2; y = r.top - base.top - 4;
     } else return null;
-    var size = hintSize();
-    var bob = shell.reduceMotion ? 0 : Math.abs(Math.sin(performance.now() / 250)) * 5;
-    if (dir === "left") {
-      // the word sits over the arrow and runs as far as it's long, unless
-      // that would put it on the next desk's bar, or (at the screen's edge)
-      // back over this one's: then it goes under the arrow, where no bar is
-      var s = size / 22, wfs = Math.max(12, size * 0.6);
-      c.font = wfs + "px " + T.display;
-      var x0 = x + 4 * s, x1 = x0 + A.textWidth(c, h.word.toUpperCase(), wfs) + 5;      // (5: the bob)
-      var under = x1 > Math.min(W - 4, origin(h.desk).x + L.px + 14 * L.k);
-      if (measureOnly) {
-        var shift = Math.max(0, x1 - (W - 4)), left = Math.min(x, x0 - shift);
-        var top = under ? y - 11 * s : y - 13 * s - wfs, bottom = under ? y + 13 * s + wfs : y + 11 * s;
-        return { x: left - 2, y: top - 2, w: Math.max(x + size + 5, x1 - shift) - left + 4, h: bottom - top + 4 };
-      }
-      c.setTransform(DPR, 0, 0, DPR, 0, 0);
-      A.arrow(c, x + bob, y, h.word, size, "left", W - 4, under);
-      return null;
-    }
-    if (measureOnly) return { x: x - size * 2, y: y - size * 1.9, w: size * 4, h: size * 1.9 };
-    c.setTransform(DPR, 0, 0, DPR, 0, 0);
-    A.arrow(c, clamp(x, size * 1.6, W - size * 1.6), y - bob, h.word, size, "down", W - 4);
+    x = clamp(x, size * 0.6, W - size * 0.6);
+    w = A.tagBox(c, [word], px);
+    w.x = clamp(x - w.w / 2, 4, W - w.w - 4);
+    w.y = y - 24 * s - w.h;
+    if (measureOnly) return { x: w.x - 2, y: w.y - 7, w: w.w + 4, h: y - w.y + 7 };
+    w.y -= bob;
+    A.arrow(c, x, y - bob, size, "down");
+    A.tag(c, w);
     return null;
   }
 
@@ -2064,6 +2167,16 @@
     var a = at(d, wide ? 21 : 25, wide ? 11 : 17), b = at(d, wide ? 59 : 55, wide ? 48 : 46);
     return { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y, desk: d };
   }
+  // Where a bubble's tail points: at its speaker, stopping short of what
+  // you're reading. From above, the top of their bar (or their hat, when
+  // there's no bar); from the side, their cheek; from below, the front of
+  // their desk. Never across the bar, the face or the stamp on it.
+  function tailTip(d, box, bar) {
+    if (d.kind === "ooo") return at(d, 40, 40);
+    if (box.y + box.h / 2 < at(d, 0, 2).y) return at(d, 40, bar ? -3.5 : 10);
+    if (box.y > at(d, 0, 50).y) return at(d, 40, 58);
+    return at(d, box.x + box.w / 2 > at(d, 40, 0).x ? 58 : 22, 34);
+  }
   function drawBubbles(c, arrowBox) {
     c.setTransform(DPR, 0, 0, DPR, 0, 0);
     var size = bubbleSize();
@@ -2093,13 +2206,15 @@
       var head = at(d, 40, d.kind === "ooo" ? 36 : 18);
       var o = origin(d);
       var up = o.y - 3 - bh - fs * 0.65;
+      var under = o.y + 66 * L.k;
+      if (arrowBox && G.hint.desk === d) under = Math.max(under, arrowBox.y + arrowBox.h + 3);      // (clear of the arrow's words)
       var tries = [
         { x: head.x - bw / 2, y: up },                                               // above
         { x: head.x - bw * 0.2, y: up },                                             // above, to the right
         { x: head.x - bw * 0.8, y: up },                                             // above, to the left
-        { x: o.x + 60 * L.k, y: o.y + 22 * L.k - bh / 2 },                           // to the right
         { x: o.x + 20 * L.k - bw, y: o.y + 22 * L.k - bh / 2 },                      // to the left
-        { x: head.x - bw / 2, y: o.y + 66 * L.k }                                    // below
+        { x: o.x + 60 * L.k, y: o.y + 22 * L.k - bh / 2 },                           // to the right (where the hand goes)
+        { x: head.x - bw / 2, y: under }                                             // below
       ];
       // the first spot that's clear of everything; then let it sit on other
       // people's faces, then their bars, then other bubbles. Never on the HUD,
@@ -2133,7 +2248,7 @@
       var fade = b.typing ? 1 : clamp((b.life - b.t) * 3, 0, 1);
       // the red pen takes a moment over each line (no time at all with reduced motion)
       var strike = b.struck == null ? 0 : shell.reduceMotion ? 1 : clamp(b.struck / (0.09 * lines.length), 0, 1);
-      A.bubble(c, box, at(d, 40, d.kind === "ooo" ? 40 : 22), lines, fs, Math.min(pop, fade), b.boss, strike);
+      A.bubble(c, box, tailTip(d, box, d.state === "typing" || b.struck != null), lines, fs, Math.min(pop, fade), b.boss, strike);
     });
   }
 
@@ -2296,6 +2411,7 @@
     })(),
     pad: { action: [0, 2, 7], mute: [1, 3, 6] },
     touch: [{ key: "mute", label: "Mute thread", icon: "Mute", side: "right" }],
+    fullOnTouch: true,       // sixteen people in a phone's square are too small to read, or to hit
     reset: reset,
     update: function (dt, input) { update(dt, input); },
     render: function (dt) { render(dt); },

@@ -794,20 +794,18 @@
   // Text. Notaste Display's space is narrow (0.2em), and at the small sizes a
   // phone gets, words run together ("NOTSURE THIS"). So display text on the
   // canvas is drawn a word at a time with a GAP between. size: the font size,
-  // in whatever units the canvas is drawing in. how: "fill" (the default), or
-  // "both" for an outline (strokeStyle) under the fill.
+  // in whatever units the canvas is drawing in.
   // ---------------------------------------------------------------------------
   function textWidth(c, str, size) {
     var w = 0;
     String(str).split(" ").forEach(function (word, i) { w += c.measureText(word).width + (i ? size * GAP : 0); });
     return w;
   }
-  function text(c, str, x, y, size, how) {
+  function text(c, str, x, y, size) {
     var words = String(str).split(" ");
     var align = c.textAlign, w = textWidth(c, str, size);
     var at = align === "center" ? x - w / 2 : align === "right" || align === "end" ? x - w : x;
     c.textAlign = "left";
-    if (how === "both") words.reduce(function (p, word) { c.strokeText(word, p, y); return p + c.measureText(word).width + size * GAP; }, at);
     words.reduce(function (p, word) { c.fillText(word, p, y); return p + c.measureText(word).width + size * GAP; }, at);
     c.textAlign = align;
   }
@@ -979,15 +977,12 @@
     c.restore();
   }
 
-  // A bobbing arrow pointing at something, with a word over it. dir "down"
-  // (the default) points down at x, y; "left" points left at it, for a desk
-  // with no room above it. under: the word goes under a "left" arrow instead.
-  function arrow(c, x, y, word, size, dir, maxRight, under) {
-    var s = size / 22;
+  // A bobbing arrow with its tip at x, y: pointing "down" (the default), or
+  // "left", for a desk with no room above it
+  function arrow(c, x, y, size, dir) {
     c.save();
     c.translate(x, y);
-    c.scale(s, s);
-    c.save();
+    c.scale(size / 22, size / 22);
     if (dir === "left") c.rotate(Math.PI / 2);
     c.lineJoin = "round";
     c.beginPath();
@@ -995,23 +990,27 @@
     c.closePath();
     fill(c, T.paper, 2);
     c.restore();
-    var fs = Math.max(12, size * 0.6) / s;      // 12px at the least, bigger on a big screen
-    c.font = fs + "px " + T.display;
-    under = under && dir === "left";
-    c.textAlign = dir === "left" ? "left" : "center";
-    c.textBaseline = under ? "top" : "bottom";
-    c.lineWidth = 3.4;
-    c.strokeStyle = T.ink;
+  }
+
+  // The pointer's words, on an ink tag with a paper edge, so they read over
+  // the art. tagBox measures one (lines in capitals, px high), for whoever
+  // places it to add its x and y.
+  function tagBox(c, lines, px) {
+    c.font = px + "px " + T.display;
+    var w = 0;
+    lines.forEach(function (l) { w = Math.max(w, textWidth(c, l, px)); });
+    return { w: w + 14, h: lines.length * px * 1.06 + 8, lines: lines, px: px };
+  }
+  function tag(c, b) {
+    rr(c, b.x, b.y, b.w, b.h, 4);
+    fill(c, T.ink, 2, T.paper);
+    c.font = b.px + "px " + T.display;
     c.fillStyle = T.paper;
-    var tx = dir === "left" ? 4 : 0, ty = under ? 13 : dir === "left" ? -13 : -25;
-    if (maxRight) {
-      // keep the word on the screen
-      var tw = textWidth(c, word.toUpperCase(), fs);
-      var over = x + (tx + (dir === "left" ? tw : tw / 2)) * s - maxRight;
-      if (over > 0) tx -= over / s;
-    }
-    text(c, word.toUpperCase(), tx, ty, fs, "both");
-    c.restore();
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    b.lines.forEach(function (l, i) {
+      text(c, l, b.x + b.w / 2, b.y + b.h / 2 + (i - (b.lines.length - 1) / 2) * b.px * 1.06 + b.px * 0.05, b.px);
+    });
   }
 
   // Smoke: white circles with the accent offset behind (DESIGN.md, section 7)
@@ -1298,6 +1297,8 @@
     stamp: stamp,
     bubble: bubble,
     arrow: arrow,
+    tagBox: tagBox,
+    tag: tag,
     puff: puff,
     tape: tape,
     server: server,
