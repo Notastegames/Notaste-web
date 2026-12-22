@@ -53,6 +53,25 @@
 /* the one they want right now, until you've shown you know */
 #game-root .kit-pad.om-call .kit-pad-face { border-color: var(--accent); border-width: 3px; }
 
+/*
+  On a wide screen (a phone or an iPad on its side) your tile is on the
+  right, so the call's three sit under it, by the thumb that uses them.
+*/
+@container kit (min-aspect-ratio: 6/5) {
+  #game-root .kit-pad[data-key="cam"] { margin-right: 1rem; }
+  #game-root .kit-pad[data-key="right"] { margin-left: 0; }
+}
+/* An iPad has room for bigger ones */
+@container kit (min-width: 700px) and (min-height: 600px) {
+  #game-root .kit-touch { gap: 0.75rem; padding: 0 0.9rem 0.8rem; }
+  #game-root .kit-pad,
+  #game-root .kit-pad[data-key="left"],
+  #game-root .kit-pad[data-key="right"] { width: 5.5rem; height: 5.5rem; }
+  #game-root .kit-pad[data-key="nod"] .kit-pad-face,
+  #game-root .kit-pad[data-key="mic"] .kit-pad-face,
+  #game-root .kit-pad[data-key="cam"] .kit-pad-face { font-size: 1.5rem; }
+}
+
 @container kit (max-width: 360px) {
   #game-root .kit-touch { gap: 0.25rem; padding: 0 0.35rem 0.45rem; }
   #game-root .kit-pad,
@@ -105,6 +124,22 @@
   }
   .om-pips { gap: 0.16rem; margin-left: 0; }
   .om-pip { width: 0.55rem; height: 0.55rem; border-width: 1.5px; }
+}
+/* a very small phone: all five stay clear of the pause button */
+@container kit (max-width: 340px) {
+  .om-line { gap: 0.3rem; }
+  .om-pips { gap: 0.1rem; }
+  .om-pip { width: 0.48rem; height: 0.48rem; }
+}
+
+/*
+  The first notice is what a new player reads, so on an iPad or a big window
+  it's bigger. It sits over the call, where nobody's said anything yet.
+*/
+@container kit (min-width: 700px) and (min-height: 560px) {
+  #game-root .kit-brief { width: min(33rem, 92%); padding: 0.85rem 1.15rem 0.95rem; }
+  #game-root .kit-brief-title { font-size: 1.5rem; }
+  #game-root .kit-brief-text { font-size: 1.05rem; }
 }
 
 /*
