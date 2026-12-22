@@ -26,9 +26,17 @@
 
 body[data-game="leave-it-at-the-door"] #game-root .kit-brief {
   left: var(--leave-brief-x, 50%);
-  width: var(--leave-brief-w, min(25rem, calc(100% - 2rem)));
+  width: var(--leave-brief-w, min(var(--kit-brief-w), calc(100% - 2rem)));
   top: var(--leave-brief-top, auto);
   bottom: var(--leave-brief-bottom, 0.9rem);
+}
+/* an upright iPad: at the right-hand end of the phone, so the customer's note
+   can be read beside it */
+@container kit (min-width: 640px) and (orientation: portrait) {
+  body[data-game="leave-it-at-the-door"] #game-root .kit-brief {
+    --kit-brief-w: 32rem;
+    left: var(--leave-brief-x, calc(100% - 1.25rem - min(var(--kit-brief-w), 100% - 2.5rem) / 2));
+  }
 }
 
 body[data-game="leave-it-at-the-door"] .leave-done small:last-child { margin: 0 0 0 0.3em; }

@@ -1657,6 +1657,10 @@
     // beside their heads, where "A cola? Try next door" used to go under
     // "Not my department"
     if (shell) shell.placeCallouts({ top: (L.board.y - 0.5) * U });
+    // the notice sits in the middle at the bottom (kit.css), which on an
+    // upright iPad is across the Heart: there it moves over, just far enough
+    var brief = root.querySelector(".kit-brief"), half = "min(var(--kit-brief-w), 100% - 2rem) / 2";
+    if (brief) brief.style.left = "clamp(50%, " + Math.round(26 * U) + "px + " + half + ", 100% - 1rem - " + half + ")";
   }
 
   // ---------------------------------------------------------------------------
