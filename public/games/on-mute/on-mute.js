@@ -826,7 +826,12 @@
     // longest of them), never over a face, a name tag or the rows
     var cl = root.querySelector(".kit-callouts");
     if (cl && L.lane) {
-      var ln = L.lane;
+      var ln = L.lane, up = L.side && ctx && tagGeom(ctx);
+      // on a phone, under the inbox's word while that's up (or about to be)
+      if (up && overlaps(up.tag, ln, 0)) {
+        var y = up.tag.y + up.tag.h + 3;
+        ln = { x: ln.x, y: y, w: ln.w, h: ln.y + ln.h - y };
+      }
       var f = clamp(Math.min((Math.min(ln.h, 40) - 10) / 1.83, (ln.w - 12) / 11.5), 12, 16);
       var h = f * 1.83 + 6;
       cl.style.setProperty("--om-callout", f.toFixed(1) + "px");
@@ -1068,10 +1073,13 @@
   // idle: only if nothing else is going on (it'll come up again)
   var told = {};
   function tell(what, word, idle) {
-    if (told[what] || N.flags.clip || AUTOPILOT || (idle && (G.tag || G.open || G.phase !== "play"))) return;
+    if (told[what] || N.flags.clip || AUTOPILOT || (idle && (G.tag || wanted() || tellOn() || G.phase !== "play"))) return;
     told[what] = true;
     G.tag = { what: what, word: word, t: G.time + 0.6 };
   }
+
+  // something's for you right now: a question, your name, or the cat
+  function wanted() { return !!(G.open || (G.hint && G.hint.at === "cam")); }
 
   // Something's been dealt with or missed: its bubble stops being for you
   function settle() {
@@ -1500,6 +1508,8 @@
   }
   function tickMail() {
     while (G.mi < G.mails.length && G.mails[G.mi].t <= G.time) addEmail(G.mails[G.mi++]);
+    // filling up: what a full one costs, as soon as there's a quiet moment
+    if (run.inbox >= 6) tell("full", "Full: reputation -1", true);
   }
   function addEmail(mail, quiet) {
     if (run.inbox >= INBOX_MAX) {
@@ -1515,8 +1525,6 @@
     mailbox().unshift({ from: mail.from, subject: mail.subject });
     run.inbox++;
     G.zeroSaid = false;
-    // filling up: what a full one costs
-    if (run.inbox >= 6) tell("full", "Full: reputation -1", true);
     G.toasts.push({ from: mail.from, subject: mail.subject, t: 0 });
     if (G.toasts.length > 2) G.toasts.shift();
     var ib = inboxSpot();
@@ -1696,8 +1704,7 @@
     }
     if (G.tag) {
       var age = G.time - G.tag.t;
-      var urgent = G.open || (G.hint && G.hint.at === "cam");
-      if (age > 2.2 || (urgent && age > 0.6) || G.phase !== "play") {
+      if (age > 2.2 || (wanted() && age > 0.6) || G.phase !== "play") {
         // cut short before it could be read: it comes back another time
         if (age < 1.2) told[G.tag.what] = false;
         G.tag = null;
@@ -2554,8 +2561,8 @@
     tx = clamp(tx, 4, W - tw - 4);
     return { ring: { x: r.x - p, y: r.y - pt, w: r.w + p * 2, h: r.h + pt + pb }, tag: { x: tx, y: ty, w: tw, h: th }, word: word, px: px, on: G.time >= g.t };
   }
-  // The inbox's: round its count, with the word under it (beside your tile),
-  // or round it in the sheet's title bar, with the word in the gap above
+  // The inbox's: round its count beside your tile, with the word under it, or
+  // round it in the sheet's title bar, with the word in the gap above
   function inboxTag(c, g) {
     var px = W < 480 ? 12 : Math.min(W, H) >= 700 ? 17 : 14, word = g.word.toUpperCase();
     c.font = px + "px " + T.display;
@@ -2564,6 +2571,8 @@
       var sm = sideMetrics();
       ring = { x: L.side.x - 3, y: L.side.y - 3, w: Math.min(L.side.w + 2, sm.slotW * INBOX_MAX + 8), h: sm.used + 4 };
       tx = ring.x; ty = ring.y + ring.h + 5;
+      // an upright iPad lists the emails under it, so there it goes beside the count
+      if (sm.roomy) { tx = ring.x + ring.w - tw - 12; ty = L.side.y + sm.size * 1.4 + (sm.big - th) / 2; }
     } else {
       var sg = sheetGeom(), iw = (L.inboxW || 80) + 6;
       ring = { x: sg.s.x + sg.s.w - iw - 3, y: sg.s.y - 1, w: iw + 4, h: sg.tb + 2 };
