@@ -32,32 +32,32 @@
       // the Thonglets: caught, let go, and left with nothing to look at
       caught: ["One more.", "Ha. Bum.", "Just checking something.", "I've got eleven notifications.", "Is that my bum."],
       freed: ["Sorry. Got distracted.", "I was praying. On my phone.", "Ten more minutes.", "Where am I."],
-      down: "What do we do now. Talk."
+      down: ["What do we do now. Talk.", "Oh. There's a sky.", "Who are all these people."]
     },
     landlord: {
       intro: "Rent is due. Rent is always due.",
       lines: ["Rent is due. Rent is always due.", "That brick's mine. Service charge.", "Deposit: kept.",
               "No pets. No bricks.", "I've put it up again.", "Viewing by appointment.", "It's a buy to let. I bought you."],
       took: ["Rent.", "Ta.", "Service charge.", "Thank you. Next."],
-      back: "I'm back. Rent's gone up.",
-      smitten: "I'll be back. With an invoice.",
+      back: ["I'm back. Rent's gone up.", "Did you miss me. That's extra.", "Back. I've got a set of keys."],
+      smitten: ["I'll be back. With an invoice.", "That's coming out of your deposit.", "You'll hear from my other landlord."],
       robbed: ["That was for god.", "Fair enough.", "They're allowed, I think.", "I'll just get another."]
     },
     rocket: {
       intro: "Free trip to space. Small print applies.",
-      lines: ["Going somewhere better. Not you.", "First class. Everyone else, the hold.", "Mars has no taxes.",
-              "Free trip. Small print applies.", "Window seat. There are no windows.", "I'm basically a god too."],
-      boarding: "Boarding now. Free seats.",
-      full: "Fully booked. The rest of you can stay and watch.",
-      gone: "Going somewhere better. Not you.",
-      smitten: "Launch scrubbed. I'm suing the sky.",
+      lines: ["First class. Everyone else, the hold.", "Mars has no taxes.", "It's one way. That's the appeal.",
+              "I've named every crater after me.", "Window seat. There are no windows.", "I'm basically a god too."],
+      boarding: ["Boarding now. Free seats.", "Eight seats. No questions.", "Doors open. Leave your bricks."],
+      full: ["Fully booked. The rest of you can stay and watch.", "Full. Do wave."],
+      gone: ["Going somewhere better. Not you.", "Don't write. There's no post.", "Enjoy the planet. What's left of it."],
+      smitten: ["Launch scrubbed. I'm suing the sky.", "Minor setback. Major lawsuit.", "That was meant to happen."],
       tempted: ["Ooh. Free.", "Space. Like heaven but further.", "Is god up there.", "I've never been anywhere."]
     },
     loudspeaker: {
       intro: "Simple answers. Loud.",
       lines: ["Bricks for us. Not them.", "Who's them. Doesn't matter.", "Thongs first.", "The pit is fine. Trust me.",
               "Simple answers. Loud.", "Blame the ones over there.", "I'm one of you. In a better thong.", "Facts are a matter of volume."],
-      smitten: "This is censorship. Very quiet censorship.",
+      smitten: ["This is censorship. Very quiet censorship.", "I've been silenced. As I keep telling everyone.", "Give that back. I wasn't finished shouting."],
       chants: ["What it said.", "Thongs first.", "Yeah.", "Who's them.", "Hear hear.", "Loud. Good."]
     },
     sea: {
@@ -68,8 +68,8 @@
       intro: "Statue. Have you got a permit for that.",
       lines: ["Take a number.", "Form B7 is in the other building.", "Closed for lunch. Lunch is all day.",
               "Your statue has been flagged.", "Try the website. There is no website.", "Next.", "Pending."],
-      expired: "That permit's expired. Back of the queue.",
-      stamped: "Approved. Don't get used to it.",
+      expired: ["That permit's expired. Back of the queue.", "That permit was for a smaller statue."],
+      stamped: ["Approved. Don't get used to it.", "Approved. By accident.", "Stamped. Mind the ink."],
       smitten: "Noted. In triplicate.",
       waiting: ["Waiting for a permit.", "Is it a brick if it's not approved.", "We're in a queue. Holy queue."]
     }
@@ -185,7 +185,7 @@
         me.off = 10;
         var dazed = null;
         G.folk.forEach(function (f) { if (f.state === "stare") { f.state = "follow"; dazed = f; } });
-        if (dazed) H.say(dazed, SAY.feed.down, true);
+        if (dazed) H.say(dazed, H.deal(SAY.feed.down), true);
         return "Feed: down";
       },
       speak: function () { return me.live() ? H.deal(SAY.feed.lines) : null; },
@@ -256,7 +256,7 @@
           // off he goes, to the nearest edge
           H.steer(me, me.x < G.WW / 2 ? -60 : G.WW + 60, me.y, 90, dt);
           me.x += me.vx * dt; me.y += me.vy * dt;
-          if (me.away <= 0) { me.x = me.spot.x * G.WW; me.y = me.spot.y * G.WH; H.say(me.who, SAY.landlord.back, true); }
+          if (me.away <= 0) { me.x = me.spot.x * G.WW; me.y = me.spot.y * G.WH; H.say(me.who, H.deal(SAY.landlord.back), true); }
           return;
         }
         // after the nearest Thonglet carrying a brick
@@ -278,6 +278,8 @@
           best.load = 0;
           me.grab = 0.5;
           H.sfx.till();
+          // he can take two a second, so he only says so now and then
+          if (!H.due("rent", H.rand(2.5, 4))) return;
           if (Math.random() < 0.5) H.say(me.who, H.deal(SAY.landlord.took), true);
           else H.say(best, H.deal(SAY.landlord.robbed));
         }
@@ -295,7 +297,7 @@
         var got = me.rent;
         me.rent = 0;
         me.away = 9;
-        H.say(me.who, SAY.landlord.smitten, true);
+        H.say(me.who, H.deal(SAY.landlord.smitten), true);
         return got ? "Rent: refunded" : "Landlord: evicted";
       },
       speak: function () { return me.away > 0 ? null : H.deal(SAY.landlord.lines); },
@@ -385,17 +387,17 @@
         G.folk.forEach(function (f) { if (f.state === "board") me.claimed++; });
         // full, and staying full: your light can still talk them out of it
         if (me.phase === "boarding" && me.claimed >= SEATS) {
-          if (me.full < 0.5 && me.full + dt >= 0.5) H.say(me.who, SAY.rocket.full, true);
+          if (me.full < 0.5 && me.full + dt >= 0.5) H.say(me.who, H.deal(SAY.rocket.full), true);
           me.full += dt;
         } else if (me.full < 0.5) me.full = 0;
         if (me.phase === "idle" && me.t <= 0) {
           me.phase = "boarding"; me.t = 6; me.full = 0;
-          H.say(me.who, SAY.rocket.boarding, true);
+          H.say(me.who, H.deal(SAY.rocket.boarding), true);
           H.sfx.ping();
         } else if (me.phase === "boarding" && me.t <= 0) {
           me.phase = "launch"; me.t = 2.2;
           G.folk.forEach(function (f) { if (f.state === "board") f.state = "follow"; });
-          if (me.aboard.length) H.say(me.who, SAY.rocket.gone, true);
+          if (me.aboard.length) H.say(me.who, H.deal(SAY.rocket.gone), true);
           H.sfx.launch();
         } else if (me.phase === "launch") {
           me.lift += dt * (40 + me.lift * 2.4);
@@ -444,7 +446,7 @@
         me.aboard.forEach(function (f) { f.state = "stun"; f.t = 1; f.x = me.x + H.rand(-20, 20); f.y = me.y + H.rand(6, 20); f.vx = H.rand(-60, 60); f.vy = 60; });
         G.folk.forEach(function (f) { if (f.state === "board") f.state = "follow"; });
         me.aboard = [];
-        H.say(me.who, SAY.rocket.smitten, true);
+        H.say(me.who, H.deal(SAY.rocket.smitten), true);
         return "Launch: scrubbed";
       },
       speak: function () { return me.phase === "away" ? null : H.deal(SAY.rocket.lines); },
@@ -564,7 +566,7 @@
         if (!me.aim(x, y, r)) return null;
         me.quiet = 12;
         G.folk.forEach(function (f) { if (f.state === "march") f.state = "follow"; });
-        H.say(me.who, SAY.loudspeaker.smitten, true);
+        H.say(me.who, H.deal(SAY.loudspeaker.smitten), true);
         return "Microphone: confiscated";
       },
       speak: function () { return null; },
@@ -715,7 +717,7 @@
       used: function (n) {
         if (me.left <= 0) return;
         me.left -= n;
-        if (me.left <= 0) { me.left = 0; me.permit = 0; H.stamp("Permit: expired", me.x, me.y - 18); H.say(me.who, SAY.office.expired, true); }
+        if (me.left <= 0) { me.left = 0; me.permit = 0; H.stamp("Permit: expired", me.x, me.y - 18); H.say(me.who, H.deal(SAY.office.expired), true); }
       },
       update: function (dt) {
         me.nag -= dt;
@@ -731,7 +733,7 @@
           me.told = false;
           H.stamp("Permit: approved", me.x, me.y - 18);
           H.sfx.stamp();
-          H.say(me.who, SAY.office.stamped, true);
+          H.say(me.who, H.deal(SAY.office.stamped), true);
         }
       },
       waiting: function (f) {

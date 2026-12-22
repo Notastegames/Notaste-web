@@ -119,6 +119,8 @@
                  "God wants you to work weekends.", "Thou shalt not ask questions.", "Thongs on, heads down.",
                  "Questions go in the box. The box is a bin.", "The meek shall inherit the pit."];
   var FEES = ["Admin fee.", "For the church. The church is me.", "Processing charge.", "Thank you for your donation."];
+  var FORGIVING = ["I forgive you. Invoice to follow.", "Mind the hat.", "Struck by god. That's going in the newsletter."];
+  var COLLECTING = ["Collection plate's by the bum.", "Lovely. Now, who's paying for it.", "God says well done. I'm paraphrasing."];
   var FALLING = ["Wheee.", "Worth it.", "Was this the plan.", "Following god."];
   var SMITTEN = ["Thank you.", "Again.", "I felt that in my thong.", "Where's my thong.", "Worth it.", "God noticed me."];
   var PUFFED = ["Who did that.", "Better out than in.", "That was a prayer.", "Not me. I'm holy.", "Offering accepted.",
@@ -199,6 +201,13 @@
   function fmt(n) { return Math.round(n).toLocaleString("en-GB"); }
   function alive(f) { return f.state !== "gone" && f.state !== "fall" && f.state !== "aboard"; }
   function stageInfo() { return STAGES[G.stage]; }
+  // Some things happen every second or two (a fee, a straggler), and nobody
+  // needs a remark about each one: this many seconds between them
+  function due(what, secs) {
+    if (timers[what] > 0) return false;
+    timers[what] = secs;
+    return true;
+  }
   function judgement() { return G.stage > LAST; }
 
   // ---------------------------------------------------------------------------
@@ -208,6 +217,7 @@
     RESCUE: RESCUE_R,
     rand: rand, deal: deal,
     say: function (who, text, force) { say(who, text, force); },
+    due: due,
     stamp: function (text, x, y) { stamp(text, x, y, { sound: false }); },
     steer: steer,
     nearPriest: function (f) { return G.priest && alive(G.priest) && f !== G.priest && dist(f, G.priest) < 90; },
@@ -442,7 +452,7 @@
     phase = "play";
     announced = false;
     firstFall = true;
-    timers = { chat: 2.5, puff: 9, teeter: 0 };
+    timers = { chat: 2.5, puff: 9, teeter: 0, fee: 0, trail: 0, trip: 0 };
     turn = 0;
     run.reached = G.stage;
     judgeTier = 0;
@@ -935,7 +945,7 @@
     if (hit) {
       run.smitten += hit;
       G.devotion = Math.min(DEVOTION_MAX, G.devotion + hit * DEVOTION_PER);
-      if (G.priest && G.priest.state === "stun") say(G.priest, "I forgive you. Invoice to follow.", true);
+      if (G.priest && G.priest.state === "stun") say(G.priest, deal(FORGIVING), true);
       else say(someone(function (f) { return f.state === "stun"; }), deal(SMITTEN), true);
     }
     // said where you struck: a rival stopped is right, anything else is wrong
@@ -977,7 +987,7 @@
     if (G.priest && alive(G.priest) && delivered % G.mods.feeEvery === 0 && !waits) {
       run.fees += load;
       sfx.till();
-      say(G.priest, deal(FEES), true);
+      if (due("fee", rand(8, 13))) say(G.priest, deal(FEES), true);
       // once a run, on the stack itself, and not while he's being introduced
       if (!run.feeCalled && told.priest) { run.feeCalled = true; stamp("Administration fee", G.place.fees.x, G.place.fees.y - 34, { sound: false }); }
       floatUp("fee", G.priest.x, G.priest.y - 50, G.T.paper, function (k) { return "Priest's cut: " + k; }, load);
@@ -1099,13 +1109,13 @@
         steer(f, G.light.x + f.ox * spread, G.light.y + f.oy * spread * 0.7, speed * (f.wade || 1), dt);
         if (G.mods.trip && !f.priest && Math.hypot(f.vx, f.vy) > 40 && Math.random() < G.mods.trip * dt) {
           f.state = "stun"; f.t = 0.7;
-          if (Math.random() < 0.3) say(f, deal(TRIPPED));
+          if (Math.random() < 0.3 && due("trip", rand(6, 10))) say(f, deal(TRIPPED));
         }
       } else {
         // out of sight: they walk to where they last saw the light, and wait there
         var wx = f.sx + f.ox * spread, wy = f.sy + f.oy * spread * 0.7;
         if (Math.hypot(wx - f.x, wy - f.y) > 12) {
-          if (!f.trail && Math.random() < 0.08) say(f, deal(TRAILING));
+          if (!f.trail && Math.random() < 0.08 && due("trail", rand(5, 9))) say(f, deal(TRAILING));
           f.state = "follow";
           f.trail = true;
           steer(f, wx, wy, speed * 0.85 * (f.wade || 1), dt);
@@ -1132,7 +1142,7 @@
     if (pit && f.state === "follow" && !f.trail && lightIn(pit)) {
       if (!f.brink) {
         if (Math.random() < 0.25) say(f, deal(TEETERING));
-        if (timers.teeter <= 0) { timers.teeter = 1; sfx.teeter(); }
+        if (due("teeter", 1)) sfx.teeter();
       }
       f.brink = pit;
       f.grip = 0.25;     // jostled off the edge for a moment, they're still on the brink
@@ -1301,7 +1311,7 @@
       if (f.state !== "follow" && f.state !== "pray") f.state = "follow";
       if (n < 2 && Math.random() < 0.15) { say(f, deal(CHEERS), true); n++; }
     });
-    if (G.priest && alive(G.priest)) say(G.priest, "Collection plate's by the bum.", true);
+    if (G.priest && alive(G.priest)) say(G.priest, deal(COLLECTING), true);
   }
 
   function tickTeach(dt) {
@@ -1378,7 +1388,7 @@
       G.stageTime += EXTENSION;
       sfx.extend();
       stampStatue("Extension: granted");
-      say(G.priest && alive(G.priest) ? G.priest : someone(), "One extension. Don't make it a habit.", true);
+      if (G.priest && alive(G.priest)) say(G.priest, "One extension. Don't make it a habit.", true);
     }
     if (!left && !pending) end("empty");
     else if (timeLeft <= 0) end(judgement() ? "judged" : "time");
@@ -1402,9 +1412,7 @@
   // the crowd, the Priest and whoever's bothering them, in turn
   var turn = 0;
   function chatter(dt, crowded) {
-    timers.chat -= dt;
-    timers.puff -= dt;
-    timers.teeter -= dt;
+    for (var k in timers) timers[k] -= dt;
     if (crowded && timers.puff <= 0 && Math.random() < dt * 0.6) { puff(crowded); return; }
     if (timers.chat > 0) return;
     timers.chat = rand(2.4, 3.8);
@@ -2359,8 +2367,8 @@
     var el = tag.what === "statue" ? hudEls["statue-bar"].parentNode.parentNode : tag.what === "time" ? hudEls.time : hudEls.faithful.parentNode;
     var base = root.getBoundingClientRect(), e = el.getBoundingClientRect();
     if (!e.width) return;
-    var T = G.T, p = 5, calm = shell.reduceMotion;
-    var r = { x: e.left - base.left - p, y: e.top - base.top - p, w: e.width + p * 2, h: e.height + p * 2 };
+    var T = G.T, p = 5, v = 3, calm = shell.reduceMotion;    // tighter up and down: the next meter's right under it
+    var r = { x: e.left - base.left - p, y: e.top - base.top - v, w: e.width + p * 2, h: e.height + v * 2 };
     c.save();
     c.beginPath();
     roundRect(c, r.x, r.y, r.w, r.h, 8);
