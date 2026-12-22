@@ -52,7 +52,7 @@
   var FEE_EVERY = 5;                 // the Priest keeps every fifth brick
   var DEVOTION_PER = 0.006;          // each one smitten makes them love you a bit more
   var DEVOTION_MAX = 2.5;
-  var TEETER = 0.6;                  // how long they wobble on the edge before following you in
+  var TEETER = 1;                    // how long they wobble on the edge before following you in
   var EXTENSION = 25;                // seconds added, once a run, to a stage that's nearly built
   var JUDGEMENT_TIME = 60;           // Judgement Day starts with this long
   var JUDGEMENT_TIER = 30;           // ...the first tier of bricks adds
@@ -60,20 +60,22 @@
   var JUDGEMENT_BONUS = 12;          // ...this many seconds
 
   // The run. Each stage brings its rival god, and some bring back an old one.
+  // The crowd grows by about 16 a stage, so the statues grow faster than that:
+  // it's about three trips each to start with and four by the end.
   var STAGES = [
     { rival: "feed", target: 100, time: 90, pits: 1, plinth: "Our god",
       clear: "The Thonglets have never been happier. They've never been anything else." },
     { rival: "landlord", target: 140, time: 95, pits: 1, plinth: "Still our god", old: 1,
       clear: "The Landlord would like to discuss the statue's rent." },
-    { rival: "rocket", target: 180, time: 100, pits: 1, plinth: "Our god again", old: 1,
+    { rival: "rocket", target: 200, time: 100, pits: 1, plinth: "Our god again", old: 1,
       clear: "Some of them are in space now. They send their love. It takes a while." },
-    { rival: "loudspeaker", target: 240, time: 105, pits: 2, plinth: "Our god. Louder.",
+    { rival: "loudspeaker", target: 300, time: 105, pits: 2, plinth: "Our god. Louder.",
       clear: "Nobody remembers what the shouting was about. Everyone agrees with it." },
-    { rival: "sea", target: 290, time: 110, pits: 1, plinth: "Our god. Wetter.", old: 1,
+    { rival: "sea", target: 350, time: 110, pits: 1, plinth: "Our god. Wetter.", old: 1,
       clear: "The statue's feet are wet. Nobody's mentioned it." },
-    { rival: "office", target: 300, time: 115, pits: 1, plinth: "Our god. Approved.", old: 1,
+    { rival: "office", target: 380, time: 115, pits: 1, plinth: "Our god. Approved.", old: 1,
       clear: "Permit filed. The statue is now officially a statue." },
-    { rival: "all", target: 360, time: 125, pits: 1, plinth: "All of our god",
+    { rival: "all", target: 480, time: 125, pits: 1, plinth: "All of our god",
       clear: "Everything happened at once. The statue survived. Some of them did too." },
     { rival: "judgement", target: Infinity, time: JUDGEMENT_TIME, pits: 1, plinth: "Judge us" }
   ];
@@ -85,8 +87,8 @@
       apply: function (m) { m.walk *= 1.2; m.trip += 0.05; } },
     { id: "multiply", label: "Thou shalt multiply", detail: "Ten new believers now. The Priest takes every fourth brick.",
       apply: function (m) { m.feeEvery = Math.max(2, m.feeEvery - 1); for (var i = 0; i < 10; i++) addFolk(G.place.start.x + rand(-40, 40), G.place.start.y + rand(-40, 40)); } },
-    { id: "two", label: "Thou shalt carry two", detail: "Every brick counts double. They walk slower.",
-      apply: function (m) { m.load = 2; m.walk *= 0.82; } },
+    { id: "two", label: "Thou shalt carry two", detail: "Every brick counts double. They walk a lot slower.",
+      apply: function (m) { m.load = 2; m.walk *= 0.7; } },
     { id: "smite", label: "Thou shalt smite freely", detail: "Smite recharges faster and hits wider. Mind your own.",
       apply: function (m) { m.smiteCd *= 0.6; m.smiteR *= 1.3; } },
     { id: "loved", label: "Thou shalt be loved", detail: "Every brick scores half as much again. The Priest takes every third one.",
@@ -255,10 +257,12 @@
 
   // Bricks one side, the statue the other. The bottom quarter's kept clear, for
   // the notice that goes up with the countdown and as a way round afterwards.
+  // With the sea in, the bricks go down in the corner beside the notice, where
+  // the water comes for them and the walk to the statue stays dry.
   function planWide(kinds, left) {
     var wet = kinds.indexOf("sea") >= 0;
     var p = { pits: [], spots: {} }, rivals = [];
-    p.quarry = { x: left ? 0.13 : 0.87, y: wet ? 0.74 : 0.38 + rng() * 0.32 };
+    p.quarry = { x: left ? 0.13 : 0.87, y: wet ? 0.82 : 0.38 + rng() * 0.32 };
     // low enough that the statue's head clears the HUD
     p.site = { x: left ? 0.8 : 0.2, y: wet ? 0.62 : 0.62 + rng() * 0.08 };
     p.start = { x: left ? 0.25 : 0.75, y: 0.5 };
@@ -292,12 +296,17 @@
     var find = scout([p.quarry, p.site, p.start, { x: p.site.x, y: p.site.y - 0.12 }], p.pits, rivals, 1, 1.5);
     p.pits.push(wet ? find(0.44, 0.56, 0.54, 0.62, 0.24, 1, 1) : find(0.34, 0.48, 0.43, two ? 0.45 : 0.55, 0.26, 1, 1));
     if (two) p.pits.push(find(0.22, 0.42, 0.65, 0.69, 0.24, 0.36, 1));
+    // There are two ways round the pit, and the short one's down the side the
+    // statue's on. Whoever stays put stands on that one if it's free, so they
+    // have to be dealt with or walked round, and not only looked at.
+    var short = !wet && !queue;
+    function onTheWay() { short = false; return find(0.78, 0.86, 0.36, 0.4, 0.1, 0.2, 0.2); }
     kinds.forEach(function (k) {
       var s;
-      if (k === "feed") s = wet ? find(0.14, 0.26, 0.29, 0.34, 0.26, 0.24, 0.26) : find(0.12, 0.22, queue ? 0.41 : 0.47, queue ? 0.45 : 0.64, 0.28, 0.22, 0.24);
+      if (k === "feed") s = short ? onTheWay() : wet ? find(0.14, 0.26, 0.29, 0.34, 0.26, 0.24, 0.26) : find(0.12, 0.22, queue ? 0.41 : 0.47, queue ? 0.45 : 0.64, 0.28, 0.22, 0.24);
       else if (k === "landlord") s = find(0.3, 0.7, 0.38, 0.62, 0.2, 0.2, 0.2);
       else if (k === "rocket") s = wet ? find(0.72, 0.84, 0.64, 0.7, 0.28, 0.24, 0.26) : find(queue ? 0.44 : 0.18, queue ? 0.5 : 0.4, 0.62, 0.7, 0.26, 0.24, 0.24);
-      else if (k === "loudspeaker") s = wet ? find(0.34, 0.46, 0.24, 0.3, 0.26, 0.24, 0.26) : find(0.12, 0.2, queue ? 0.41 : 0.48, queue ? 0.45 : 0.58, 0.28, 0.24, 0.24);
+      else if (k === "loudspeaker") s = short ? onTheWay() : wet ? find(0.34, 0.46, 0.24, 0.3, 0.26, 0.24, 0.26) : find(0.12, 0.2, queue ? 0.41 : 0.48, queue ? 0.45 : 0.58, 0.28, 0.24, 0.24);
       else if (k === "office") s = find(0.2, 0.32, 0.57, 0.6, 0.16, 0.26, 0.24);
       else s = { x: 0.5, y: 0.5 };
       p.spots[k] = s;
@@ -341,6 +350,13 @@
       if ((q.x - 60) * SC < r.right && (q.x + 60) * SC > r.left) q.y = Math.max(q.y, Math.min(low + 86, WH * 0.8));
       if ((st.x - 58) * SC < r.right && (st.x + 58) * SC > r.left) st.y = Math.max(st.y, Math.min(low + STATUE.oy, WH * 0.74));
     });
+    // and on a phone on its side, bricks down in a corner step in from the
+    // button that's there, so your thumb has room for both
+    padBoxes().forEach(function (r) {
+      if ((q.y + 10) * SC < r.y) return;
+      if (r.x < W / 2) q.x = Math.max(q.x, (r.x + r.w + 22) / SC + 24);
+      else q.x = Math.min(q.x, (r.x - 22) / SC - 24);
+    });
     G.place = {
       quarry: q,
       site: st,
@@ -365,7 +381,8 @@
       state: "follow", t: 0, hat: false, carry: false, load: 0, dropped: 0, censored: false,
       face: Math.random() < 0.5 ? -1 : 1, back: false, phase: Math.random() * 6,
       speed: WALK * rand(0.9, 1.1), wet: 0, wade: 1, blessed: 0,
-      sx: x, sy: y, trail: false, teeter: 0      // where they last saw the light
+      sx: x, sy: y, trail: false,                // where they last saw the light
+      brink: null, teeter: 0, grip: 0            // the pit they're wobbling over, how long for, and since they touched it
     };
     if (opts) for (var k in opts) f[k] = opts[k];
     G.folk.push(f);
@@ -375,7 +392,7 @@
   function newPriest(x, y) {
     return { x: x, y: y, vx: 0, vy: 0, ox: -0.9, oy: 0.6, state: "follow", t: 0, face: 1, back: false,
              phase: 0, priest: true, censored: false, speed: WALK * 0.8, gone: 0, wet: 0, wade: 1, blessed: 0,
-             sx: x, sy: y, trail: false, teeter: 0 };
+             sx: x, sy: y, trail: false, brink: null, teeter: 0, grip: 0 };
   }
 
   function reset(sh) {
@@ -457,7 +474,7 @@
     var st = G.place.start, side = st.x < G.WW / 2 ? 40 : -40;
     function stand(f, x, y) {
       f.x = f.sx = x; f.y = f.sy = y;
-      f.vx = f.vy = 0; f.state = "follow"; f.wet = 0; f.blessed = 0; f.trail = false; f.teeter = 0;
+      f.vx = f.vy = 0; f.state = "follow"; f.wet = 0; f.blessed = 0; f.trail = false; f.brink = null; f.teeter = 0;
     }
     G.folk.forEach(function (f) {
       stand(f, st.x + rand(-52, 52), st.y + rand(-42, 42));
@@ -480,7 +497,7 @@
       ["start", "quarry", "site"].forEach(function (k) { var d = dist(p, was[k]); if (d < near) { near = d; by = k; } });
       var dx = G.place[by].x - was[by].x, dy = G.place[by].y - was[by].y;
       p.x = clamp(p.x + dx, 16, G.WW - 16); p.y = clamp(p.y + dy, 32, G.WH - 12);
-      if (p.sx != null) { p.sx = clamp(p.sx + dx, 16, G.WW - 16); p.sy = clamp(p.sy + dy, 32, G.WH - 12); }
+      if (p.sx != null) { p.sx = clamp(p.sx + dx, 16, G.WW - 16); p.sy = clamp(p.sy + dy, 32, G.WH - 12); p.brink = null; p.teeter = 0; }
       var pit = inPit(p);
       if (pit) { p.vx = p.vy = 0; rim(p, pit); }
     }
@@ -659,10 +676,13 @@
   // ---------------------------------------------------------------------------
   // Update
   // ---------------------------------------------------------------------------
+  // On a pit or its tape. Everybody walks round the outside of the tape, so
+  // nobody at the front looks as if they're standing in the hole.
+  var TAPE = 7;
   function inPit(p) {
     var pits = G.place.pits;
     for (var i = 0; i < pits.length; i++) {
-      var dx = (p.x - pits[i].x) / pits[i].rx, dy = (p.y - pits[i].y) / pits[i].ry;
+      var dx = (p.x - pits[i].x) / (pits[i].rx + TAPE), dy = (p.y - pits[i].y) / (pits[i].ry + TAPE);
       if (dx * dx + dy * dy < 1) return pits[i];
     }
     return null;
@@ -676,11 +696,12 @@
 
   // Put them back on the edge of the pit, still moving round it
   function rim(f, pit) {
-    var ang = Math.atan2((f.y - pit.y) / pit.ry, (f.x - pit.x) / pit.rx);
+    var rx = pit.rx + TAPE, ry = pit.ry + TAPE;
+    var ang = Math.atan2((f.y - pit.y) / ry, (f.x - pit.x) / rx);
     var c = Math.cos(ang), s = Math.sin(ang);
-    f.x = pit.x + c * (pit.rx + 1.5);
-    f.y = pit.y + s * (pit.ry + 1.5);
-    var nx = c / pit.rx, ny = s / pit.ry, nl = Math.hypot(nx, ny);
+    f.x = pit.x + c * (rx + 1.5);
+    f.y = pit.y + s * (ry + 1.5);
+    var nx = c / rx, ny = s / ry, nl = Math.hypot(nx, ny);
     nx /= nl; ny /= nl;
     var vn = f.vx * nx + f.vy * ny;
     if (vn < 0) { f.vx -= nx * vn; f.vy -= ny * vn; }
@@ -1001,6 +1022,17 @@
     if (bricks >= stageInfo().target) stageClear();
   }
 
+  function fallIn(f) {
+    var pit = f.pit = f.brink;
+    f.brink = null;
+    f.teeter = 0;
+    lose([f], "pit");
+    // a fall brings the pit's arrow back, three times a stage at most
+    if ((!note || note.pit !== pit) && redo < 3) { redo++; note = { pit: pit, word: "Lead them round", t: 3 }; }
+    if (f.priest) { stamp("Priest: lost", pit.x, pit.y); say(f, "Admin fee waived. Just this once.", true); }
+    else if (firstFall) { firstFall = false; stamp("Faith: tested", pit.x, pit.y, { sound: false }); }
+  }
+
   function updateOne(f, dt, crowdR, scatter) {
     if (f.state === "gone" || f.state === "aboard") return;
     f.phase += dt * (Math.hypot(f.vx, f.vy) > 12 ? 14 : 3);
@@ -1014,7 +1046,7 @@
       if (f.t > 0.9) {
         if (f.how === "pit" && Math.random() < G.mods.pitSave) {
           // faith rewarded: they climb back out
-          f.state = "stun"; f.t = 1; f.x = hole.x + (Math.random() < 0.5 ? -1 : 1) * (hole.rx + 8); f.y = hole.y; f.vx = f.vy = 0;
+          f.state = "stun"; f.t = 1; f.x = hole.x + (Math.random() < 0.5 ? -1 : 1) * (hole.rx + TAPE + 4); f.y = hole.y; f.vx = f.vy = 0;
           say(f, "Faith: rewarded.", true);
           return;
         }
@@ -1095,32 +1127,30 @@
 
     // Blind faith: they'll follow the light into a pit, but only the light.
     // Anything else (a shove, a slogan, the long way round) and they walk
-    // round the edge. Even then they wobble on the brink for a moment first.
+    // round the edge. Even then they wobble on the brink for a second first.
     var pit = inPit(f);
     if (pit && f.state === "follow" && !f.trail && lightIn(pit)) {
-      var brink = f.teeter === 0;
-      f.teeter += dt;
-      if (brink) {
+      if (!f.brink) {
         if (Math.random() < 0.25) say(f, deal(TEETERING));
         if (timers.teeter <= 0) { timers.teeter = 1; sfx.teeter(); }
       }
-      if (f.teeter < TEETER) { rim(f, pit); return; }
-      f.pit = pit;
-      f.teeter = 0;
-      lose([f], "pit");
-      // a fall brings the pit's arrow back, three times a stage at most
-      if ((!note || note.pit !== pit) && redo < 3) { redo++; note = { pit: pit, word: "Lead them round", t: 3 }; }
-      if (f.priest) { stamp("Priest: lost", pit.x, pit.y); say(f, "Admin fee waived. Just this once.", true); }
-      else if (firstFall) { firstFall = false; stamp("Faith: tested", pit.x, pit.y, { sound: false }); }
-      return;
+      f.brink = pit;
+      f.grip = 0.25;     // jostled off the edge for a moment, they're still on the brink
+    }
+    if (f.brink) {
+      f.teeter += dt;
+      f.grip -= dt;
+      if (f.state !== "follow" || f.grip <= 0 || !lightIn(f.brink)) {
+        f.brink = null;
+        f.teeter = 0;
+        if (Math.random() < 0.3) say(f, deal(SPARED));
+      } else if (f.teeter >= TEETER) { fallIn(f); return; }
     }
     if (pit) {
       rim(f, pit);
       if (f.state === "march" && Math.random() < 0.02) say(f, "Is that a pit. Nobody said pit.");
-    } else if (f.teeter > 0) {
-      f.teeter = 0;
-      if (Math.random() < 0.3) say(f, deal(SPARED));
     }
+    if (f.brink) return;
     if (f.priest || f.state === "stun" || f.state === "pick") return;
     if (!f.carry) {
       if (dist(f, G.place.quarry) < QUARRY_R) { f.state = "pick"; f.t = 0.35; return; }
@@ -1315,7 +1345,7 @@
     askPad();
 
     var live = G.folk.filter(alive);
-    var crowdR = 10 + 3.6 * Math.sqrt(live.length);
+    var crowdR = (10 + 3.6 * Math.sqrt(live.length)) * (G.mods.noPriest ? 1.35 : 1);    // nobody to keep them in line
     var scatter = G.priest && G.priest.state === "gone" && G.priest.gone > 0;
     G.reach = (scatter ? FOLLOW_R * 0.45 : FOLLOW_R) * G.mods.reach;
     G.folk.forEach(function (f) { updateOne(f, dt, crowdR, scatter); });
@@ -2173,13 +2203,14 @@
     return boxes;
   }
 
-  // The touch buttons in the bottom corners, for the bubbles to keep off
+  // The touch buttons in the bottom corners (none on a laptop), for the bricks
+  // and the bubbles to keep off
   var padBox = null;
   function padBoxes() {
     if (padBox) return padBox;
     var base = root.getBoundingClientRect();
     padBox = [];
-    if (mode === "touch") Array.prototype.forEach.call(root.querySelectorAll(".kit-pad"), function (el) {
+    Array.prototype.forEach.call(root.querySelectorAll(".kit-pad"), function (el) {
       var r = el.getBoundingClientRect();
       if (r.width) padBox.push({ x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height });
     });
@@ -2192,7 +2223,7 @@
     if (!noticed && (shell.state() === "countdown" || shell.state() === "playing")) {
       noticed = true;
       // the HUD is up now, so lay the field out again round it
-      boxes = null; refit(); bg = null;
+      boxes = padBox = null; refit(); bg = null;
       notice();
     }
     if (!hudEls) { buildHud(); paintHud(); }
@@ -2256,7 +2287,11 @@
     // or over what it's pointing at, or the brackets that say a smite will land
     if (arrow && !target && hintNow && hintNow.on) target = hintNow.on;
     if (target) placed.push({ x: (target.x - target.w / 2 - 6) * SC, y: (target.y - target.h - 6) * SC, w: (target.w + 12) * SC, h: (target.h + 12) * SC, keep: true });
-    // bubbles keep clear of what just happened, too
+    // bubbles keep clear of what the rivals' signs say, and of what just happened
+    G.rivals.forEach(function (r) {
+      var b = phase === "play" && r.sign && r.sign();
+      if (b) placed.push({ x: b.x * SC, y: b.y * SC, w: b.w * SC, h: b.h * SC });
+    });
     floaters.forEach(function (f) { placed.push({ x: f.x * SC - 55, y: f.y * SC - 34, w: 110, h: 44 }); });
     if (stamped) placed.push(stamped);
     placed = placed.concat(padBoxes());
@@ -2432,6 +2467,8 @@
                  faithful: G.folk.filter(alive).length, taken: run.taken.join(","), rivals: G.rivals.map(function (r) { return r.kind; }).join(",") };
       },
       state: function () { return shell.state(); },
+      // who's saying what
+      talk: function () { return bubbles.map(function (b) { return { text: b.text, t: b.t }; }); },
       // what the pointer is saying this frame
       teach: function () {
         return { guide: guide, hint: hintNow && hintNow.word, ring: tag && tag.age >= 0 ? tag.word : null,

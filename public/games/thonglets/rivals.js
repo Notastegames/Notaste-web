@@ -16,6 +16,7 @@
 //   ground(c)          draw on the ground, under everyone
 //   stand()            things standing on the field: [{ y, draw(c) }]
 //   over(c)            (some) its sign or its count, drawn over the crowd so it's never hidden
+//   sign()             (those) where that is: { x, y, w, h }, or null while there's nothing on it
 //   spot               where it stands, as shares of the field (the game moves it when the screen turns)
 //   who                where its speech bubbles come from
 (function () {
@@ -356,6 +357,10 @@
     me.over = function (c) {
       if (me.rent && me.away <= 0) label(c, G.T, me.x, me.y - 36 - H.px(9) * 0.7, "Rent " + me.rent, H.px(9), G.T.paper);
     };
+    me.sign = function () {
+      var n = H.px(9);
+      return me.rent && me.away <= 0 ? { x: me.x - n * 2.6, y: me.y - 36 - n * 1.4, w: n * 5.2, h: n * 1.4 } : null;
+    };
     return me;
   }
 
@@ -368,7 +373,7 @@
     var BEAM = 112, SEATS = 8;
     var me = {
       kind: "rocket", name: "Space Billionaire", spot: spot,
-      x: 0, y: 0, phase: "idle", t: 7, aboard: [], lift: 0, claimed: 0,
+      x: 0, y: 0, phase: "idle", t: 7, aboard: [], lift: 0, claimed: 0, full: 0,
       who: { x: 0, y: 0, lift: 84, wide: 24, state: "rival" },
       intro: SAY.rocket.intro,
       place: function () { me.x = me.spot.x * G.WW; me.y = me.spot.y * G.WH; me.who.x = me.x; me.who.y = me.y; },
@@ -378,8 +383,13 @@
         // seats taken: those aboard, and those on their way
         me.claimed = me.aboard.length;
         G.folk.forEach(function (f) { if (f.state === "board") me.claimed++; });
+        // full, and staying full: your light can still talk them out of it
+        if (me.phase === "boarding" && me.claimed >= SEATS) {
+          if (me.full < 0.5 && me.full + dt >= 0.5) H.say(me.who, SAY.rocket.full, true);
+          me.full += dt;
+        } else if (me.full < 0.5) me.full = 0;
         if (me.phase === "idle" && me.t <= 0) {
-          me.phase = "boarding"; me.t = 6;
+          me.phase = "boarding"; me.t = 6; me.full = 0;
           H.say(me.who, SAY.rocket.boarding, true);
           H.sfx.ping();
         } else if (me.phase === "boarding" && me.t <= 0) {
@@ -417,7 +427,6 @@
         if (inside(f, me, BEAM * G.mods.lure)) {
           f.state = "board";
           me.claimed++;
-          if (me.claimed === SEATS) H.say(me.who, SAY.rocket.full, true);
           if (Math.random() < 0.2) H.say(f, H.deal(SAY.rocket.tempted));
           return true;
         }
@@ -498,6 +507,10 @@
       var T = G.T, n = H.px(9.5), free = SEATS - me.claimed;
       label(c, T, me.x, me.y - 84 - n * 0.7, "Boarding " + Math.ceil(me.t), n, T.paper);
       caption(c, T, me.x, me.y - 84 - n * 2, free > 0 ? free + (free === 1 ? " seat left" : " seats left") : "Fully booked", n);
+    };
+    me.sign = function () {
+      var n = H.px(9.5);
+      return me.phase === "boarding" ? { x: me.x - n * 3.4, y: me.y - 84 - n * 2.6, w: n * 6.8, h: n * 2.6 } : null;
     };
     return me;
   }
@@ -617,11 +630,16 @@
       who: { x: 0, y: 0, lift: 0, state: "rival" },
       intro: null,
       place: function () { me.who.x = G.WW * 0.5; me.who.y = me.y(); },
-      // it comes up from below the field until the bricks are ankle deep
-      y: function () { return G.WH * 1.04 - (G.WH * 1.04 - (G.place.quarry.y - 26)) * me.level; },
+      // It comes up from the bottom of the field, or from a little way below the
+      // bricks if that's nearer (a tall screen). It's at their feet with two
+      // thirds of the time gone, and well over the bricks for the last of it.
+      y: function () {
+        var q = G.place.quarry.y, from = Math.min(G.WH * 1.04, q + 110), to = q - 26;
+        return from + (to - from) * me.level;
+      },
       update: function (dt) {
         me.t += dt;
-        me.level = Math.min(1, me.level + dt / (G.stageTime * 0.6));
+        me.level = Math.min(1, me.level + dt / (G.stageTime * 0.8));
         me.who.y = me.y();
         me.mention -= dt;
         if (me.mention <= 0) {
@@ -789,6 +807,10 @@
       c.fillRect(bx, by, bar * (me.left > 0 ? me.left / COVER : me.permit), 5);
       c.lineWidth = 1;
       c.strokeRect(bx, by, bar, 5);
+    };
+    me.sign = function () {
+      var n = H.px(9), h = n * 1.45, w = n * 3 + 44;
+      return { x: me.x - w / 2, y: me.y - 44 - H.px(8.5) * 1.36 - h, w: w, h: h };
     };
     return me;
   }
