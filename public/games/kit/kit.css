@@ -363,6 +363,7 @@
 
 .kit-start.btn {
   font-size: 1.7rem;
+  margin-bottom: 5px;   /* its lip, so nothing underneath touches it */
   padding: 0.85rem 1.7rem 0.75rem;
   box-shadow: 0 5px 0 var(--red-press), 0 12px 26px rgba(0, 0, 0, 0.6);
 }
@@ -520,8 +521,8 @@
 }
 .kit-choice-detail { color: var(--smoke); font-size: 0.78rem; line-height: 1.35; }
 /* the other way to play: quiet, but plainly a button, with what it is underneath */
-.kit-mode { display: grid; justify-items: center; min-height: 44px; margin-top: -0.2rem; border-color: #6a6a6a; color: var(--paper); line-height: 1.15; }
-.kit-mode-what { color: var(--smoke); font-size: 0.72rem; font-weight: 600; }
+.kit-mode { display: grid; justify-items: center; min-height: 44px; border-color: #6a6a6a; color: var(--paper); line-height: 1.15; }
+.kit-mode-what { color: var(--smoke); font-size: 0.75rem; font-weight: 600; }
 
 /* Small screens (a phone, the clip frame, a short fullscreen): everything tightens */
 @container kit (max-width: 440px) or (max-height: 420px) {
@@ -566,7 +567,6 @@
 @container kit (min-width: 441px) and (max-height: 420px) {
   .kit-inter .kit-line { display: block; max-width: 30rem; font-size: 0.76rem; line-height: 1.3; }
   .kit-inter .kit-stats { display: flex; gap: 0.1rem 1rem; }
-  .kit-inter .kit-stats dt { font-size: 0.68rem; }
   .kit-inter .kit-stats dd { font-size: 0.82rem; }
   .kit-inter .kit-choices { grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); }
 }
@@ -583,6 +583,42 @@
   .kit-inter .kit-choice { padding: 0.5rem 0.65rem 0.55rem; gap: 0.2rem; }
 }
 
+/* ...and where it's wide as well (the cabinet again, or an iPad that hasn't
+   filled its window), the words take some of the room that's left */
+@container kit (min-width: 600px) and (min-height: 460px) and (max-height: 679px) {
+  .kit-inter .kit-line { max-width: 30rem; font-size: 0.95rem; }
+  .kit-inter .kit-stats dt { font-size: 0.8rem; }
+  .kit-inter .kit-stats dd { font-size: 1.05rem; }
+  .kit-inter .kit-ask { font-size: 1.25rem; }
+  .kit-inter .kit-choice-label { font-size: 1.2rem; }
+  .kit-inter .kit-choice-detail { font-size: 0.9rem; }
+}
+
+/* A big screen (an iPad filling its window, a laptop gone full screen):
+   everything grows, so it reads at arm's length */
+@container kit (min-width: 640px) and (min-height: 680px) {
+  .kit-panel { gap: 1.1rem; }
+  .kit-panel .stamp-label { font-size: 3rem; }
+  .kit-heading { font-size: 2.9rem; }
+  .kit-line { max-width: 33rem; font-size: 1.2rem; }
+  .kit-stats { gap: 0.5rem 2.1rem; }
+  .kit-stats dt { font-size: 0.9rem; }
+  .kit-stats dd { font-size: 1.35rem; }
+  .kit-ask { margin-top: 0.4rem; font-size: 1.6rem; }
+  .kit-choices { gap: 0.8rem; width: min(100%, 47rem); }
+  .kit-choice { gap: 0.45rem; padding: 0.95rem 1rem 1.05rem; }
+  .kit-choice-label { font-size: 1.45rem; }
+  .kit-choice-detail { font-size: 1.05rem; line-height: 1.4; }
+  .kit-actions { gap: 0.9rem 1.4rem; }
+  .kit-actions .btn { font-size: 1.55rem; padding: 0.85rem 1.5rem 0.75rem; }
+  .kit-actions .text-link { font-size: 1.15rem; }
+  .kit-next { font-size: 1.35rem; }
+  .kit-quiet { font-size: 1.05rem; }
+  .kit-note { font-size: 1.1rem; }
+  .kit-hint { font-size: 1rem; }
+  .kit-mode-what { font-size: 0.875rem; }
+}
+
 /* A very short screen (a small phone): tighter again */
 @container kit (max-height: 360px) {
   .kit-panel { gap: 0.45rem; padding: 0.6rem 0.75rem; }
@@ -594,12 +630,24 @@
   .kit-actions { gap: 0.45rem 0.8rem; margin-top: 0; }
   .kit-actions .btn { font-size: 1rem; padding: 0.55rem 0.9rem 0.45rem; }
   .kit-quiet { padding: 0.4rem 0.7rem; }
+  .kit-note,
+  .kit-hint { padding-block: 0.2rem; }
   /* the results, on the square a small phone shows in the page: each number
      sits beside its label, and the heading takes the whole width */
   .kit-results:not(.kit-inter) { gap: 0.4rem; padding-top: 0.85rem; }
   .kit-results .kit-heading { max-width: none; font-size: 1.2rem; }
   .kit-results .kit-stats { gap: 0.15rem 0.9rem; }
   .kit-results .kit-stats div { display: flex; align-items: baseline; gap: 0.35em; }
+}
+
+/* The title on the smallest (the square on a 320px phone, a phone on its
+   side): Press start gives up some of its size so the how-to line fits */
+@container kit (max-height: 300px) {
+  .kit-title { gap: 0.35rem; padding: 0.4rem 0.6rem; }
+  .kit-title-name { font-size: 2rem; }
+  .kit-start.btn { font-size: 1.35rem; padding: 0.65rem 1.3rem 0.55rem; }
+  .kit-note { padding: 0.15rem 0.5rem; font-size: 0.8rem; line-height: 1.35; }
+  .kit-hint { padding: 0.15rem 0.5rem; font-size: 0.75rem; line-height: 1.3; }
 }
 
 /* The results on a small screen: whatever doesn't fit scrolls, but the stamp
