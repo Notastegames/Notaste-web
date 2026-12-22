@@ -1,0 +1,15 @@
+/*
+  Thonglets: what it adds to the kit. On a touch screen the button the pointer
+  is asking for pulses along with it ("Smite now", "Bless them back"), so the
+  words and your thumb meet; and on a phone on its side the notice sits down
+  between the two buttons, off the field it's describing.
+*/
+body[data-game="thonglets"] .kit-pad.is-wanted:not(.is-down) .kit-pad-face { border-color: var(--paper); border-width: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  body[data-game="thonglets"] .kit-pad.is-wanted:not(.is-down) .kit-pad-face { animation: thonglets-wanted 0.5s ease-in-out infinite alternate; }
+}
+@keyframes thonglets-wanted { from { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.55); } to { box-shadow: 0 0 0 8px rgba(255, 255, 255, 0.3); } }
+
+@container kit (min-width: 640px) and (max-height: 599px) {
+  body[data-game="thonglets"] #game-root.kit-touching:has(.kit-pad) .kit-brief { bottom: 0.9rem; width: min(var(--kit-brief-w), calc(100% - 12rem)); }
+}
