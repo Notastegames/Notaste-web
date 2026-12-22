@@ -22,6 +22,15 @@
 // be read. It crosses the screen just before the next booster arrives, never
 // over the top of one.
 //
+// HIS VOICE. Every line he has is recorded (voice/, and DESIGN.md, section
+// 9), and his mouth moves with the recording. One line at a time (`mouth`).
+// Coming down, one way or another, cuts him off, because that's what he'll
+// talk about next; anything else waits for him to finish, a second and a
+// half at most. A beat runs on a little so he can get his words out before
+// the next booster, the stream drops as he finishes his sentence, and the
+// engine dips while he talks. On Mars it's the same voice, by dish. With the
+// sound off, or a line not here yet, nothing waits for anything.
+//
 // THE CONTROLS. Thrust (Up, W, Space, the Thrust button, a held mouse
 // button, A or the right trigger) pushes along the rocket. Left and right
 // (arrows, A and D, the arrow buttons, the stick) lean it, at a steady rate,
@@ -173,6 +182,7 @@
   var root = document.getElementById("game-root");
   if (!N || !A || !root) return;
 
+  var VOICE_DIR = ((document.currentScript && document.currentScript.src) || "/games/scrubbed/scrubbed.js").replace(/scrubbed\.js(\?.*)?$/, "voice/");
   var params = new URLSearchParams(window.location.search);
   var AUTO = N.flags.autopilot;
   var DEBUG = params.has("debug");
@@ -200,6 +210,7 @@
   var BEAT = { landed: 2.4, crash: 2.2, splash: 2.0, lost: 1.6 };
   var SKIP_AFTER = 0.9, SKIP_CRASH = 1.2;   // thrust skips the rest from here: a crash's receipt gets a moment to be read
   var SLIDE = 0.45;              // his stream starts across this long before the next booster arrives
+  var RUN_ON = 0.8;              // how much longer a beat can last to let him finish his line
   var STEP = 1 / 120;
 
   var STAGES = [
@@ -330,6 +341,9 @@
   // where the rocket comes in), where it is now (it slides across), static
   var pip = { side: 1, x: null, y: null, staticT: 0, rect: null };
   var PIP_STATIC = 0.4;
+  // what he's saying: when he'll have said it, by the sound's own clock (a
+  // pause stops it, a count doesn't), and the line that's waiting its turn
+  var mouth = { until: null, next: null };
   var guests = [];
   var auto = {};
   var stars = [];
@@ -374,6 +388,7 @@
     noticed = false;
     held = false;
     timers = []; fx = []; debris = []; puffs = []; streaks = []; bubbles = []; balloons = [];
+    cutOff();
     shake = 0; acc = 0; prevUp = true;
     boss.viewers = 1.8 + Math.random() * 0.8;
     thrustSound(0);
@@ -388,6 +403,7 @@
 
   function startStage() {
     var s = stage(), r = stageRandom(run.stage);
+    loadVoice(run.stage);
     st = {
       s: s, rand: r, booster: 0, t: 0,
       windDir: r() < 0.5 ? -1 : 1, windPhase: r() * 6.28, gusts: [],
@@ -493,7 +509,7 @@
     if (DEBUG && params.get("aim")) auto.bias = parseFloat(params.get("aim")) || 0;
     boss.pose = "film"; boss.mood = "smug"; boss.mars = "film";
     tag = null;
-    if (!boss.air) pip.staticT = 0.2;          // back on air
+    if (!boss.air) { pip.staticT = 0.2; sfx.back(); }          // back on air
     boss.air = true;
     pip.side = pipSide(st.booster);
     if (s.scene === "mars" && st.booster === 0) pip.staticT = PIP_STATIC;   // the signal arriving from Earth
@@ -622,7 +638,7 @@
     if (r.thrust > 0) {
       r.fuel = Math.max(0, r.fuel - r.thrust * m.burn * dt);
       r.burned += dt * r.thrust;
-      if (r.fuel <= 0 && !r.dry) { r.dry = true; shell.callout(CALL.fuel, { ms: 1100 }); bossSay(BOSS.fuel, true); }
+      if (r.fuel <= 0 && !r.dry) { r.dry = true; shell.callout(CALL.fuel, { ms: 1100 }); bossSay(BOSS.fuel, "next"); }
     }
     var push = THRUST * m.thrust * r.thrust;
     var h = heightAbove(r);
@@ -735,13 +751,14 @@
     sfx.land(word === CALL.perfect || word === CALL.feather);
     shake = Math.max(shake, clamp(impact / 10, 0.05, 0.3));
     for (var i = 0; i < 8; i++) puffAt(r.x + rand(-4, 4), r.y + rand(0.2, 1), rand(0.8, 1.6), (Math.random() < 0.5 ? -1 : 1) * rand(2, 5), rand(0.3, 1.2), 1.4);
-    if (s.scene === "mars") earthSay(EARTH.landed, "point");
-    else {
-      boss.pose = "cheer"; boss.mood = "grin";
-      bossSay(word === CALL.perfect || word === CALL.feather ? BOSS.perfect : word === CALL.off ? BOSS.offcross : word === CALL.firm ? BOSS.firm : BOSS.landed, true);
-    }
     if (s.scene === "party") guests.forEach(function (g) { g.cheer = 1.5; });
     phase = "beat"; beatKind = "landed"; beatT = 0; beatLen = BEAT.landed; skipAfter = SKIP_AFTER;
+    // what he says: once the thump's out of the way
+    if (s.scene === "mars") earthSay(EARTH.landed, "point", { delay: 0.3 });
+    else {
+      boss.pose = "cheer"; boss.mood = "grin";
+      bossSay(word === CALL.perfect || word === CALL.feather ? BOSS.perfect : word === CALL.off ? BOSS.offcross : word === CALL.firm ? BOSS.firm : BOSS.landed, "now", { delay: 0.25 });
+    }
   }
 
   // Everything that isn't a landing
@@ -786,37 +803,49 @@
     } else {
       explode(r.x, Math.max(r.y, surf.y), kind === "dent", kind === "marquee");
     }
-    // what he says
-    if (s.scene === "mars") earthSay(EARTH.crash, "cheer");
+    // what he says, once he's stopped saying whatever he was
+    if (kind !== "tip" && kind !== "lost") cutOff();
+    if (s.scene === "mars") earthSay(EARTH.crash, "cheer", { delay: 0.35 });
     else {
       boss.pose = "point"; boss.mood = "smug";
       var list = kind === "splash" ? BOSS.sea : kind === "pool" ? BOSS.pool : kind === "tip" ? (s.scene === "sea" ? BOSS.edge : BOSS.tipped) :
                  kind === "marquee" ? BOSS.marquee : kind === "cake" ? BOSS.cake : kind === "lost" ? BOSS.lost :
                  r.dry ? BOSS.fuel : s.scene === "party" ? BOSS.partyCrash : BOSS.crash;
       if (firstFire) list = "Good data.";
-      if (kind !== "tip") after(0.35, function () { bossSay(list, true); });
-      else after(1.0, function () { bossSay(list, true); });
+      var off = false;
+      after(kind === "tip" ? 1.0 : 0.35, function () {
+        var secs = bossSay(list, "now");
+        if (off) dropStream(secs);
+      });
       boss.viewers *= 1.4 + Math.random() * 0.5;   // a fire gets the views
       // the stream drops and, off air, he's less relaxed: once a round for
       // certain (the first fire after a landing, or the third fire if nothing
       // has landed), then now and then, never twice running
       if (fire) {
-        var off = !firstFire && (OFFAIR || (!run.offairs ? (run.landedSince || run.fires >= 2) : (!run.lastOff && Math.random() < 0.3)));
+        off = !firstFire && (OFFAIR || (!run.offairs ? (run.landedSince || run.fires >= 2) : (!run.lastOff && Math.random() < 0.3)));
         run.fires++;
         run.landedSince = false;
         run.lastOff = off;
-        if (off) {
-          // static, then him, off air, turning on the camera; this beat runs longer so it can be read
-          run.offairs++;
-          after(1.0, function () { boss.air = false; pip.staticT = PIP_STATIC; });
-          after(1.0 + PIP_STATIC, function () { boss.pose = "shout"; boss.mood = "shout"; bossSay(BOSS.offair, true, true); });
-          beatLen = 3.5; skipAfter = 2.4;
-        }
+        if (off) run.offairs++;
       }
     }
     if (s.scene === "party" && (fire || kind === "pool")) guests.forEach(function (g) { g.duck = Math.max(g.duck, 1.6); });
     phase = "beat"; beatKind = kind === "splash" || kind === "pool" ? "splash" : kind === "lost" ? "lost" : "crash"; beatT = 0;
     if (kind === "tip") beatT = -0.9;     // the tip takes a moment
+  }
+
+  // The stream drops as he finishes his sentence (or a second after the crash,
+  // with the sound off): static, then him, off air, turning on the camera. This
+  // beat runs longer so it can be read, and can't be skipped until it has been,
+  // or until he's said it (the best word is always the last one).
+  function dropStream(secs) {
+    var at = Math.max(0.65, secs + 0.1), angry = beatT + at + PIP_STATIC;
+    after(at, function () { boss.air = false; pip.staticT = PIP_STATIC; sfx.drop(); });
+    after(at + PIP_STATIC, function () {
+      boss.pose = "shout"; boss.mood = "shout";
+      skipAfter = Math.max(skipAfter, beatT + bossSay(BOSS.offair, "now", { offair: true }));
+    });
+    beatLen = angry + 2.1; skipAfter = angry + 1;
   }
 
   var timers = [];
@@ -904,6 +933,7 @@
     if (state === "playing" || state === "ending" || state === "results") {
       tickFx(dt);
       tickBubbles(dt);
+      tickMouth(dt);
       bossTick(dt);
     }
     paintHud(dt);
@@ -951,19 +981,19 @@
     // the next one comes in from the other side: his stream crosses before it arrives, not over the top of it
     if (st.booster + 1 < stage().boosters && beatT > beatLen - SLIDE && pip.side !== pipSide(st.booster + 1)) {
       pip.side = pipSide(st.booster + 1);
-      bubbles.forEach(function (b) { if (b.who === "boss") b.life = Math.min(b.life, b.t + 0.25); });
+      bubbles.forEach(function (b) { if (b.who === "boss") b.life = Math.min(b.life, b.t + Math.max(0, wordsLeft()) + 0.25); });
       if (receipt) receipt.life = Math.min(receipt.life, receipt.t + 0.25);
     }
     if (beatT >= beatLen || skip) {
       run.flown++;
       st.booster++;
-      bubbles = bubbles.filter(function (b) { return b.who !== "boss" || !b.offair; });
       if (st.booster < stage().boosters) {
+        // back on air: that's the end of whatever he was saying off it
+        if (!boss.air) { cutOff(); bubbles = bubbles.filter(function (b) { return !b.offair; }); }
         // after a crash he always says there's another one, so it's clear the round goes on
         var crashed = rk.state !== "landed";
         spawn();
-        if (stage().scene !== "mars" && (crashed || Math.random() < 0.6)) bossSay(crashed ? BOSS.again : BOSS.start, true);
-        boss.air = true;
+        if (stage().scene !== "mars" && (crashed || Math.random() < 0.6)) bossSay(crashed ? BOSS.again : BOSS.start, "next");
       } else {
         phase = "wrap";
         stageEnd();
@@ -1058,7 +1088,7 @@
           rk.vx += dir * 2.2;
           rk.va += dir * 0.9;
           sfx.pop();
-          if (!said.balloon) { said.balloon = true; shell.callout(CALL.balloon, { ms: 1000, sound: false }); bossSay(BOSS.balloon, true); }
+          if (!said.balloon) { said.balloon = true; shell.callout(CALL.balloon, { ms: 1000, sound: false }); bossSay(BOSS.balloon, "next"); }
         }
       }
       return b.y < 140;
@@ -1067,7 +1097,7 @@
     // nobody at the party is ever under it
     if (!st.flee && rk && rk.state === "fly" && rk.x > 16 && heightAbove(rk) < 34) {
       st.flee = true;
-      bossSay(BOSS.flee, true);
+      bossSay(BOSS.flee, "next");
     }
     if (st.flee) {
       // they stop at the edge of the open screen (clear of the buttons),
@@ -1087,7 +1117,8 @@
       g.duck = Math.max(0, g.duck - dt * 0.6);
       if (g.cheer) g.cheer = Math.max(0, g.cheer - dt);
     });
-    if (phase === "fly" && rk && rk.t > 2.2 && rk.t < 2.3 && !said.guest) {
+    // somebody else gets a word in, once he's finished
+    if (phase === "fly" && rk && rk.t > 2.2 && rk.t < 4 && !said.guest && !talking()) {
       said.guest = true;
       guestSay(guests[1], pick(GUESTS));
     }
@@ -1100,6 +1131,9 @@
   // ---------------------------------------------------------------------------
   // The end of a stage, and of the round
   // ---------------------------------------------------------------------------
+  // The next screen's Clerk doesn't read its stamp over him: it waits for his
+  // last word, two seconds at most
+  function lastWords(ms) { return clamp(wordsLeft() * 1000 + 100, ms, 2000); }
   function stageEnd() {
     var s = stage(), n = s.boosters;
     if (run.stage === LAST) { end(); return; }
@@ -1119,12 +1153,13 @@
       stats: stats,
       ask: "Stage " + (next + 1) + ": " + STAGES[next].name + ". He's offering upgrades.",
       choices: offers.map(function (u) { return { label: u.label, detail: u.calm && !STAGES[next].wind ? u.calm : u.detail }; }),
-      delay: 1200
+      delay: lastWords(1200)
     }).then(function (i) {
       var u = offers[i] || offers[0];
       if (u) { run.taken.push(u.id); u.apply(run.mods); }
       run.stage = next;
       bubbles = [];
+      cutOff();
       fx = []; debris = []; puffs = [];
       cam.snap = true;
       startStage();
@@ -1179,7 +1214,7 @@
     if (run.daily) stats.unshift({ label: "Run", value: shell.today });
     var data = TOTAL - run.landed;
     shell.finish({
-      place: rank, total: 4, heading: heading, line: line, stats: stats, delay: 1300,
+      place: rank, total: 4, heading: heading, line: line, stats: stats, delay: lastWords(1300),
       share: run.landed + " of " + TOTAL + " landed, " + (data ? data + " described as data, " : "") + fmt(score) + " points"
     });
   }
@@ -1223,26 +1258,96 @@
   // ---------------------------------------------------------------------------
   // Talking
   // ---------------------------------------------------------------------------
-  function bossSay(list, force, offair) {
-    var text = typeof list === "string" ? list : pick(list);
-    if (!force && bubbles.some(function (b) { return b.who === "boss"; })) return;
-    bubbles = bubbles.filter(function (b) { return b.who !== "boss"; });
-    bubbles.push({ who: "boss", text: text, t: 0, life: 2.2 + text.length * 0.03, offair: !!offair });
-    voice("boss", text);
+  // His lines download as they're needed: what he could say in any stage at
+  // sea first, then each stage's own, a stage ahead
+  var LINES = [
+    [BOSS.first, ["Good data."], BOSS.crash, BOSS.landed, BOSS.again, BOSS.sea, BOSS.perfect, BOSS.offcross, BOSS.firm,
+     BOSS.edge, BOSS.fuel, BOSS.start, BOSS.offair, BOSS.lost],
+    [BOSS.weather], [BOSS.swell],
+    [BOSS.party, BOSS.partyCrash, BOSS.marquee, BOSS.flee, BOSS.pool, BOSS.cake, BOSS.balloon, BOSS.tipped],
+    [EARTH.start, EARTH.landed, EARTH.crash]
+  ];
+  function loadVoice(i) {
+    for (var n = 0; n <= Math.min(i + 1, LAST); n++) snd.cast(VOICE_DIR, { boss: [].concat.apply([], LINES[n]) });
+  }
+
+  // How long until he's said it, in seconds; below nothing, he has
+  function wordsLeft() {
+    var c = snd.ctx();
+    return c && mouth.until != null ? mouth.until - c.currentTime : -1;
+  }
+  // Out loud, or getting his breath back
+  function talking() { return wordsLeft() > -0.25; }
+
+  // His bubble, and his voice (or blips, with no recording to play). Returns
+  // how long until he's said it, or 0 for blips.
+  function say(who, text, o) {
+    bubbles = bubbles.filter(function (b) { return b.who !== who; });
+    var b = { who: who, text: text, t: 0, life: (who === "earth" ? 2.6 : 2.2) + text.length * 0.03, offair: !!o.offair };
+    bubbles.push(b);
+    mouth.next = null;
+    // (a booster turns up with two booms: he lets them go first)
+    var delay = phase === "fly" && rk && rk.t < 0.5 ? 0.5 - rk.t : o.delay || 0;
+    var secs = snd.speak("boss", text, { delay: delay, dest: who === "earth" ? dish() : null });
+    if (!secs) {
+      if (wordsLeft() > 0) snd.hush();
+      mouth.until = null;
+      voice(who, text);
+      moveLips(text, null, 0);
+      return 0;
+    }
+    if (who === "earth") crackle(delay, secs);
+    moveLips(text, snd.line("boss-" + snd.slug(text)), delay);
+    secs += delay;
+    mouth.until = snd.ctx().currentTime + secs;
+    b.life = Math.max(b.life, secs + 0.25);
+    // with another booster to come, it waits for him, up to a point
+    if (phase === "beat" && st.booster + 1 < stage().boosters) {
+      var more = clamp(beatT + secs + SLIDE - beatLen, 0, RUN_ON);
+      beatLen += more;
+      if (receipt) receipt.life += more;
+    }
+    return secs;
+  }
+  // when: "now" cuts across whatever he's saying, "next" waits for him to
+  // finish, and nothing at all is a passing remark, only made if he's quiet
+  // and his last bubble has gone
+  function bossSay(list, when, o) {
+    if (when !== "now" && talking()) {
+      if (when === "next") mouth.next = { list: list, t: 1.5 };
+      return 0;
+    }
+    if (!when && bubbles.some(function (b) { return b.who === "boss"; })) return 0;
+    return say("boss", typeof list === "string" ? list : pick(list), o || {});
   }
   // Mars: what he says, and how he looks saying it, fourteen minutes ago
-  function earthSay(list, pose) {
-    var text = pick(list);
+  function earthSay(list, pose, o) {
     boss.mars = pose || "film";
-    bubbles = bubbles.filter(function (b) { return b.who !== "earth"; });
-    bubbles.push({ who: "earth", text: text, t: 0, life: 2.6 + text.length * 0.03 });
-    voice("earth", text);
+    say("earth", pick(list), o || {});
   }
   function guestSay(g, text) {
     if (!g) return;
     bubbles = bubbles.filter(function (b) { return b.who !== "guest"; });
     bubbles.push({ who: "guest", g: g, text: text, t: 0, life: 2.2 });
+    // never blips over his voice, and he waits for theirs
+    if (talking()) return;
     voice("guest", text);
+    if (snd.ctx() && !snd.isMuted()) mouth.until = snd.ctx().currentTime + syllables(text) * 0.075;
+  }
+  // Mid-sentence, and it doesn't matter now
+  function cutOff() {
+    if (wordsLeft() > 0) {
+      snd.hush();
+      bubbles.forEach(function (b) { if (b.who !== "guest") b.life = Math.min(b.life, b.t + 0.2); });
+    }
+    mouth.until = null; mouth.next = null; lips.env = null;
+  }
+  // A line that's waiting goes as soon as he's finished, or not at all
+  function tickMouth(dt) {
+    if (!mouth.next) return;
+    mouth.next.t -= dt;
+    if (!talking()) bossSay(mouth.next.list, "next");
+    else if (mouth.next.t <= 0) mouth.next = null;
   }
   function tickBubbles(dt) {
     bubbles = bubbles.filter(function (b) { b.t += dt; return b.t < b.life; });
@@ -1339,10 +1444,12 @@
       var saw = c.createOscillator(); saw.type = "sawtooth"; saw.frequency.value = 52;
       var sg = c.createGain(); sg.gain.value = 0.18;
       var gain = c.createGain(); gain.gain.value = 0;
-      src.connect(lp); lp.connect(gain); saw.connect(sg); sg.connect(gain); gain.connect(snd.out());
+      var dip = c.createGain();
+      src.connect(lp); lp.connect(gain); saw.connect(sg); sg.connect(gain); gain.connect(dip); dip.connect(snd.out());
       src.start(); saw.start();
-      engine = { gain: gain, saw: saw, lp: lp };
+      engine = { gain: gain, saw: saw, lp: lp, dip: dip };
     }
+    engine.dip.gain.setTargetAtTime(wordsLeft() > 0 ? 0.6 : 1, c.currentTime, 0.08);     // quieter while he's talking
     engine.gain.gain.setTargetAtTime(level * 0.42, c.currentTime, 0.03);
     engine.saw.frequency.setTargetAtTime(48 + level * 14 + Math.random() * 4, c.currentTime, 0.05);
   }
@@ -1363,11 +1470,55 @@
     creak: function () { snd.tone(140, 0.7, { type: "sawtooth", slide: 90, vol: 0.05 }); },
     warn: function () { snd.tone(988, 0.07, { type: "square", vol: 0.035 }); },
     low: function () { snd.tone(440, 0.06, { type: "square", vol: 0.03 }); },
-    pop: function () { snd.noise(0.06, { type: "highpass", freq: 1800, vol: 0.25 }); }
+    pop: function () { snd.noise(0.06, { type: "highpass", freq: 1800, vol: 0.25 }); },
+    drop: function () { snd.noise(PIP_STATIC + 0.1, { type: "highpass", freq: 1800, vol: 0.07 }); },
+    back: function () { snd.noise(0.2, { type: "highpass", freq: 2400, vol: 0.04 }); }
   };
-  // Everyone talks in blips, one a syllable (as in Unexpected Item)
+  // Mars: his voice comes by dish, so the top and bottom of it are missing...
+  var dishIn = null;
+  function dish() {
+    var c = snd.ctx();
+    if (dishIn || !c) return dishIn;
+    dishIn = c.createBiquadFilter(); dishIn.type = "highpass"; dishIn.frequency.value = 600;
+    var lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2300;
+    var up = c.createGain(); up.gain.value = 1.1;
+    dishIn.connect(lp); lp.connect(up); up.connect(snd.out());
+    return dishIn;
+  }
+  // ...and it crackles
+  function crackle(delay, secs) {
+    snd.noise(0.12, { type: "highpass", freq: 3000, vol: 0.04, delay: Math.max(0, delay - 0.1) });
+    for (var i = 1; i < 4; i++) snd.noise(0.03, { type: "highpass", freq: 3000, vol: 0.03, delay: delay + secs * (i - Math.random()) / 3 });
+    snd.noise(0.12, { type: "highpass", freq: 3000, vol: 0.04, delay: delay + secs });
+  }
+  // His mouth: how far open it is, 24 times a second, from the recording
+  // itself, or a syllable at a time to go with the blips
+  var LIPS = 24, lips = { at: 0, env: null };
+  function moveLips(text, buf, delay) {
+    var c = snd.ctx(), env = [], top = 0;
+    if (!c) return;
+    if (buf) {
+      var d = buf.getChannelData(0), n = Math.floor(buf.sampleRate / LIPS);
+      for (var i = 0; i + n <= d.length; i += n) {
+        for (var sum = 0, j = i; j < i + n; j += 6) sum += d[j] * d[j];
+        env.push(Math.sqrt(sum));
+        top = Math.max(top, env[env.length - 1]);
+      }
+      env = env.map(function (v) { return clamp(v / top * 1.5 - 0.12, 0, 1); });
+    } else for (var k = syllables(text); k > 0; k--) env.push(0.7, 0.15);
+    lips = { at: c.currentTime + delay, env: env };
+  }
+  function lipsNow() {
+    var c = snd.ctx();
+    if (!c || !lips.env) return null;
+    var i = Math.floor((c.currentTime - lips.at) * LIPS);
+    // (off air he shuts it when he's done; on air it goes back to a smirk)
+    return i < lips.env.length || boss.air ? lips.env[i] : 0;
+  }
+  // Everyone else, and anything not recorded, is blips, one a syllable (as in Unexpected Item)
+  function syllables(text) { return Math.min(14, (text.match(/[aeiouy]+/gi) || []).length); }
   function voice(who, text) {
-    var syl = Math.min(14, (text.match(/[aeiouy]+/gi) || []).length);
+    var syl = syllables(text);
     var base = who === "boss" ? 175 : who === "earth" ? 330 : 262;
     var type = who === "boss" ? "sawtooth" : who === "earth" ? "square" : "triangle";
     var gap = who === "boss" ? 0.085 : 0.075;
@@ -1681,7 +1832,7 @@
     var scr = A.selfie(c, {
       x: pip.x, y: pip.y, w: to.w, h: to.h, pose: pose, dir: pip.x + to.w / 2 > W / 2 ? -1 : 1,
       scene: s.scene === "mars" ? "earth" : s.scene, fire: fire, t: still ? 0 : vis, sway: sway,
-      noise: pip.staticT > 0, seed: still ? 7 : 1 + Math.floor(vis * 24), bands: s.scene === "mars" && !still
+      noise: pip.staticT > 0, seed: still ? 7 : 1 + Math.floor(vis * 24), bands: s.scene === "mars" && !still, talk: still ? null : lipsNow()
     });
     pip.rect = { x: pip.x, y: pip.y, w: to.w, h: to.h, screen: scr };
     // the tag on his screen: Live and the viewers, Off air, or how old it is
@@ -2412,6 +2563,7 @@
     window.__scrubbed = {
       state: function () { return shell.state(); },
       run: function () { return run; },
+      mouth: function () { return { left: wordsLeft(), next: mouth.next && mouth.next.t, lips: lipsNow() }; },
       talk: function () { return bubbles.map(function (b) { return { who: b.who, text: b.text, offair: b.offair, t: b.t }; }); },
       view: function () {
         if (!rk || !run) return null;
