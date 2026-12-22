@@ -260,7 +260,8 @@
 
   // ---------------------------------------------------------------------------
   // Assistant: a periwinkle chat bubble with a headset and a fixed smile.
-  // Never rude. Never helps. pose: { t, look: {x, y}, mood, blink, hurt, low }
+  // Never rude. Never helps. pose: { t, look: {x, y}, mood, blink, hurt, low,
+  // talk (0 to 1: how loud it is just now, so it moves with its words) }
   //   mood: "idle", "hit", "smug", "heal", "tilt", "bye", "type"
   // Drawn centred on (x, y), s pixels across (headset included).
   // ---------------------------------------------------------------------------
@@ -281,6 +282,9 @@
     if (mood === "bye") rot = Math.sin(t * 6) * 0.06;
     var lean = pose.lean || 0;
     rot += lean * 0.1;
+    // it talks with its whole body, because the smile isn't available
+    var talk = pose.talk || 0;
+    if (mood !== "hit") { sx -= talk * 0.025; sy += talk * 0.05; }
     ctx.translate(lean * 7, bob);
     if (lean) ctx.scale(1 + lean * 0.04, 1 + lean * 0.04);
     ctx.rotate(rot);
@@ -367,7 +371,7 @@
     }
 
     // headset over it all
-    headset(ctx, 0, by + 2, 50, -6, 13, 30, { x: -24, y: 26 }, 3.4, pose.mic || 0);
+    headset(ctx, 0, by + 2, 50, -6, 13, 30, { x: -24, y: 26 - talk * 2 }, 3.4, pose.mic || 0);
 
     // mitten hands
     if (mood === "heal" || mood === "tilt") {
@@ -519,8 +523,10 @@
     var slip = clamp(pose.tache || 0, 0, 1);
     var off = clamp(pose.off || 0, 0, 1);
     ctx.save();
-    ctx.translate(slip * 4 + off * 30, 5 + slip * 3 + off * off * 140);
-    ctx.rotate(slip * 0.22 + off * 2.4);
+    // (it's the moustache that talks: the smile under it doesn't move)
+    var talk = pose.talk || 0;
+    ctx.translate(slip * 4 + off * 30, 5 + slip * 3 + off * off * 140 - talk * 3.5);
+    ctx.rotate(slip * 0.22 + off * 2.4 + talk * 0.05);
     ctx.beginPath();
     ctx.moveTo(0, -3);
     ctx.bezierCurveTo(-8, -9, -20, -8, -26, 0);
@@ -559,13 +565,208 @@
   };
 
   // ---------------------------------------------------------------------------
+  // The human: a real one, at the end of a long shift. The same cut-out as
+  // Dave with everything he hasn't got: heavy eyelids, a mouth that moves, a
+  // cardigan, a pencil in her hair and a tea. She's kind, she's quick and she's
+  // never the joke. pose: { t, look, blink, talk, calm }
+  // ---------------------------------------------------------------------------
+  A.human = function (ctx, x, y, s, pose) {
+    pose = pose || {};
+    var t = pose.t || 0, talk = pose.talk || 0, calm = pose.calm;
+    var k = s / 124, lw = 4.2;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(k, k);
+    ctx.translate(0, calm ? 0 : Math.sin(t * 1.5) * 1.1);
+
+    // the bun, behind her head, with a pencil through it
+    // (black hair on a black screen, so it has a paper edge)
+    ctx.beginPath();
+    ctx.arc(10, -60, 14, 0, Math.PI * 2);
+    ctx.fillStyle = T.ink;
+    ctx.fill();
+    ctx.strokeStyle = T.paper;
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(10, -60, 7.5, Math.PI * 0.9, Math.PI * 1.7);
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+    ctx.stroke();
+    ctx.save();
+    ctx.translate(10, -62);
+    ctx.rotate(-0.5);
+    ctx.beginPath();
+    ctx.moveTo(-26, -2.6); ctx.lineTo(20, -2.6); ctx.lineTo(27, 0); ctx.lineTo(20, 2.6); ctx.lineTo(-26, 2.6);
+    ctx.closePath();
+    A.ink(ctx, T.accent, 2.4);
+    ctx.restore();
+
+    // shoulders: a red cardigan, open over a paper top
+    function shoulders() {
+      ctx.beginPath();
+      ctx.moveTo(-56, 62);
+      ctx.bezierCurveTo(-58, 30, -40, 22, 0, 22);
+      ctx.bezierCurveTo(40, 22, 58, 30, 56, 62);
+      ctx.closePath();
+    }
+    shoulders();
+    A.ink(ctx, T.red, lw);
+    shoulders();
+    A.shade(ctx, 22, 18, 62, 64, T.ink, 6, 1.35);
+    ctx.beginPath();
+    ctx.moveTo(-15, 24); ctx.lineTo(0, 62); ctx.lineTo(15, 24);
+    ctx.closePath();
+    A.ink(ctx, T.paper, 3);
+    // her pass, on a lanyard in the app's colour
+    ctx.beginPath();
+    ctx.moveTo(-13, 26); ctx.lineTo(0, 50); ctx.lineTo(13, 26);
+    ctx.strokeStyle = T.ink;
+    ctx.lineWidth = 6;
+    ctx.lineJoin = "round";
+    ctx.stroke();
+    ctx.strokeStyle = T.accent;
+    ctx.lineWidth = 2.8;
+    ctx.stroke();
+    A.rr(ctx, -9, 48, 18, 14, 2);
+    A.ink(ctx, T.paper, 2.4);
+    ctx.fillStyle = T.ink;
+    ctx.fillRect(-5, 54, 10, 2.6);
+
+    // head
+    function head() { ctx.beginPath(); ctx.arc(0, -10, 44, 0, Math.PI * 2); }
+    head();
+    A.ink(ctx, T.paper, lw);
+    head();
+    ctx.save();
+    ctx.clip();
+    ctx.beginPath();
+    ctx.arc(-8, -14, 46, 0, Math.PI * 2);
+    ctx.rect(60, -70, -140, 130);
+    ctx.fillStyle = A.ht(ctx, T.ink, 5, 1.05);
+    ctx.fill("evenodd");
+    ctx.restore();
+    head();
+    ctx.strokeStyle = T.ink;
+    ctx.lineWidth = lw;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 26, 15, Math.PI * 0.18, Math.PI * 0.82);
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    // hair: scraped back, a fringe that's given up, and a strand loose
+    ctx.beginPath();
+    ctx.moveTo(-43, -14);
+    ctx.bezierCurveTo(-48, -46, -22, -60, 2, -57);
+    ctx.bezierCurveTo(30, -58, 48, -42, 43, -14);
+    ctx.bezierCurveTo(38, -28, 32, -38, 20, -43);
+    ctx.bezierCurveTo(4, -35, -20, -36, -33, -39);
+    ctx.bezierCurveTo(-39, -31, -41, -23, -43, -14);
+    ctx.closePath();
+    A.ink(ctx, T.ink, 3);
+    ctx.beginPath();
+    ctx.moveTo(34, -34);
+    ctx.bezierCurveTo(44, -28, 40, -16, 46, -8);
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+
+    // eyes: open, but only just, over bags
+    var look = pose.look || { x: 0, y: 0 };
+    eyes(ctx, 0, -13, 16, 7.5, 10, look, pose.blink || 0);
+    for (var e = -1; e <= 1; e += 2) {
+      if (!(pose.blink > 0.5)) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(e * 16, -13, 7.5, 10, 0, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.fillStyle = T.paper;
+        ctx.fillRect(e * 16 - 9, -25, 18, 9.5);
+        ctx.fillStyle = T.ink;
+        ctx.fillRect(e * 16 - 9, -16.5, 18, 2.8);
+        ctx.restore();
+      }
+      ctx.strokeStyle = T.ink;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(e * 16, -8, 11, Math.PI * 0.3, Math.PI * 0.7);
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      // brows: the inner ends up. She's sorry about all this
+      ctx.beginPath();
+      ctx.moveTo(e * 25, -27);
+      ctx.quadraticCurveTo(e * 17, -31, e * 9, -32);
+      ctx.lineWidth = 3.6;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(1, -1, 5, Math.PI * 0.2, Math.PI * 1.1);
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // a small, real smile. It opens when she talks
+    if (talk > 0.12) {
+      ctx.beginPath();
+      ctx.ellipse(1, 13, 8.5, 2.5 + talk * 5, 0, 0, Math.PI * 2);
+      A.ink(ctx, T.ink, 2);
+      ctx.save();
+      ctx.clip();
+      ctx.beginPath();
+      ctx.ellipse(1, 17 + talk * 4, 6, 3, 0, 0, Math.PI * 2);
+      ctx.fillStyle = T.red;
+      ctx.fill();
+      ctx.restore();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(-10, 11);
+      ctx.quadraticCurveTo(2, 18, 13, 9);
+      ctx.lineWidth = 3.4;
+      ctx.stroke();
+    }
+
+    headset(ctx, 0, -56, 47, -10, 12, 28, { x: -22, y: 22 }, 3.4, 0);
+
+    // one mitten on the desk, the other round a mug of tea
+    mitten(ctx, -48, 60, 10, 0.2, 3);
+    A.rr(ctx, 38, 40, 24, 24, 4);
+    A.ink(ctx, T.paper, 3);
+    ctx.beginPath();
+    ctx.arc(64, 51, 6, -Math.PI * 0.5, Math.PI * 0.5);
+    ctx.strokeStyle = T.ink;
+    ctx.lineWidth = 3.4;
+    ctx.stroke();
+    A.rr(ctx, 42, 50, 16, 4, 1);
+    ctx.fillStyle = T.accent;
+    ctx.fill();
+    mitten(ctx, 40, 58, 9, -0.2, 3);
+    ctx.strokeStyle = T.paper;
+    ctx.lineWidth = 2.4;
+    for (var st = 0; st < 2; st++) {
+      var up = calm ? 0 : Math.sin(t * 2.2 + st * 2) * 2;
+      ctx.beginPath();
+      ctx.moveTo(46 + st * 8, 36);
+      ctx.quadraticCurveTo(42 + st * 8 + up, 30, 47 + st * 8, 25);
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
+  // ---------------------------------------------------------------------------
   // The tracking map: roads (paper with ink edges) on black, blocks in ash
   // halftone, a park in periwinkle halftone, your house with its red pin.
-  // Drawn into a box; map units are 0..100 each way, stretched to cover it.
+  // Map units are 0..100 each way, the middle of them stretched to cover the
+  // box; the streets carry on until they've filled the whole view.
   // ---------------------------------------------------------------------------
-  A.ROADS = [20, 50, 80];
-  A.map = function (ctx, box, opts) {
+  A.map = function (ctx, box, view) {
     var m = mapper(box);
+    // a road every 30, with 20, 50 and 80 always among them
+    function roads(at, from, to) {
+      var out = [], r = 20;
+      while (at(r) > from) r -= 30;
+      for (; at(r - 30) < to; r += 30) out.push(r);
+      return out;
+    }
+    var across = roads(m.x, view.x, view.x + view.w), down = roads(m.y, view.y, view.y + view.h);
+    box = view;
     ctx.save();
     ctx.beginPath();
     ctx.rect(box.x, box.y, box.w, box.h);
@@ -573,14 +774,13 @@
     ctx.fillStyle = T.ink;
     ctx.fillRect(box.x, box.y, box.w, box.h);
     // blocks
-    var cells = [-20, 20, 50, 80, 120];
-    for (var i = 0; i < cells.length - 1; i++) {
-      for (var j = 0; j < cells.length - 1; j++) {
-        var x0 = m.x(cells[i]) + m.road, y0 = m.y(cells[j]) + m.road;
-        var x1 = m.x(cells[i + 1]) - m.road, y1 = m.y(cells[j + 1]) - m.road;
+    for (var i = 0; i < across.length - 1; i++) {
+      for (var j = 0; j < down.length - 1; j++) {
+        var x0 = m.x(across[i]) + m.road, y0 = m.y(down[j]) + m.road;
+        var x1 = m.x(across[i + 1]) - m.road, y1 = m.y(down[j + 1]) - m.road;
         if (x1 <= x0 || y1 <= y0) continue;
         A.rr(ctx, x0, y0, x1 - x0, y1 - y0, 6);
-        var park = i === 2 && j === 2;
+        var park = across[i] === 50 && down[j] === 50;
         ctx.fillStyle = A.ht(ctx, park ? T.accent : T.ash, 7, park ? 1.6 : 2.1);
         ctx.fill();
         ctx.strokeStyle = T.ash;
@@ -590,28 +790,17 @@
     }
     // roads
     ctx.lineCap = "butt";
-    A.ROADS.forEach(function (r) {
-      [[m.x(r), box.y, m.x(r), box.y + box.h], [box.x, m.y(r), box.x + box.w, m.y(r)]].forEach(function (l) {
-        ctx.beginPath();
-        ctx.moveTo(l[0], l[1]);
-        ctx.lineTo(l[2], l[3]);
-        ctx.strokeStyle = T.paper;
-        ctx.lineWidth = m.road * 2;
-        ctx.stroke();
-      });
-    });
+    ctx.beginPath();
+    across.forEach(function (r) { ctx.moveTo(m.x(r), box.y); ctx.lineTo(m.x(r), box.y + box.h); });
+    down.forEach(function (r) { ctx.moveTo(box.x, m.y(r)); ctx.lineTo(box.x + box.w, m.y(r)); });
+    ctx.strokeStyle = T.paper;
+    ctx.lineWidth = m.road * 2;
+    ctx.stroke();
     // dashes down the middle
     ctx.setLineDash([6, 8]);
     ctx.strokeStyle = T.ink;
     ctx.lineWidth = 1.5;
-    A.ROADS.forEach(function (r) {
-      ctx.beginPath();
-      ctx.moveTo(m.x(r), box.y);
-      ctx.lineTo(m.x(r), box.y + box.h);
-      ctx.moveTo(box.x, m.y(r));
-      ctx.lineTo(box.x + box.w, m.y(r));
-      ctx.stroke();
-    });
+    ctx.stroke();
     ctx.setLineDash([]);
     ctx.restore();
     return m;
