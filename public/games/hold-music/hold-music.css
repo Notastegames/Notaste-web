@@ -1,8 +1,10 @@
 /*
-  Hold Music: the one thing this game does differently on the page.
+  Hold Music: what this game does differently on the page.
   Patience in the HUD is a row of pips (filled in the game's colour, empty
-  ones outlined). Where in-game stamps land is set by hold-music.js through
-  the kit's callout position. Everything else is the kit's (games/kit/kit.css).
+  ones outlined). On a wide screen the notice at the start of a call sits
+  under you, clear of the keypad. Where in-game stamps land is set by
+  hold-music.js through the kit's callout position. Everything else is the
+  kit's (games/kit/kit.css).
 */
 .hm-patience { display: flex; align-items: center; }
 .hm-pips { display: inline-flex; gap: 0.22em; }
@@ -14,3 +16,10 @@
   box-shadow: 0 2px 0 var(--ink);
 }
 .hm-pip.is-on { background: var(--accent); }
+
+/* set by hold-music.js for each shape of screen: the notice's middle, and the
+   room beside the phone, so it never lands on the keypad */
+#game-root .kit-brief {
+  left: var(--hm-brief-mid, 50%);
+  width: min(var(--kit-brief-w, 25rem), var(--hm-brief-room, 100% - 2rem));
+}
