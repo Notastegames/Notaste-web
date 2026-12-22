@@ -42,13 +42,10 @@
 .tc-tighter .tc-pip { width: 0.42rem; height: 0.42rem; border-width: 1.5px; }
 
 /*
-  The kit fits its panels to the screen (kit.css, @container kit). Its
-  smallest labels drop under 12px on a phone, so they stop at 12px here.
-  (The notice's words never go under 12px, so they're left to the kit, and
-  read bigger on an iPad or a desktop.)
+  The kit fits its panels and the notice to the screen (kit.css, @container
+  kit), never under 12px and bigger on an iPad or a desktop. The HUD's small
+  words stop at 12px here.
 */
-#game-root .kit-stats dt,
-#game-root .kit-choice-detail { font-size: 0.75rem; }
 #game-root .kit-stat small { font-size: max(0.62em, 0.75rem); }
 #game-root .kit-stat-big small { margin-left: 0.25em; font-size: max(0.42em, 0.75rem); }
 

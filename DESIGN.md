@@ -122,7 +122,7 @@ The Hot Seat (`/hot-seat/`, section 14) is a separate show, not a kit game, and 
 - No other web fonts. No Google Fonts, no font services, no third-party requests of any kind.
 - Type scale: `--step--1` (0.875rem), `--step-0` (1.0625rem body), `--step-1` (1.25rem), `--step-2` (section headings), `--step-3` (the hero). Game titles use the sizes in `games/game.css`.
 - Display text is tight: line-height about 0.86–0.95.
-- On a game screen nothing is under 12px, on a phone too: canvas text, the HUD's labels, the notice, the numbers between stages and on the results. The kit's screens keep to it; a label that can't be that big is left out rather than shrunk.
+- On a game screen nothing is under 12px, on a phone too: canvas text, the HUD's labels, the notice, the numbers between stages and on the results. The kit's screens keep to it; a label that can't be that big is left out rather than shrunk. On a big screen (an iPad filling its window, a laptop gone full screen) the kit's screens grow, since they're read at arm's length: a choice between stages is explained at 17px, and nothing on them is under 14px. A game mustn't pin those sizes in its own styles.
 
 ---
 
@@ -257,7 +257,7 @@ Every game uses the shared kit in `public/games/kit/` so that all games behave t
 
 **Flow:** title screen, then the Notaste intro, then countdown (3, 2, 1, Go, each one a stamp), then play, then the results screen. Pause from anywhere. A game with stages puts the kit's between-stages screen in the middle (`shell.interlude`): a stamp, what happened, the numbers, and a choice for the next stage, then the countdown again.
 
-**Between stages.** A stamp from the approval ladder, a heading ("Stage 2 complete."), one joke line, the numbers, and up to three choices as equal cards: none of them is red, because none is the main action. Each card is a short label and one line saying what it does and what it costs. Number keys pick them as well as Tab and Enter. On a very short screen (the phone-sized square in the page, the clip frame) the joke line and the numbers drop out so the choices fit; a full-window phone keeps them. A laptop's in-page cabinet keeps them too, with everything set a little tighter.
+**Between stages.** A stamp from the approval ladder, a heading ("Stage 2 complete."), one joke line, the numbers, and up to three choices as equal cards: none of them is red, because none is the main action. Each card is a short label and one line saying what it does and what it costs. Number keys pick them as well as Tab and Enter. On a very short screen (the phone-sized square in the page, the clip frame) the joke line and the numbers drop out so the choices fit; a full-window phone keeps them. A laptop's in-page cabinet keeps them too, with everything set a little tighter, and a big screen sets everything bigger.
 
 **Title screen.** The cover art behind, the game's title in Notaste Display, one red "Press start" button, one line of small print, and a controls hint that matches the device (keys on desktop, touch on phones). Another way to play is a quiet outlined button under Press start, never a second red one, with a small second line saying what it is (Today's run: "Same for everyone"), so a new player isn't left guessing. The small print says something the pitch beside the game doesn't: the pitch is the joke, the small print is the set-up ("Eight rockets. A barge that keeps getting smaller."), and neither repeats the other.
 
