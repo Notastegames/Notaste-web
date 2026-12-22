@@ -88,6 +88,14 @@
 // does, like letting an item go round again, changes what the next shop
 // deals. What the machine and Bev say is left to chance.
 //
+// WHO TALKS WHEN. Dennis, Bev and the queue take turns: one voice at a time,
+// and people finish. Every line is recorded (voice/<who>-<the line>.mp3), so a
+// new or reworded one needs its recording in the same change. See "Speech".
+//
+// THE SCREEN. A round fills a touch screen. A tall one comes in closer, with
+// Dennis talking over his own head and Bev beside her, under his mouth, so
+// nobody's words cover his face. See layout() and anchor().
+//
 // SCORING. Each item scanned: 100, plus 200 for a perfect scan, plus a streak
 // bonus for perfect scans in a row (15 for each one before it, up to 300;
 // anything less than perfect, a miss, something going round again, wrong
@@ -220,9 +228,10 @@
   // ---------------------------------------------------------------------------
   var SAY = {
     scanned: ["Thank you.", "Noted.", "Item accepted. You are pending.", "Good. Suspiciously good.", "Beep. That's me being polite."],
-    streak: ["Five in a row. What are you hiding.", "Very smooth. Too smooth.", "Nobody scans like that. Nobody honest."],
-    early: ["Too early. It wasn't there yet.", "Early. You scanned the belt."],
-    late: ["Too late. It'll come round again.", "Late. That one's gone past."],
+    streak: ["Five in a row. What are you hiding.", "Very smooth. Too smooth."],
+    streak12: ["Nobody scans like that. Nobody honest.", "Twelve in a row. I'm calling someone."],
+    early: ["Too early. It wasn't there yet.", "Early. You scanned the belt.", "Early. Keen, aren't you.", "Too early. What's the rush."],
+    late: ["Too late. It'll come round again.", "Late. That one's gone past.", "Late. I watched it go.", "Late. We both saw that."],
     missed: ["I didn't see a barcode.", "That was the belt.", "Please scan the item, not the air.", "Scanning nothing is suspicious.", "Was that a barcode. No."],
     fruitMiss: ["Fruit and veg have no barcode. Wait.", "No barcode on that. Hold on."],
     holding: ["Place the item in the bagging area.", "Bag that one first.", "One thing at a time. I'm watching both."],
@@ -237,18 +246,22 @@
     sorry: ["Sorry. Item: expected.", "My mistake. I'll remember it.", "Apologies. It won't happen again. It will.", "That was my fault. Don't tell Bev."],
     coming: ["Assistance is on its way.", "Assistance is on its way. Slowly.", "Help is coming. Eventually."],
     arrive: ["She's here. You're in trouble.", "Bev. Search them."],
+    // (candle2 is the second candle of the day)
     age: { wine: "Cooking wine. For cooking, is it.", scissors: "Scissors. Approval needed.", candle: "A large candle. Why so large.",
-           crackers: "Crackers. They go bang." },
+           crackers: "Crackers. They go bang.", candle2: "Another candle. I'm making a list." },
     right: ["{name}. If you say so.", "{name}. I'll allow it.", "{name}. I was going to say that."],
     wrong: ["Noted. Charged as {wrong}.", "{name}. If you insist."],
-    guessed: "I've gone with {wrong}.",
+    guessed: ["I've gone with {wrong}."],
     heavy: ["Heavy item. Please wait.", "Heavy item. Please wait. Longer."],
     turkey: "Turkey detected. Please wait.",
     high: ["I'm watching you.", "Smile. You're on camera.", "I've seen this before.", "Hmm."],
     bagFirst: "Bag your item first. I'm good at waiting.",
     waitApproval: "Bev's on her way. Probably.",
     tenLeft: "Ten seconds. Then I lock you in.",
-    paid: ["Thank you for shopping. Take your receipt.", "Paid. You may go. I'll be watching."],
+    paid: ["Paid. You may go. I'll be watching.", "Payment accepted. I counted it twice.", "Thank you. Goodbye. I know your face."],
+    // the end of the run: this, one last accusation, and this
+    thanks: "Thank you for shopping. Take your receipt.",
+    receipt: "Sorry. That was your receipt.",
     shut: "We're closed. You're staying."
   };
   var BEV = {
@@ -260,17 +273,22 @@
     approve: ["Approved. Didn't look.", "You look over twenty-five. Or under. Either way.", "Approved. I've seen your face. It's fine."],
     // and when she knows what it was
     what: { scissors: "It's scissors, Dennis. Calm down.", candle: "It's a candle, Dennis. It's not a weapon. Probably.",
-            wine: "It's for cooking, Dennis. It says so.", crackers: "They're crackers, Dennis. They barely bang." },
+            wine: "It's for cooking, Dennis. It says so.", crackers: "They're crackers, Dennis. They barely bang.",
+            candle2: "It's a candle, Dennis. It's Christmas." },
     both: ["Two for one. Lovely.", "While I'm here. Approved. Sorted."],
     never: ["Never mind, then.", "Fixed it yourself. Lovely.", "Don't call me if it's fixed."],
     chat: ["Busy today. It's always busy today.", "I used to be on the tills. The real ones.",
            "They're getting eight more of these. Just me, though."],
     xmas: ["Merry Christmas. Don't touch the bag.", "Dennis gets like this at Christmas."]
   };
-  // {veg} is something loose on your belt today ("a sprout", "an apple")
-  var QUEUE = ["Any time today.", "It's {veg}, not a bomb.", "Scan it, you lemon.", "I've got a turkey in the car.",
-               "It did that to me. Twice.", "Behave, Dennis.", "Is there a staffed till. No. Course not.",
-               "Merry Christmas. Hurry up.", "Get a move on, melon.", "Lift the bag. Everyone knows. Lift the bag."];
+  // wait: while you're shopping. stuck: while the till is. {veg} is something
+  // loose on your belt today ("a sprout", "an apple")
+  var QUEUE = {
+    wait: ["Any time today.", "It's {veg}, not a bomb.", "Scan it, you lemon.", "I've got a turkey in the car.",
+           "Merry Christmas. Hurry up.", "Get a move on, melon."],
+    stuck: ["It did that to me. Twice.", "Behave, Dennis.", "Is there a staffed till. No. Course not.",
+            "Lift the bag. Everyone knows. Lift the bag."]
+  };
 
   var RANKS = [
     { line: "The machine has no further questions. It's thinking of some." },
@@ -307,16 +325,19 @@
   var sus = 0, susCalled = false, streak = 0, scanLock = 0, bagGrace = 0, approvals = 0, approvalNames = [];
   var st = null;                                 // this stage's tallies
   var bubbles = [], floats = [], fx = [];
+  var talk = { t: 0, who: "", what: null, from: 0, until: 0 }, turns = [], nagged = -9;   // who has the floor, who's next, and when it last passed a remark
   var prev = {}, taps = [], tiles = [], auto = null;
   var learned = freshLearned();
   var verdict = null, marks = [];                // right or wrong: the screen's edge, and ticks and crosses
   var ringWord = "";                             // ?debug: what the pointer says this frame
   var told = {}, ptag = null, tagQ = [];          // the meter rings, once a run
-  var shake = 0, sorryT = 0, blinkT = 3, flashT = 0, endT = 0, clearT = 0, shutter = 0;
+  var shake = 0, sorryT = 0, blinkT = 3, flashT = 0, clearT = 0, shutter = 0;
+  var encore = 0;                                // the last accusation, after the last shop's paid for: 1 while it's made, 2 once it's sorry
   var hudEls = null, back = null, front = null, noticed = false;
   var noticeEnd = 0;                             // when this shop's notice lifts (performance.now), so the belt can wait
   var lastMode = "";                             // keys, mouse, touch or pad: the hints say the right thing
   var boxes = null, boxAge = 0;
+  var wraps = {};                                // how each bubble's words fall into lines, for this screen
   var dlog = [];                                 // ?debug: what each shop dealt out, to check today's run
 
   // What the pointer still needs to teach. A mistake brings a ring back for
@@ -324,7 +345,6 @@
   function freshLearned() { return { scan: 0, bag: 0, ritual: false, redoScan: false, redoBag: false, againScan: 0, againBag: 0 }; }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function fmt(n) { return Math.round(n).toLocaleString("en-GB"); }
-  function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
   function rpick(list, r) { return list[Math.floor(r() * list.length)]; }
   function shuffle(list, r) {
     for (var i = list.length - 1; i > 0; i--) {
@@ -339,12 +359,16 @@
   function ease(t) { return t < 0 ? 0 : t > 1 ? 1 : 1 - Math.pow(1 - t, 3); }
 
   // ---------------------------------------------------------------------------
-  // Layout: where everything sits for this screen shape. Square on phones, 4:3
-  // on desktop, 4:5 in the clip frame; the scene is built round the red line.
+  // Layout: where everything sits for this screen shape. A round fills a
+  // phone or an iPad; it's 4:3 on a desktop page, 4:5 in the clip frame, and
+  // square on a phone's page if you leave the full window. The scene is built
+  // round the red line.
   // ---------------------------------------------------------------------------
   function layout() {
-    var extra = Math.max(0, WH - 100);
-    var oy = extra * 0.7;
+    // a tall screen's extra height: most of it goes above the belt, less of
+    // it the taller the screen gets
+    var extra = Math.max(0, WH - 100), tall = Math.max(0, extra - 48);
+    var oy = extra * 0.7 - tall * 0.2;
     var phone = window.matchMedia && window.matchMedia("(max-width: 39.99rem)").matches;
     var coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
     var barPx = N.flags.clip ? 0 : phone ? 40 : 46;   // the pause, sound and fullscreen buttons
@@ -354,42 +378,61 @@
     L.belt = (coarse && !N.flags.clip ? 62 : 66) + oy;
     L.floor = WH - 3;
     L.compact = coarse && !N.flags.clip;
-    L.sx = WW / 2 + 3;                   // the red line
+    L.sx = WW / 2 + 3 + L.near * 3;      // the red line
     L.kx = L.sx - 14;                    // the till
     L.beltEnd = L.sx + 6;
     L.chute = L.beltEnd + 2.4;
     L.counter = L.beltEnd + 5;
-    L.bagX = L.sx + 27;
+    L.bagX = L.sx + 27 - L.near * 4;
     L.bagW = 19;
     L.bagH = 15;
     L.handY = L.belt - 16.5;             // the bottom of whatever's in your hand
     L.scrB = L.belt - 21;
-    L.scrT = Math.max(L.top + 7, L.scrB - 26 - extra * 0.4);   // a taller screen when there is room (the clip frame)
+    // a taller screen when there's room (the clip frame, a phone)
+    L.scrT = Math.max(L.top + 7, L.scrB - 26 - Math.min(extra * 0.6, 12 + tall * 0.2));
+    L.narrow = W < 520;
+    // On a tall phone there's room over Dennis's head for what he says, in
+    // bigger words than would fit beside him
+    var over = L.top + 20.5;
+    L.over = L.narrow && L.scrB - over >= 27;
+    if (L.over) L.scrT = Math.max(L.scrT, over);
     L.kTop = L.scrT - 2.4;
     L.kW = 36;
-    L.reader = { x: L.kx - L.kW / 2 + 2.2, y: L.belt - 15 };
+    L.reader = { x: L.kx - L.kW / 2 + 2.2, y: L.belt - 12 };
     L.tmin = 12 / U;                     // 12px, the smallest canvas text, in world units
     L.roundSign = L.tmin <= 2.6;         // room for the "Round again" sign by the chute
-    L.narrow = W < 520;
+    // the basket (or trolley) stands on the floor, left of the till; on a
+    // touch screen it's clear of the Bag button, or between the two buttons if
+    // there's the height for it under the card machine
+    var left = Math.max(14, L.sx - 53);
+    L.basketX = !L.compact || (left - 15) * U > 88 ? left : L.floor - L.belt >= 40 ? WW / 2 : 0;
     // Bev, and the Christmas queue, come a little smaller on a narrow screen,
     // so nobody stands half off the edge of it
     L.bevK = L.narrow ? 0.85 : 1;
     L.bevX = L.reader.x - 13 * L.bevK;
     L.bevOff = -16;
     L.lineTop = L.belt - 20;
-    // Dennis talks from the speaker on his right. On a narrow screen his
-    // bubble starts at the edge of his screen, so two lines are enough.
-    L.dennis = { x: L.narrow ? L.kx + L.kW / 2 - 2.6 : L.kx + L.kW / 2 + 0.5, y: L.scrT + 5 };
+    // Dennis talks from the speaker on his right (or over his head, above).
+    // On a narrow screen his bubble starts at the edge of his screen, so two
+    // lines are enough.
+    L.dennis = L.over ? { x: L.kx, y: L.kTop - 3.8 }
+      : { x: L.narrow ? L.kx + L.kW / 2 - 2.6 : L.kx + L.kW / 2 + 0.5, y: L.scrT + 5 };
     // the face's size (as drawScreen draws it), and how far into the screen a
     // long line's bubble may come on a very small screen without covering it
     var sh = L.scrB - L.scrT, strip = Math.max(Math.min(5.2, sh * 0.22), L.tmin + 1);
-    L.faceR = Math.min((L.kW - 6) * 0.42, (sh - strip) * 0.55);
+    L.faceR = Math.min((L.kW - 6) * 0.47, (sh - strip) * 0.55);
+    // On a tall screen Bev's words go beside her, under his mouth (his face is
+    // a bit higher, to fit them in): over her head they'd be over his face
+    L.chin = L.near > 0.5;
+    L.faceY = L.scrT + (sh - strip) * (L.chin ? 0.44 : 0.48);
+    L.mouthB = L.faceY + L.faceR * 0.7 + 0.4;
+    L.bevSays = (L.mouthB + L.scrB - strip) / 2;
     L.dennisIn = L.kx + L.faceR * 0.85 + 1.2;
   }
 
   // where each of the Christmas queue stands, and how big
   function queueSpot(i) {
-    if (L.narrow) return { x: 6.5 + i * 9.5, y: L.belt - 3 - i * 1.6, k: 0.62 - i * 0.05 };
+    if (L.narrow) return { x: 6.5 - L.near + i * (9.5 - L.near), y: L.belt - 3 - i * 1.6, k: 0.62 - i * 0.05 };
     return { x: L.bevX - 7 - i * 14, y: L.belt + 1 - i * 1.4, k: 0.82 - i * 0.06 };
   }
 
@@ -407,12 +450,14 @@
     planRun(sh.random);
     dlog = [];
     run = { score: 0, scanned: 0, perfect: 0, accused: 0, falseAlarms: 0, round: 0, fruitRight: 0, fruit: 0, approved: 0,
-            shops: 0, taken: [], daily: sh.daily, roundCalled: false, heavyCalled: false };
+            shops: 0, taken: [], daily: sh.daily, roundCalled: false, heavyCalled: false, candles: 0 };
     mods = freshMods();
     learned = freshLearned();
     told = {}; tagQ = [];
     auto = { cool: 0, think: 0, guessed: false, wrong: false };
     streak = 0;
+    nagged = -9;
+    hush();
     stage = FIRST;
     startStage();
     if (!hudEls) buildHud();
@@ -434,7 +479,7 @@
     if (DEBUG) dlog.push("stage " + (stage + 1) + ": " + pending.map(function (p) { return p.fruit ? p.answer : p.id; }).join(" "));
     bag = { items: [], up: 0, lift: 0 };
     scale = { t: 0, total: 1, kind: "bag", justOk: false };
-    bev = { state: "off", x: L.bevOff, phase: 0, t: 0, reach: 0, say: false };
+    bev = { state: "off", x: L.bevOff, phase: 0, t: 0, reach: 0 };
     // Christmas Eve starts nervous; a loyalty card means it knows who you are
     sus = Math.max(stage === 3 ? 25 : 0, mods.susStart);
     susCalled = false;
@@ -442,9 +487,10 @@
     var firstVeg = pending.filter(function (p) { return p.fruit; })[0];
     st = { dealt: pending.slice(), accused: 0, fault: 0, done: 0, perfect: 0, score: 0, heavySaid: false, tenSaid: false, turkeySaid: false,
            tutor: stage !== 0, alarmIn: 0, veg: firstVeg ? VEG[firstVeg.fruit] : "a turkey" };
-    bubbles = []; floats = []; fx = []; marks = []; verdict = null; ptag = null;
-    queue = s.xmas ? [{ hat: "santa", coat: T.red, t: 0, shout: 0 }, { hat: "bobble", coat: T.paper, t: 0, shout: 0, tache: true }] : [];
-    shutter = 0; clearT = 0; endT = 0; sorryT = 0;
+    bubbles = []; turns = []; floats = []; fx = []; marks = []; verdict = null; ptag = null;
+    queue = s.xmas ? [{ hat: "santa", coat: T.red }, { hat: "bobble", coat: T.paper, tache: true }] : [];
+    shutter = 0; clearT = 0; encore = 0; sorryT = 0;
+    loadStage();
     noticed = false;
     noticeEnd = 0;
     // the first couple of things are already on the belt, waiting, the first
@@ -511,25 +557,92 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Speech: one bubble per speaker, at most three at once
+  // Speech: one voice at a time, and people finish (DESIGN.md, Unexpected
+  // Item, "Who talks when"). A remark is only made if nobody's talking. What
+  // has to be said waits its turn, a couple of seconds at most, and isn't said
+  // if it's no longer true. Three things cut anybody off: the alarm, the
+  // shutters, and you answering the till's question before it's read out all
+  // four. A line has the floor for as long as its recording, or, with no
+  // recording or the sound off, for as long as it takes to read, so a bubble
+  // is never whipped away either.
   // ---------------------------------------------------------------------------
-  function say(who, text, force) {
-    if (!text) return;
-    for (var i = 0; i < bubbles.length; i++) {
-      if (bubbles[i].who === who) { if (!force && bubbles[i].t < 1) return; bubbles.splice(i, 1); break; }
-    }
-    if (bubbles.length >= 3) { if (!force) return; bubbles.shift(); }
-    bubbles.push({ who: who, text: text, t: 0, life: 1.8 + text.length * 0.045 });
-    voice(who, text, force);
+  var WAIT = 2.2;                 // the longest a line waits for its turn, in seconds
+  function talking() { return Math.max(0, talk.until - talk.t); }      // for how much longer
+  // nobody's talking, or about to, and nobody has been for secs
+  function quiet(secs) { return !turns.length && talk.t - talk.until >= (secs || 0); }
+  // is somebody saying this, or waiting to
+  function saying(what) {
+    return (talking() > 0 && talk.what === what) || turns.some(function (n) { return n.what === what; });
   }
-  function dennis(text, force) { say("dennis", text, force); }
+
+  // what, everywhere: the words, or a list to deal them from
+  function utter(who, what) {
+    var text = (typeof what === "string" ? what : deal(what)).replace("{veg}", st.veg);
+    var takes = voice(who, text);
+    talk.who = who; talk.what = what; talk.from = talk.t;
+    talk.until = talk.t + takes + 0.15;       // and a breath
+    bubbles = bubbles.filter(function (b) { return b.who !== who; });
+    if (bubbles.length >= 3) bubbles.shift();
+    bubbles.push({ who: who, text: text, t: 0, life: Math.max(1.8 + text.length * 0.045, takes + 0.4) });
+  }
+  // A remark, if nobody's talking (and nobody has been for gap seconds).
+  // True if it was made.
+  function remark(who, what, gap) {
+    if (!quiet(gap)) return false;
+    utter(who, what);
+    return true;
+  }
+  // What it thinks of your scanning: once every few seconds, not every time
+  function nag(what) {
+    if (talk.t - nagged > 3.5 && remark("dennis", what)) nagged = talk.t;
+  }
+  // Something that has to be said: now, or as soon as they've finished, if
+  // that's within wait seconds and still() says it's still true
+  function say(who, what, wait, still) {
+    if (quiet()) utter(who, what);
+    else turns.push({ who: who, what: what, at: 0, by: talk.t + (wait || WAIT), still: still });
+  }
+  // The alarm goes, and whoever's talking stops. What the till has to say
+  // about it comes after seconds later, so the alarm doesn't drown it.
+  function cutIn(what, after) {
+    hush();
+    turns.push({ who: "dennis", what: what, at: talk.t + after, by: Infinity });
+    takeTurns();
+  }
+  // whoever's talking stops, mid-word...
+  function cutOff() {
+    if (talking()) snd.hush();
+    talk.until = Math.min(talk.until, talk.t);
+    bubbles.forEach(function (b) { if (b.who === talk.who) b.life = Math.min(b.life, b.t + 0.25); });
+  }
+  // ...and nobody else gets their turn either
+  function hush() { cutOff(); turns = []; }
+  function takeTurns() {
+    while (turns.length && !talking() && turns[0].at <= talk.t) {
+      var n = turns.shift();
+      if (talk.t <= n.by && (!n.still || n.still())) utter(n.who, n.what);
+    }
+  }
+
+  // Lines come off a shuffled pile, a pile to a list, so nobody repeats one
+  // until the rest have been heard, or says the same thing twice running
+  var piles = [];
+  function deal(list) {
+    var p = piles.filter(function (x) { return x.list === list; })[0];
+    if (!p) piles.push(p = { list: list, left: [], last: null });
+    if (!p.left.length) {
+      p.left = shuffle(list.slice(), Math.random);
+      if (p.left.length > 1 && p.left[p.left.length - 1] === p.last) p.left.unshift(p.left.pop());
+    }
+    return (p.last = p.left.pop());
+  }
   function fill(line, o) {
     return line.replace("{name}", o.name || "").replace("{wrong}", (o.wrong || "").toLowerCase());
   }
 
   // ---------------------------------------------------------------------------
   // Sound, all made in code (DESIGN.md, section 9). The scanner's beep and the
-  // alarm are the stars. Everyone talks in little blips.
+  // alarm are the stars. (Voices are below: recorded, not made in code.)
   // ---------------------------------------------------------------------------
   var snd = N.sound;
   var sfx = {
@@ -566,24 +679,65 @@
     shutter: function () { snd.noise(1, { freq: 300, vol: 0.18 }); snd.tone(90, 0.9, { type: "sawtooth", slide: 50, vol: 0.06 }); }
   };
 
-  // Recorded voices (DESIGN.md, section 9): Dennis, Bev and the queue say
-  // their fixed lines out loud. A line with a name filled in, or one that
-  // hasn't loaded, keeps the blips.
+  // Recorded voices (DESIGN.md, section 9): everything Dennis, Bev and the
+  // queue can say. They're fetched in the order a round needs them, and what
+  // only one shop needs (its fruit, the queue) waits for that shop. A new or
+  // reworded line needs its recording too, or the page asks for a file that
+  // isn't there. One that hasn't arrived yet is blips.
   var VOICE_DIR = ((document.currentScript && document.currentScript.src) || "/games/unexpected-item/unexpected-item.js").replace(/unexpected-item\.js(\?.*)?$/, "voice/");
+  function flat(v) { return typeof v === "string" ? [v] : Array.isArray(v) ? [].concat.apply([], v.map(flat)) : v ? flat(Object.keys(v).map(function (k) { return v[k]; })) : []; }
+  function fixed(v) { return flat(v).filter(function (t) { return t.indexOf("{") < 0; }); }
   (function () {
-    function flat(v) { return typeof v === "string" ? [v] : Array.isArray(v) ? [].concat.apply([], v.map(flat)) : v ? flat(Object.keys(v).map(function (k) { return v[k]; })) : []; }
-    function fixed(a) { return a.filter(function (t) { return t.indexOf("{") < 0; }); }
-    var queue = fixed(QUEUE);
-    snd.cast(VOICE_DIR, {
-      dennis: fixed(STAGES.map(function (s) { return s.hello; }).concat(flat(SAY), ["Sorry. That was your receipt.", "Approval needed."], Object.keys(SETS).map(function (k) { return SETS[k].q; }))),
-      bev: fixed(flat(BEV)), q0: queue, q1: queue
-    });
+    var hello = STAGES.map(function (s) { return s.hello; });
+    snd.cast(VOICE_DIR, { dennis: fixed([hello[0], SAY.accuse, SAY.back, SAY.lift, SAY.sorry, SAY.early, SAY.late, SAY.accuseBag, SAY.paid]), bev: fixed([BEV.never, BEV.freeze]) });
+    snd.cast(VOICE_DIR, { dennis: fixed([hello, SAY]), bev: fixed(BEV) });
   })();
+  // everything the till might say about a kind of fruit: the question, and
+  // what it makes of your answer (the right one, any wrong one, or its guess)
+  function fruitLines(kind, answer) {
+    var out = [SETS[kind].q];
+    SETS[kind].opts.forEach(function (o) {
+      var name = { name: S.FRUIT[o].name, wrong: S.FRUIT[o].name };
+      (o === answer ? SAY.right : SAY.wrong.concat(SAY.guessed)).forEach(function (l) { out.push(fill(l, name)); });
+    });
+    return out;
+  }
+  function loadStage() {
+    st.dealt.forEach(function (p) { if (p.fruit) snd.cast(VOICE_DIR, { dennis: fruitLines(p.fruit, p.answer) }); });
+    if (queue.length) {
+      var said = flat(QUEUE).map(function (t) { return t.replace("{veg}", st.veg); });
+      snd.cast(VOICE_DIR, { q0: said, q1: said });
+    }
+  }
 
-  // A voice for each speaker: one blip a syllable, with a bit of a tune
-  function voice(who, text, force) {
-    if (snd.speak(who, text, { vol: who === "dennis" ? 0.8 : 0.9, polite: !force })) return;
+  // How far open the mouth of whoever's talking is, 24 times a second: from
+  // the recording itself, or a syllable at a time to go with the blips
+  var LIPS = 24, lips = [];
+  function moveLips(id, syl) {
+    var buf = snd.line(id), top = 0;
+    lips = [];
+    if (!buf || !buf.getChannelData) { while (syl-- > 0) lips.push(0.9, 0.1); return; }
+    var d = buf.getChannelData(0), n = Math.floor(buf.sampleRate / LIPS);
+    for (var i = 0; i + n <= d.length; i += n) {
+      for (var sum = 0, j = i; j < i + n; j += 6) sum += d[j] * d[j];
+      lips.push(Math.sqrt(sum));
+      top = Math.max(top, lips[lips.length - 1]);
+    }
+    lips = lips.map(function (v) { return clamp(v / top * 1.5 - 0.12, 0, 1); });
+  }
+  function mouth(who) {
+    if (talk.who !== who || !talking()) return 0;
+    return shell.reduceMotion ? 0.5 : lips[Math.floor((talk.t - talk.from) * LIPS)] || 0;
+  }
+
+  // Out loud: the recording, or a blip a syllable, with a bit of a tune.
+  // Returns how long it takes, or, with no recording to play, how long it
+  // takes to read.
+  function voice(who, text) {
     var syl = Math.min(16, (text.match(/[aeiouy]+/gi) || []).length);
+    var takes = snd.speak(who, text, { vol: who === "dennis" ? 0.8 : 0.9 });
+    moveLips(who + "-" + snd.slug(text), syl);
+    if (takes) return takes;
     var base = who === "dennis" ? 440 : who === "bev" ? 196 : 262;
     var type = who === "dennis" ? "square" : who === "bev" ? "triangle" : "sawtooth";
     var gap = who === "bev" ? 0.1 : 0.075;
@@ -592,6 +746,7 @@
       var f = base * (1 + 0.12 * Math.sin(i * 1.7 + text.length) + (i === syl - 1 ? -0.12 : 0));
       snd.tone(f, gap * 0.8, { type: type, vol: vol, delay: i * gap });
     }
+    return 0.7 + text.length * 0.03;
   }
 
   // ---------------------------------------------------------------------------
@@ -633,17 +788,20 @@
     if (!playing) return;
     if (phase === "clear") {
       clearT += dt;
-      var last = stage >= STAGES.length - 1;
-      function at(t) { return clearT > t && clearT - dt <= t; }
-      if (!last && at(1)) stageDone();
-      // the end of the run: one last accusation on the way out
-      if (last && at(1.3)) { dennis(SAY.accuse, true); sfx.alarm(); flashT = 0; if (!shell.reduceMotion) shake = 0.6; }
-      if (last && at(2.7)) { dennis("Sorry. That was your receipt.", true); sfx.ok(); }
-      if (last && at(3.9)) stageDone();
+      tickBev(dt);
+      if (stage < STAGES.length - 1) {
+        // the stamp comes down once everyone's had their last word
+        if (clearT > 1 && !turns.length && talking() < 0.9) stageDone();
+      } else if (!encore) {
+        // the end of the run: one last accusation on the way out
+        if (clearT > 1.3 && quiet()) { encore = 1; sfx.alarm(); flashT = 0; if (!shell.reduceMotion) shake = 0.6; cutIn(SAY.accuse, 0.35); }
+      } else if (encore === 1) {
+        if (quiet()) { encore = 2; sfx.ok(); utter("dennis", SAY.receipt); }
+      } else if (talking() < 0.5) stageDone();
       return;
     }
     if (phase !== "play") return;
-    if (!st.hello) { st.hello = true; dennis(info().hello, true); }
+    if (!st.hello) { st.hello = true; say("dennis", info().hello); }
     // the clock, as the first notice lifts and before the belt moves
     if (noticeEnd && now() >= noticeEnd) tell("clock", "Pay before 0:00", 0);
     clock += dt;
@@ -656,7 +814,7 @@
 
     // the shop's clock starts when the belt does
     if (beltWait <= 0) timeLeft = Math.max(0, timeLeft - dt);
-    if (timeLeft <= 10 && !st.tenSaid) { st.tenSaid = true; dennis(SAY.tenLeft, true); }
+    if (timeLeft <= 10 && !st.tenSaid) { st.tenSaid = true; say("dennis", SAY.tenLeft); }
     if (timeLeft <= 0) { closed(); return; }
 
     scanLock = Math.max(0, scanLock - dt);
@@ -674,8 +832,8 @@
 
     if (!frozen && !look && !hand && !drops.length && !falls.length && !belt.length && !pending.length && approvals === 0 && st.tutor) {
       paid();
-    } else if (approvals && !hand && !belt.length && !pending.length && !drops.length && !frozen && Math.random() < dt * 0.25) {
-      dennis(SAY.waitApproval);
+    } else if (approvals && !hand && !belt.length && !pending.length && !drops.length && !frozen && Math.random() < dt * 0.5) {
+      remark("dennis", SAY.waitApproval, 0.5);
     }
     paintHud();
   }
@@ -707,6 +865,8 @@
       }
     }
     bag.up += ((frozen && frozen.up ? 1 : 0) - bag.up) * Math.min(1, dt * 14);
+    talk.t += dt;
+    takeTurns();
     for (var k = bubbles.length - 1; k >= 0; k--) {
       bubbles[k].t += dt;
       if (bubbles[k].t > bubbles[k].life) bubbles.splice(k, 1);
@@ -758,7 +918,7 @@
         if (f.fruit && !f.looked && f.x >= L.sx - 0.2) {
           f.x = Math.max(f.x, L.sx);
           if (!hand && !drops.length) openLook(f);
-          else if (!f.waitSaid) { f.waitSaid = true; dennis(SAY.bagFirst); }
+          else if (!f.waitSaid && remark("dennis", SAY.bagFirst)) f.waitSaid = true;
           break;
         }
       }
@@ -788,7 +948,7 @@
             if (learned.scan && learned.againScan < 3 && !learned.redoScan) { learned.redoScan = true; learned.againScan++; }
           }
           if (!run.roundCalled) { run.roundCalled = true; shell.callout(said, { sound: false, ms: 1100 }); }
-          else if (Math.random() < 0.35) dennis(pick(SAY.round));
+          else if (Math.random() < 0.5) nag(SAY.round);
         }
       }
     }
@@ -815,7 +975,7 @@
     var it = scannable();
     if (it && hand) {
       sfx.refuse();
-      dennis(pick(SAY.holding));
+      nag(SAY.holding);
       scanLock = SCAN_LOCK;
       return;
     }
@@ -828,19 +988,19 @@
       });
       sfx.error();
       scanLock = SCAN_LOCK;
-      if (hand) { dennis(pick(SAY.holding)); return; }
+      if (hand) { nag(SAY.holding); return; }
       if (beltWait > 0) return;
       streak = 0;
-      if (near && near.fruit && dist < 14) { dennis(pick(SAY.fruitMiss)); return; }
+      if (near && near.fruit && dist < 14) { nag(SAY.fruitMiss); return; }
       suspect(SUS_MISS);
       var word = !near || dist > 14 ? "Nothing there" : (near.bar ? barCentre(near) : near.x) < L.sx ? "Early" : "Late";
       // what it did, said where you're looking
       float(L.sx, L.belt + 11, stage > 0 ? word + ". Suspicious" : word, "miss");
       wrongAt(L.sx, L.belt + 5);
       if (learned.scan && learned.againScan < 3 && !learned.redoScan) { learned.redoScan = true; learned.againScan++; }
-      if (word === "Early") dennis(pick(SAY.early));
-      else if (word === "Late") { near.late = true; dennis(pick(SAY.late)); }
-      else if (Math.random() < 0.4) dennis(pick(SAY.missed));
+      if (word === "Early") nag(SAY.early);
+      else if (word === "Late") { near.late = true; nag(SAY.late); }
+      else nag(SAY.missed);
       return;
     }
     scan(it);
@@ -867,16 +1027,18 @@
     if (perfect) judge(true);
     if (!shell.reduceMotion) fx.push({ kind: "flash", t: 0, life: 0.25 });
     if (it.age) {
+      var aged = it.id === "candle" && run.candles++ ? "candle2" : it.id;
       approvals++;
-      approvalNames.push(it.id);
+      approvalNames.push(aged);
       shell.callout("Approval needed", { ms: 1300 });
-      dennis(SAY.age[it.id] || "Approval needed.", true);
+      say("dennis", SAY.age[aged]);
       callBev();
     } else if (streak === 5 || streak === 12) {
-      dennis(pick(SAY.streak));
-      shell.callout(streak === 5 ? "Five in a row" : "Twelve in a row. Suspicious", { sound: false, ms: 1200 });
+      var row = streak;
+      say("dennis", row === 5 ? SAY.streak : SAY.streak12, 1.5, function () { return streak >= row; });
+      shell.callout(row === 5 ? "Five in a row" : "Twelve in a row. Suspicious", { sound: false, ms: 1200 });
     } else if (Math.random() < 0.12) {
-      dennis(pick(SAY.scanned));
+      remark("dennis", SAY.scanned);
     }
   }
 
@@ -933,8 +1095,8 @@
     if (it.heavy) {
       sfx.thud();
       if (!shell.reduceMotion) shake = 0.5;
-      if (it.id === "turkey" && !st.turkeySaid) { st.turkeySaid = true; dennis(SAY.turkey, true); }
-      else if (!st.heavySaid) { st.heavySaid = true; dennis(pick(SAY.heavy), true); }
+      if (it.id === "turkey" && !st.turkeySaid) { st.turkeySaid = true; say("dennis", SAY.turkey, 1.2); }
+      else if (!st.heavySaid) { st.heavySaid = true; say("dennis", SAY.heavy, 1.2); }
       if (!run.heavyCalled) { run.heavyCalled = true; shell.callout("Heavy item", { sound: false, ms: 1100 }); }
     } else sfx.rustle();
   }
@@ -972,8 +1134,8 @@
     // and the lights get their ring, if they haven't had it
     if (!itsMistake && cause !== "bag") tell("sus", "Five lit: accused", 0.4);
     bev.cause = cause;
-    dennis(cause === "watch" ? pick(SAY.accuseWatch) : cause === "bag" ? pick(SAY.accuseBag) : SAY.accuse, true);
     sfx.alarm();
+    cutIn(cause === "watch" ? SAY.accuseWatch : cause === "bag" ? SAY.accuseBag : SAY.accuse, 0.45);
     if (!shell.reduceMotion) shake = 1;
     flashT = 0;
     callBev();
@@ -983,7 +1145,8 @@
     frozen.t = (frozen.t || 0) + dt;
     frozen.nag = (frozen.nag || 0) - dt;
     if (frozen.nag <= 0) { frozen.nag = 1.2; sfx.nag(); }
-    if (frozen.step === "lift" && !frozen.liftSaid && frozen.t > 1.7) { frozen.liftSaid = true; dennis(SAY.lift, true); }
+    // still not lifted it: it tells you to, once it's finished accusing you
+    if (frozen.step === "lift" && !frozen.liftSaid && frozen.t > 1.7 && remark("dennis", SAY.lift, 0.4)) frozen.liftSaid = true;
     if (frozen.step === "check" && !settling()) {
       // the ritual worked. This time.
       frozen = null;
@@ -991,7 +1154,7 @@
       learned.ritual = true;
       sus = Math.min(sus, SUS_AFTER);
       shell.callout("Item: expected", { sound: false, ms: 1200 });
-      dennis(pick(SAY.sorry), true);
+      say("dennis", SAY.sorry, 3);
       sfx.ok();
       return;
     }
@@ -1008,10 +1171,11 @@
       frozen.up = false;
       frozen.tries++;
       scale.total = scale.t = wobble;
-      dennis(pick(SAY.again), true);
       shell.callout("Too soon. Wait for OK", { ms: 1400 });
       wrongAt(scaleMark().x, scaleMark().y);
       sfx.alarm();
+      // (if it's still busy with the last accusation, that'll do)
+      if (![SAY.accuse, SAY.accuseBag, SAY.accuseWatch, SAY.again].some(saying)) cutIn(SAY.again, 0.45);
       if (!shell.reduceMotion) shake = 0.6;
       return;
     }
@@ -1020,7 +1184,7 @@
       frozen.step = "back";
       scale.total = scale.t = wobble;
       sfx.lift();
-      dennis(SAY.back, true);
+      say("dennis", SAY.back, WAIT, function () { return frozen && frozen.step === "back"; });
     } else if (frozen.step === "back") {
       frozen.up = false;
       frozen.step = "check";
@@ -1039,7 +1203,8 @@
     look = { item: it, set: set, opts: opts, answer: opts.indexOf(it.answer), t: 0,
              limit: (stage === 3 ? 4 : stage === 2 ? 4.5 : 5) * mods.lookup, sel: 0, result: null };
     sfx.nag();
-    voice("dennis", set.q);
+    // it reads the question out, unless you've answered it by then
+    say("dennis", set.q, 1, function () { return look && look.set === set && !look.result; });
     // the pictures are canvas only, so read the question and the four out
     shell.announce(set.q + " " + opts.map(function (o, i) { return (i + 1) + ": " + S.FRUIT[o].name + "."; }).join(" "));
     run.fruit++;
@@ -1076,6 +1241,7 @@
     var wrong = S.FRUIT[look.opts[i]].name;
     look.sel = i;
     look.result = { i: i, ok: right, guessed: guessed, t: 0 };
+    if (talk.what === look.set.q) cutOff();      // (it only stops the question: Bev gets to finish)
     if (right) {
       var quick = Math.max(0, 1 - look.t / look.limit);
       var pts = Math.round((150 + 100 * quick) * mods.points / 10) * 10;
@@ -1093,8 +1259,7 @@
       if (guessed) { sfx.guess(); look.stamp = { text: "Guessed: " + wrong.toLowerCase(), opts: { ms: 1300 } }; }
       else { sfx.wrong(); look.stamp = { text: "Charged as " + wrong.toLowerCase(), opts: { ms: 1300 } }; }
     }
-    look.say = right ? fill(pick(SAY.right), { name: name }) :
-      guessed ? fill(SAY.guessed, { wrong: wrong }) : fill(pick(SAY.wrong), { name: wrong, wrong: wrong });
+    look.say = fill(deal(right ? SAY.right : guessed ? SAY.guessed : SAY.wrong), { name: right ? name : wrong, wrong: wrong });
   }
 
   function closeLook() {
@@ -1107,7 +1272,7 @@
     look = null;
     tiles = [];
     run.scanned++;
-    dennis(line, true);
+    say("dennis", line);
   }
 
   // ---------------------------------------------------------------------------
@@ -1118,7 +1283,7 @@
     if (info().edge) sus += SUS_EDGE / mods.drain * dt;
     else sus -= SUS_DRAIN * mods.drain * dt;
     sus = clamp(sus, 0, 100);
-    if (sus > 50 && !susCalled) { susCalled = true; dennis(pick(SAY.high)); }
+    if (sus > 50 && !susCalled && remark("dennis", SAY.high, 0.3)) susCalled = true;
     if (stage > 0 && sus > 0.5) tell("sus", "Five lit: accused", 0.7);
     if (sus < 30) susCalled = false;
     if (sus >= 100) accuse("watch");
@@ -1156,41 +1321,45 @@
   function walkTime() { return info().walk * mods.walk; }
 
   function callBev() {
-    if (bev.state === "off" || bev.state === "out") {
-      bev.state = "in";
-      bev.walking = true;
-      bev.coming = Math.random() < 0.6 ? 1.4 : -1;
-    }
+    if (bev.state !== "off" && bev.state !== "out" && bev.state !== "stay") return;
+    bev.state = "in";
+    bev.walking = true;
+    bev.told = Math.random() < 0.4;        // the till isn't going to say she's coming
+    bev.seen = Math.random() < 0.5;        // ...or that she's here
+    bev.t = 0;
   }
 
   function tickBev(dt) {
-    var speedIn = (L.bevX - L.bevOff) / walkTime();
+    var speedIn = (L.bevX - L.bevOff) / walkTime(), speedOut = speedIn * 2.2;
     var wasStep = Math.floor(bev.phase / Math.PI);
     if (bev.walking) bev.phase += dt * (bev.state === "out" ? 9 : 5);
-    if (bev.coming > 0) {
-      bev.coming -= dt;
-      if (bev.coming <= 0 && bev.state === "in" && !frozen) dennis(pick(SAY.coming));
-      else if (bev.coming <= 0 && bev.state === "in") bev.coming = 1;
-    }
+    bev.t += dt;
     if (bev.state === "in") {
       if (!needed()) {
-        bev.state = "out";
-        say("bev", pick(BEV.never), true);
+        // sorted without her. If she's got as far as the shop floor she stops,
+        // lets Dennis finish saying sorry, and has her say before she goes.
+        if (bev.x < -2) bev.state = "out";
+        else {
+          stay();
+          say("bev", BEV.never, 4, function () { return bev.state === "stay"; });
+        }
       } else {
         bev.x = Math.min(L.bevX, bev.x + speedIn * dt);
-        if (bev.x >= L.bevX) {
+        var left = (L.bevX - bev.x) / speedIn;       // seconds until she's here
+        // the till says she's coming, and says when it can see her, if there's
+        // time to say it before she gets there
+        if (!bev.told && !frozen && bev.t > 1.4 && (left < 1.6 || remark("dennis", SAY.coming, 0.3))) bev.told = true;
+        if (!bev.seen && left < 2.1) { bev.seen = true; if (!mods.chat) remark("dennis", SAY.arrive, 0.2); }
+        if (!left) {
           bev.state = mods.chat ? "chat" : "swipe";
           bev.walking = false;
           bev.t = 0;
-          if (mods.chat) say("bev", pick(BEV.chat), true);
-          else if (Math.random() < 0.5) dennis(pick(SAY.arrive));
+          if (mods.chat) say("bev", BEV.chat, 1.2);
         }
       }
     } else if (bev.state === "chat") {
-      bev.t += dt;
       if (bev.t > mods.chat) { bev.state = "swipe"; bev.t = 0; }
     } else if (bev.state === "swipe") {
-      bev.t += dt;
       bev.reach = clamp(bev.t < 0.3 ? bev.t / 0.3 : bev.t > 0.85 ? 1 - (bev.t - 0.85) / 0.25 : 1, 0, 1);
       if (bev.t >= 0.55 && !bev.done) {
         bev.done = true;
@@ -1200,31 +1369,34 @@
         if (frozen) { frozen = null; afterAccuse(); sorryT = 0; }
         if (approvals) { run.approved += approvals; approvals = 0; approvalNames = []; }
         var why = bev.cause === "bag" ? BEV.bag : bev.cause === "watch" ? BEV.watch : BEV.freeze;
-        var line = froze && ok ? pick(BEV.both) : ok ? what || pick(BEV.approve) : info().xmas && Math.random() < 0.5 ? pick(BEV.xmas) : pick(why);
-        say("bev", line, true);
-        shell.callout(ok ? "Approved. Didn't look" : "Sorted. Didn't look", { sound: false, ms: 1300 });
+        // (if she's still telling you about her day, she doesn't stop for this)
+        if (!saying(BEV.chat)) say("bev", froze && ok ? BEV.both : ok ? what || BEV.approve : info().xmas && Math.random() < 0.5 ? BEV.xmas : why, 4);
+        // (she's said it, so with the fruit up there's no stamp on top of it)
+        if (!look) shell.callout(ok ? "Approved. Didn't look" : "Sorted. Didn't look", { sound: false, ms: 1300 });
       }
-      if (bev.t >= 1.1) { bev.state = "out"; bev.walking = true; bev.done = false; bev.reach = 0; }
+      if (bev.t >= 1.1) { bev.done = false; bev.reach = 0; stay(); }
+    } else if (needed()) {
+      callBev();          // wanted again before she'd got away
+    } else if (bev.state === "stay") {
+      // she goes once she's said it, or near enough to finish on the way
+      var mine = turns.some(function (n) { return n.who === "bev"; });
+      var over = talk.who !== "bev" || talking() < (bev.x - L.bevOff) / speedOut * 0.6;
+      if (bev.t > 0.4 && !mine && over) { bev.state = "out"; bev.walking = true; }
     } else if (bev.state === "out") {
-      if (needed()) { bev.state = "in"; }
-      else {
-        bev.x = Math.max(L.bevOff, bev.x - speedIn * 2.2 * dt);
-        if (bev.x <= L.bevOff) { bev.state = "off"; bev.walking = false; }
-      }
+      bev.x = Math.max(L.bevOff, bev.x - speedOut * dt);
+      if (bev.x <= L.bevOff) { bev.state = "off"; bev.walking = false; }
     }
     if (bev.walking && Math.floor(bev.phase / Math.PI) !== wasStep && bev.x > -4) sfx.step();
   }
 
-  // The queue on Christmas Eve: they tut, and now and then they say something
+  // where she is, standing there with her tea
+  function stay() { bev.state = "stay"; bev.walking = false; bev.t = 0; }
+
+  // The queue on Christmas Eve: they tut, and now and then, when it's gone
+  // quiet, one of them says something
   function tickQueue(dt) {
-    if (!queue.length) return;
-    queue.forEach(function (q) { q.shout = Math.max(0, q.shout - dt); });
-    var chance = (frozen ? 0.18 : 0.05) * dt;
-    if (beltWait <= 0 && Math.random() < chance) {
-      var i = Math.floor(Math.random() * queue.length);
-      queue[i].shout = 1.6;
-      say("q" + i, pick(QUEUE).replace("{veg}", st.veg));
-    }
+    if (!queue.length || beltWait > 0 || Math.random() > (frozen ? 0.5 : 0.2) * dt) return;
+    remark("q" + Math.floor(Math.random() * queue.length), frozen ? QUEUE.stuck : QUEUE.wait, 0.6);
   }
 
   // ---------------------------------------------------------------------------
@@ -1245,9 +1417,8 @@
     st.secs = secs;
     if (DEBUG) dlog.push("paid " + (stage + 1) + ": " + timeLeft.toFixed(1) + "s left, accused " + st.accused + ", fault " + st.fault + ", sus " + Math.round(sus));
     sfx.paid();
-    dennis(pick(SAY.paid), true);
+    say("dennis", stage === 3 ? SAY.thanks : SAY.paid, 6);     // (after Bev, if she's mid-sentence)
     shell.callout(stage === 3 ? "Paid. Reluctantly" : "Paid", { sound: false, ms: 1300 });
-    bubbles = bubbles.filter(function (b) { return b.who === "dennis"; });
   }
 
   // called a moment after paying: the stage break, or the end of the run
@@ -1300,7 +1471,7 @@
     if (phase !== "play") return;
     phase = "over";
     if (DEBUG) dlog.push("shut " + (stage + 1) + ": " + st.done + "/" + info().count + " bagged, accused " + st.accused);
-    dennis(SAY.shut, true);
+    cutIn(SAY.shut, 0);
     paintHud();
     sfx.shutter();
     // no stamp: the Closed sign on the shutters is the moment
@@ -1333,7 +1504,7 @@
       heading: heading,
       line: line,
       stats: stats,
-      delay: all ? 1000 : 1800,
+      delay: all ? 1000 : Math.max(1800, talking() * 1000 + 100),
       share: fmt(score) + " points, " + (all ? "paid for everything" : "stage " + (stage + 1) + " of 4") + ", " + accused
     });
     if (all) phase = "over-paid";
@@ -1408,13 +1579,16 @@
   // ---------------------------------------------------------------------------
   function resize(w, h, dpr) {
     W = w; H = h; DPR = dpr;
-    U = Math.min(W, H) / 100;
+    // A tall phone sees a little less of the shop, so everything in it is
+    // bigger: 86 units across, where a square is 100
+    L.near = N.flags.clip ? 0 : clamp((H / W - 1) / 0.4, 0, 1);
+    U = Math.min(W / (100 - 14 * L.near), H / 100);
     WW = W / U; WH = H / U;
     ctx = (shell ? shell.canvas : root.querySelector("canvas")).getContext("2d");
     var oldSx = L.sx;
     layout();
     S.init(T || N.tokens(root), U * DPR);
-    back = null; front = null; boxes = null;
+    back = null; front = null; boxes = null; wraps = {};
     // in-game stamps land under the belt, clear of the till's face, its
     // instructions and the scale (the kit's callout position), and under the
     // "Round again" sign when it's there
@@ -1567,7 +1741,7 @@
     S.solid(c, S.rr(L.bagX - L.bagW / 2 - 1.6, y - 1, L.bagW + 3.2, 1.4, 0.4), T.paper, 0.5);
     // a sign by the chute, where there's room for it at a readable size (on a
     // phone the touch buttons have that corner, and the callout says it)
-    if (L.roundSign) sign(c, cx + 3.4, y + 15.5, "Round again");
+    if (L.roundSign) sign(c, cx + 3.4 - L.near * 1.4, y + 15.5, "Round again");
     // the floor
     c.fillStyle = T.ink;
     c.fillRect(-2, L.floor, WW + 4, WH);
@@ -1608,11 +1782,11 @@
 
   // The basket (or trolley) on the floor: whatever's not on the belt yet
   function drawBasket(c) {
-    if (L.compact) return;
+    if (!L.basketX) return;
     var s = info();
     var trolley = stage > 0;
     var w = trolley ? 26 : 20, h = trolley ? 11 : 9;
-    var x = Math.max(w / 2 + 1, L.sx - 40 - w / 2), y = L.floor - (trolley ? 4 : 0.4);
+    var x = L.basketX, y = L.floor - (trolley ? 4 : 0.4);
     // what's left, poking out of the top
     c.save();
     c.beginPath(); c.rect(x - w / 2, -50, w, y - h + 2.2 + 50); c.clip();
@@ -1685,9 +1859,9 @@
   // ---------------------------------------------------------------------------
   function mood() {
     if (frozen) return "alarm";
-    if (sorryT > 0) return "sorry";
+    if (encore) return encore === 1 ? "alarm" : "sorry";
+    if (sorryT > 0 || saying(SAY.sorry)) return "sorry";
     if (look) return "puzzled";
-    if (phase === "clear" && stage >= STAGES.length - 1 && clearT > 1.3) return clearT < 2.7 ? "alarm" : "sorry";
     if (phase === "clear") return "calm";
     if (sus > 66) return "angry";
     if (sus > 33) return "watch";
@@ -1714,7 +1888,7 @@
     S.text(c, said, L.kx, y1 - stripH / 2 + 0.25, size, { colour: alarm ? T.paper : T.ink });
 
     // the face
-    var fx0 = L.kx, fy = y0 + (h - stripH) * 0.48, R = Math.min(w * 0.42, (h - stripH) * 0.55);
+    var fx0 = L.kx, fy = L.faceY, R = L.faceR;
     var ink = T.ink;
     // where it's looking: at the next barcode, at you, or at the fruit
     var target = lookTarget();
@@ -1745,10 +1919,12 @@
       else { inner = -R * 0.4; outer = -R * 0.56; }
       S.line(c, [[fx0 + s * R * 0.16, ey + inner], [fx0 + s * R * 0.78, ey + outer]], R * 0.13);
     });
-    var my = fy + R * 0.52;
+    // its mouth moves with what it's saying
+    var my = fy + R * 0.52, gape = mouth("dennis");
     if (m === "alarm") {
-      var open = shell.reduceMotion ? 0.7 : 0.55 + Math.abs(Math.sin(flashT * 9)) * 0.45;
-      S.solid(c, S.ell(fx0, my, R * 0.26, R * 0.2 * open + 0.3), T.ink, 0.01);
+      S.solid(c, S.ell(fx0, my, R * 0.26, R * 0.2 * (0.45 + 0.55 * gape) + 0.3), T.ink, 0.01);
+    } else if (gape > 0.2) {
+      S.solid(c, S.ell(fx0, my, R * (m === "sorry" ? 0.13 : 0.2), R * 0.16 * gape + 0.2), T.ink, 0.01);
     } else if (m === "sorry") {
       S.solid(c, S.ell(fx0, my, R * 0.08, R * 0.07), T.ink, 0.01);
     } else if (m === "puzzled") {
@@ -1783,6 +1959,7 @@
   // what the strip on the screen says
   function instruction() {
     if (phase === "over") return "Closed";
+    if (encore === 1) return "Unexpected item";
     if (phase !== "play") return "Thank you";
     if (frozen) return frozen.step === "lift" ? (settling() ? "Unexpected item" : "Remove the item") : frozen.step === "back" ? (settling() ? "Please wait" : "Replace the item") : "Please wait";
     if (look) return "Look up item";
@@ -1803,7 +1980,7 @@
 
   function drawLamp(c) {
     var x = L.kx, y = L.kTop - 1.4;
-    var on = needed();
+    var on = needed() || encore === 1;
     var lit = on && (shell.reduceMotion || Math.floor(flashT * 3) % 2 === 0);
     var dome = new Path2D();
     dome.arc(x, y, 2.4, Math.PI, 0);
@@ -1973,8 +2150,9 @@
   function drawScale(c) {
     // wide enough for "Put back" at a readable size
     var x = L.bagX, y = L.belt + 2.6, w = Math.max(22, S.measure(c, "Put back", L.tmin) + 10.8), h = 8.4;
+    L.scaleX = x - w / 2;
     // its label, except on a touch screen, where the Scan button has that corner
-    if (!L.compact) S.text(c, "Bagging area", x, y + h + 2.2, Math.max(2.4, L.tmin), { colour: T.paper });
+    if (!L.compact) S.text(c, "Bagging area", x, y + h + 3.8, Math.max(2.4, L.tmin), { colour: T.paper });
     var waiting = settling();
     var word, bg, fg;
     if (frozen && !waiting) { word = frozen.step === "lift" ? "Lift it" : frozen.step === "back" ? "Put back" : "Wait"; bg = T.paper; fg = T.ink; }
@@ -1986,7 +2164,7 @@
     if (frozen && !waiting) { S.ink(c, 0.6, T.red); c.strokeRect(x - w / 2 + 7.6, y + 1, w - 8.6, h - 2); }
     var size = Math.max(4.6, L.tmin);
     while (S.measure(c, word, size) > w - 10.6 && size > L.tmin) size = Math.max(L.tmin, size - 0.2);
-    S.text(c, word, x + 3.9, y + h / 2 + 0.35, size, { colour: fg });
+    S.text(c, word, x + 3.3, y + h / 2 + 0.35, size, { colour: fg });
     // the dial: the needle swings until it settles
     var dx = x - w / 2 + 3.9, dy = y + h - 1.6;
     var dial = new Path2D();
@@ -2028,7 +2206,7 @@
       phase: bev.phase, walking: bev.walking && !shell.reduceMotion, reach: bev.reach,
       look: swiping ? -1 : bev.state === "out" ? -1 : 1,
       shut: swiping && bev.reach > 0.5,
-      shout: bubbles.some(function (b) { return b.who === "bev" && b.t < 1.2; }),
+      shout: mouth("bev") > 0.25, talking: talk.who === "bev" && talking() > 0,
       mug: bev.state !== "swipe", steam: true, xmas: info().xmas, face: bev.state === "out" ? -1 : 1,
       badge: 2.4 * L.bevK * U >= 12        // her name badge, where it's big enough to read
     };
@@ -2040,7 +2218,7 @@
     for (var i = queue.length - 1; i >= 0; i--) {
       var q = queue[i], at = queueSpot(i);
       if (at.x < -12) continue;
-      S.shopper(c, at.x, at.y, at.k, { coat: q.coat, hat: q.hat, look: 1, shout: q.shout > 0, tache: q.tache });
+      S.shopper(c, at.x, at.y, at.k, { coat: q.coat, hat: q.hat, look: 1, shout: mouth("q" + i) > 0.25, tache: q.tache });
     }
   }
 
@@ -2074,18 +2252,21 @@
 
   // The look-up screen: what's on the scale, four pictures (one of them
   // right) and a clock. A row of four on wide screens, two by two on phones.
-  // With a mouse or keys it sits under the belt, so you can see the till
-  // looking puzzled; on a touch screen it sits over the top, clear of the
-  // buttons. Nothing on it is drawn under 12px.
+  // It sits under the belt, or on a tall phone under the till's chin, so you
+  // can see the till looking puzzled, and clear of the touch buttons. A
+  // screen too short for that has it over the top. Nothing on it is drawn
+  // under 12px.
   function drawLookup(c) {
     if (!look) { tiles = []; return; }
     var narrow = L.narrow;
-    var under = !narrow && !L.compact;
     var left = 8, right = W - 8, w = right - left;
-    var top, bottom;
-    if (under) {
-      top = (L.belt + 2.4) * U;
-      bottom = Math.min(H - 8, top + Math.max(150, W * 0.3));
+    var top = (L.belt + 2.4) * U, bottom = H - (L.compact ? 88 : 8);
+    look.over = narrow || (L.compact && bottom - top <= 140);
+    if (!look.over) {
+      bottom = Math.min(bottom, top + Math.max(150, W * 0.3));
+    } else if (L.over) {
+      top = (L.faceY + L.faceR * 0.85) * U;
+      bottom = Math.min(bottom, top + w);
     } else {
       top = hudBottom(left, right);
       bottom = narrow ? Math.min((L.belt + 13) * U, H - 88) : (L.belt - 14) * U;
@@ -2106,7 +2287,7 @@
     c.strokeRect(left, top, w, h);
     // the question and the clock: the question takes two lines rather than
     // getting any smaller than 12px
-    var qs = clamp(U * 3.6, 12, 22);
+    var qs = clamp(U * 3.6, 12, 30);
     var left2 = Math.max(0, look.limit - look.t);
     c.font = qs + "px " + T.display;
     var qLines = [look.set.q.toUpperCase()];
@@ -2125,7 +2306,7 @@
     c.fillRect(left + 9, barY + 1, (w - 18) * (look.result ? 0 : left2 / look.limit), 3);
 
     var by = barY + 11, bh = bottom - by - 8, gap = 6;
-    var ls = clamp(U * 2.7, 12, 16);
+    var ls = clamp(U * 3, 12, 24);
     // what's on the scale, in a dashed frame
     var hw = Math.round(w * (narrow ? 0.27 : 0.19));
     var hx = left + 8;
@@ -2186,7 +2367,7 @@
         S.drawFruit(c, look.opts[i], tx + tw / 2, ty + 8 + ps * 0.96, ps, DPR);
       }
       // the number to press
-      var nr = clamp(ls * 0.7, 9.5, 12);
+      var nr = clamp(ls * 0.7, 9.5, 16);
       c.fillStyle = T.ink;
       c.beginPath(); c.arc(tx + nr + 3, ty + nr + 3, nr, 0, Math.PI * 2); c.fill();
       c.fillStyle = T.paper;
@@ -2197,7 +2378,7 @@
       tiles.push({ x: tx, y: ty, w: tw, h: th });
       // and a tick or a cross in its corner, so it's never colour alone
       if (isAns || isPick) {
-        var mr = 11, mx = tx + tw - mr - 4, my = ty + mr + 4, ma = mr * 0.45;
+        var mr = nr * 1.15, mx = tx + tw - mr - 4, my = ty + mr + 4, ma = mr * 0.45;
         c.beginPath(); c.arc(mx, my, mr, 0, Math.PI * 2);
         c.fillStyle = isAns ? T.right : T.red; c.fill();
         c.lineWidth = 2; c.strokeStyle = T.ink; c.stroke();
@@ -2220,9 +2401,12 @@
     return lines.slice(0, 2);
   }
 
-  // Where each speaker's bubble comes from, in CSS pixels
+  // Where each speaker's bubble comes from, in CSS pixels, and which side of
+  // them it's on (mid: how high up it hangs, if that isn't level with them,
+  // and top: how high it may go)
   function anchor(who) {
-    if (who === "dennis") return { x: L.dennis.x * U, y: L.dennis.y * U, side: "right" };
+    if (who === "dennis") return { x: L.dennis.x * U, y: L.dennis.y * U, side: L.over ? "up" : "right" };
+    if (who === "bev" && L.chin) return { x: (bev.x + 6.4 * L.bevK) * U, y: (L.belt - 19) * U, side: "right", mid: L.bevSays * U, top: L.mouthB * U };
     if (who === "bev") return { x: bev.x * U, y: (bevBase() - 37 * L.bevK) * U, side: "up" };
     var at = queueSpot(parseInt(who.slice(1), 10));
     return { x: Math.max(4, at.x) * U, y: (at.y - 34 * at.k) * U, side: "up" };
@@ -2232,35 +2416,44 @@
   // short lines of capitals at most (DESIGN.md, section 7)
   // how a bubble's words fall into lines, and its sizes
   function bubbleText(c, who, text, inset) {
-    var a = anchor(who);
+    var key = who + text, known = wraps[key];
+    inset = inset || (known && known.inset);
+    var a = anchor(who), over = L.over && who === "dennis";
     // on a very small screen a long line of Dennis's comes in over the blank
     // side of his screen, so it still fits in two lines
     if (inset) a.x = L.dennisIn * U;
-    var size = clamp(U * 3.3, 12, 20);
+    var size = over ? clamp(U * 4, 14, 22) : clamp(U * 3.3, 12, 28);
     c.font = size + "px " + T.display;
     var pad = size * (L.narrow ? 0.42 : 0.5);
     var gap = L.narrow ? 4 : size * 0.7;
-    var maxW = a.side === "right" ? Math.min(W - a.x - gap - (L.narrow ? 4 : 14), size * 15) : Math.min(size * 13, L.narrow ? Math.max(W * 0.52, Math.min(W * 0.62, 160)) : W * 0.46);
-    maxW = Math.max(maxW, size * 6);
-    var bt = { a: a, size: size, pad: pad, gap: gap, lines: wrapAll(c, text.toUpperCase(), maxW - pad * 2) };
-    if (bt.lines.length > 2 && who === "dennis" && L.narrow && !inset) return bubbleText(c, who, text, true);
-    return bt;
+    if (!known) {
+      var maxW = over ? Math.min(W - 16, size * 17)
+        : who === "bev" && L.chin ? (L.bagX - 10 - L.bevX - 6.4 * L.bevK) * U - gap      // (she keeps off what's in your hand)
+        : a.side === "right" ? Math.min(W - a.x - gap - (L.narrow ? 4 : 14), size * 15)
+        : Math.min(size * 13, L.narrow ? Math.max(W * 0.52, Math.min(W * 0.62, 160)) : W * 0.46);
+      maxW = Math.max(maxW, size * 6);
+      known = { inset: !!inset, lines: wrapEven(c, text.toUpperCase(), maxW - pad * 2), w: 0 };
+      if (known.lines.length > 2 && who === "dennis" && L.narrow && !L.over && !inset) return bubbleText(c, who, text, true);
+      known.lines.forEach(function (l) { known.w = Math.max(known.w, c.measureText(l).width); });
+      wraps[key] = known;
+    }
+    return { a: a, size: size, pad: pad, gap: gap, lines: known.lines, w: known.w };
   }
 
   function drawBubble(c, b, placed) {
     if (b.who === "bev" && bev.state === "off") return;
-    if (look && b.who === "dennis") return;
+    if (look && (look.over || b.who === "dennis")) return;      // (under the card, or on it: it's the question)
     var bt = bubbleText(c, b.who, b.text);
     var a = bt.a, size = bt.size, pad = bt.pad, gap = bt.gap, lines = bt.lines, lh = size * 1.02;
-    var tw = 0;
-    lines.forEach(function (l) { tw = Math.max(tw, c.measureText(l).width); });
-    var bw = tw + pad * 2, bh = lines.length * lh + pad * 1.2;
+    var bw = bt.w + pad * 2, bh = lines.length * lh + pad * 1.2;
     var bx, by;
     if (a.side === "right") {
       bx = clamp(a.x + gap, 6, W - bw - 4);
-      by = a.y - bh / 2;
+      by = a.mid ? Math.max(a.top, a.mid - bh / 2) : a.y - bh / 2;
     } else {
       bx = clamp(a.x - bw / 2, 6, W - bw - 6);
+      // nobody's words go over Dennis's face, if there's room to one side
+      if (b.who !== "dennis" && !L.narrow) bx = Math.max(6, Math.min(bx, (L.kx - L.faceR * 0.85 - 1) * U - bw));
       by = a.y - bh - size * 0.7;
     }
     var top = hudBottom(bx, bx + bw);
@@ -2281,7 +2474,7 @@
     c.globalAlpha = Math.min(pop, clamp((b.life - b.t) * 3, 0, 1));
     var r = Math.min(9, bh / 2);
     c.beginPath();
-    if (a.side === "right") {
+    if (a.side === "right" && !a.mid) {
       var ty = clamp(a.y, by + r + 2, by + bh - r - 2);
       c.moveTo(bx + r, by);
       c.arcTo(bx + bw, by, bx + bw, by + bh, r);
@@ -2293,12 +2486,12 @@
       c.arcTo(bx, by, bx + bw, by, r);
     } else {
       var under = by > a.y;
-      var tx = clamp(a.x, bx + 12, bx + bw - 12);
+      var tx = clamp(a.x, bx + 12, bx + bw - 12), lean = a.mid ? clamp(a.x + 2, bx - 8, bx + 10) : tx - 2;
       c.moveTo(bx + r, by);
       if (under) { c.lineTo(tx - 5, by); c.lineTo(tx - 2, by - size * 0.7); c.lineTo(tx + 6, by); }
       c.arcTo(bx + bw, by, bx + bw, by + bh, r);
       c.arcTo(bx + bw, by + bh, bx, by + bh, r);
-      if (!under) { c.lineTo(tx + 6, by + bh); c.lineTo(tx - 2, by + bh + size * 0.7); c.lineTo(tx - 5, by + bh); }
+      if (!under) { c.lineTo(tx + 6, by + bh); c.lineTo(lean, by + bh + size * 0.7); c.lineTo(tx - 5, by + bh); }
       c.arcTo(bx, by + bh, bx, by, r);
       c.arcTo(bx, by, bx + bw, by, r);
     }
@@ -2324,6 +2517,17 @@
     });
     return lines;
   }
+  // The same number of lines, evened out, so one never ends up as a word on
+  // its own
+  function wrapEven(c, text, maxW) {
+    var best = wrapAll(c, text, maxW);
+    for (var w = maxW * 0.95; best.length > 1 && w > maxW * 0.5; w -= maxW * 0.05) {
+      var lines = wrapAll(c, text, w);
+      if (lines.length > best.length) break;
+      best = lines;
+    }
+    return best;
+  }
 
   // The pointer (DESIGN.md, section 10, as in Speak to a Human): a dashed
   // paper ring round the one thing to deal with now, and a word on its edge.
@@ -2334,18 +2538,18 @@
     c.save();
     c.beginPath();
     c.roundRect ? c.roundRect(x, y, w, h, Math.min(8, h / 2)) : c.rect(x, y, w, h);
-    c.lineWidth = 5;
+    var px = clamp(U * 3, 12, 24), thick = Math.max(3, U * 0.5);
+    c.lineWidth = thick + 2;
     c.strokeStyle = T.ink;
     c.stroke();
-    c.lineWidth = 3;
+    c.lineWidth = thick;
     c.strokeStyle = T.paper;
-    c.setLineDash([7, 5]);
-    c.lineDashOffset = calm ? 0 : -clock * 20;
+    c.setLineDash([thick * 7 / 3, thick * 5 / 3]);
+    c.lineDashOffset = calm ? 0 : -clock * thick * 20 / 3;
     c.stroke();
     c.setLineDash([]);
-    var px = 12;
     c.font = px + "px " + T.display;
-    var tw = c.measureText(word.toUpperCase()).width + 14, th = px + 9;
+    var tw = c.measureText(word.toUpperCase()).width + px * 1.2, th = px * 1.75;
     var bob = calm ? 0 : Math.sin(clock * 6) * 1.5;
     var tx, ty;
     if (at === "left" && x - tw - 4 >= 4) { tx = x - tw - 4 + bob; ty = y + h / 2 - th / 2; }
@@ -2389,7 +2593,8 @@
   // where a tick or a cross for the scale lands: just off its right end
   function scaleMark() {
     var r = scaleRect();
-    return { x: r.x + r.w + Math.max(2.2, 9 / U) + 0.4, y: r.y + r.h / 2 };
+    var size = Math.max(2.2, 9 / U) + 0.4;
+    return { x: Math.min(r.x + r.w + size, WW - size - 0.4), y: r.y + r.h / 2 };
   }
 
   // The one thing the pointer teaches right now, until you've shown you
@@ -2490,10 +2695,16 @@
   function drawFloats(c) {
     floats.forEach(function (f) {
       var k = f.t / f.life;
-      var size = Math.max(3.4, 13 / U);
+      var size = Math.max(3.4, 13 / U), x = f.x, room = L.scaleX - 0.8;
+      // under the belt, a long one keeps off the scale, which you're about to
+      // read: a bit smaller, then further left
+      if (f.y > L.belt) {
+        while (S.measure(c, f.text, size) / 2 > room - x && size > 13 / U) size = Math.max(13 / U, size - 0.2);
+        x = Math.min(x, room - S.measure(c, f.text, size) / 2);
+      }
       c.save();
       c.globalAlpha = 1 - k * k;
-      S.text(c, f.text, f.x, f.y - k * 5, size, { base: "bottom", stroke: size * 0.3,
+      S.text(c, f.text, x, f.y + 0.6 - k * 2, size, { base: "bottom", stroke: size * 0.3,      // (never up into the tick)
         colour: f.kind === "miss" ? T.red : f.kind === "perfect" ? T.right : T.paper });
       c.restore();
     });
@@ -2609,9 +2820,10 @@
     // the pointer: a move's ring first; a meter's ring only while no move needs one
     var h = hint(), m = null;
     if (ptag && phase !== "play") ptag = null;
-    // it waits for the move (or the look-up, or an accusation), then has its
-    // full turn; cut off after most of its turn, it's had it
-    var due = moveDue();
+    // it waits for the move (or the look-up, or an accusation, or Bev, whose
+    // words go by the suspicion lights on a tall screen), then has its full
+    // turn; cut off after most of its turn, it's had it
+    var due = moveDue() || (ptag && ptag.what === "sus" && L.chin && bubbles.some(function (b) { return b.who === "bev"; }));
     if ((h || look || frozen || due) && ptag) {
       if (ptag.t > TAG_LEN * 0.6) ptag = null;
       else ptag.t = Math.min(ptag.t, 0);
@@ -2649,6 +2861,7 @@
     againLabel: "Shop again",
     daily: true,
     smallCallouts: true,
+    fullOnTouch: true,       // in a phone's square the notice and the stamps cover what they're about
     keys: {
       up: [], down: [],
       left: ["ArrowLeft", "KeyA"], right: ["ArrowRight", "KeyD"],
@@ -2715,9 +2928,8 @@
         }
         each(SAY, function (t) { check("dennis", t); });
         STAGES.forEach(function (s) { check("dennis", s.hello); });
-        check("dennis", "Sorry. That was your receipt.");
         each(BEV, function (t) { check("bev", t); });
-        QUEUE.forEach(function (t) { check("q0", t); check("q1", t); });
+        each(QUEUE, function (t) { check("q0", t); check("q1", t); });
         return out;
       },
       // everything a test needs to play by the rules, in one snapshot
