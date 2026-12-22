@@ -18,7 +18,9 @@
 // falls, wincing when the tag goes red, arms up for a landing, pointing at
 // the fire behind him for "Good data.", static and then shouting when it
 // goes off air. On Mars it's fourteen minutes old and reacts to the wrong
-// thing. His bubbles come from it.
+// thing. His bubbles come from it, and stay where they were put so they can
+// be read. It crosses the screen just before the next booster arrives, never
+// over the top of one.
 //
 // THE CONTROLS. Thrust (Up, W, Space, the Thrust button, a held mouse
 // button, A or the right trigger) pushes along the rocket. Left and right
@@ -55,9 +57,17 @@
 // with a foot over the edge stands for a moment, then tips over. On Mars
 // there's no air, so no fire: a dent. Every crash is over quickly: a burst,
 // a fire, his line, and the next booster is on its way in two seconds
-// (press thrust to skip the last of it). The first fire of a run is always
-// "Scrubbed" and "Good data."; the one where his stream drops runs three
-// and a half seconds, so his off-air line can be read.
+// (press thrust to skip the last of it), when he has another rocket,
+// obviously, so it's plain the round goes on. The first fire of a run is
+// always "Scrubbed" and "Good data."; the one where his stream drops runs
+// three and a half seconds, so his off-air line can be read.
+//
+// THE RECEIPT. Every booster that comes down is written up on a paper
+// receipt beside it (drawReceipt): what a landing paid, or, in red, what a
+// crash broke, with the limit next to it ("Speed 11", "Max 6"), or how far
+// off it came down. The total of a crash is "Data". It goes straight to
+// where the camera is about to stop, on the side away from his stream, and
+// stands still.
 //
 // THE CAMERA. It frames the rocket and the landing area together (barge,
 // his boat, the windsock), with the HUD clear above and the touch buttons
@@ -69,14 +79,16 @@
 // that waits off the top, and its tag waits at the top of the screen with
 // an arrow up and the height. A tall screen leaves out the ends that don't
 // matter. While the notice is up the scene stands on top of it, and the
-// sky above it is his stream's.
+// sky above it is his stream's. The countdown's stamps step aside for the
+// rocket (countAside), rather than land on it.
 //
 // THE STAGES. Eight boosters over five stages, each new thing with a notice:
 //   1. The barge (two boosters). A big barge called Told You So, calm sea.
 //      Both boosters come in close and straight down; the first low,
 //      nearly at rest and on the left (clear of the countdown's stamps),
-//      with arrows to teach thrust, lean and the cross. The notice gives
-//      the one number: touch down at speed 6 or less.
+//      with arrows to teach thrust, lean and the cross, and the Thrust
+//      button pulsing on a touch screen. The notice gives the one number:
+//      touch down at speed 6 or less.
 //   2. Weather (two). Wind, stronger higher up, in gusts, shown by streaks
 //      and the windsock. A smaller barge.
 //   3. Swell (two). The deck heaves and rolls on the waves: land as it
@@ -172,6 +184,7 @@
   // Tuning
   // ---------------------------------------------------------------------------
   var RH = 13, RK = RH / 86;     // the rocket's height; art.js draws it 86 tall
+  var METRES = 1.5;              // what one world unit is called when he's told how far off it was
   var THRUST = 18;               // the engine's push, along the rocket
   var TURN = 1.6;                // radians a second, leaning
   var TURN_EASE = 14;            // how quickly leaning gets up to speed
@@ -182,10 +195,11 @@
   var SOFT = 1.0;                // under this it's feather light
   var CROSS_R = 6;               // cross points run out this far from the cross
   var PTS = { land: 400, soft: 250, cross: 300, fuel: 250 };
-  var SEA_DROP = 2.2;            // the waterline, under the deck
+  var SEA_DROP = 2.7;            // the waterline, under the deck (and under the barge's name)
   var LEGS_AT = 28;
   var BEAT = { landed: 2.4, crash: 2.2, splash: 2.0, lost: 1.6 };
-  var SKIP_AFTER = 0.9;
+  var SKIP_AFTER = 0.9, SKIP_CRASH = 1.2;   // thrust skips the rest from here: a crash's receipt gets a moment to be read
+  var SLIDE = 0.45;              // his stream starts across this long before the next booster arrives
   var STEP = 1 / 120;
 
   var STAGES = [
@@ -211,19 +225,19 @@
 
   // Between stages: what it does, then what it costs
   var UPGRADES = [
-    { id: "tanks", label: "Bigger tanks", detail: "A third more fuel. Heavier, so the engine pushes a sixth less.",
+    { id: "tanks", label: "Bigger tanks", detail: "More fuel. Heavier, so a weaker push.",
       apply: function (m) { m.fuel *= 1.33; m.thrust *= 0.84; m.tanks = true; } },
-    { id: "engine", label: "Bigger engine", detail: "Pushes a fifth harder. Burns fuel a third faster.",
+    { id: "engine", label: "Bigger engine", detail: "Pushes harder. Burns fuel faster.",
       apply: function (m) { m.thrust *= 1.2; m.burn *= 1.33; m.engine = true; } },
-    { id: "fins", label: "Grid fins", detail: "Wind pushes half as hard. Leaning is a fifth slower.",
+    { id: "fins", label: "Grid fins", detail: "The wind barely moves you. Slower to lean.", calm: "There's no wind on Mars. Slower to lean.",
       apply: function (m) { m.windK *= 0.5; m.turn *= 0.8; m.fins = true; } },
-    { id: "legs", label: "Wider legs", detail: "Takes a landing a third harder and more leant. A fifth less fuel.",
+    { id: "legs", label: "Wider legs", detail: "Survives a faster, wonkier landing. Less fuel.",
       apply: function (m) { m.safeVy *= 1.33; m.safeTilt *= 1.35; m.fuel *= 0.8; m.legs = true; m.cheap = false; } },
-    { id: "cheap", label: "Cheaper legs", detail: "Saves weight: a quarter more fuel. Only takes a gentle landing.",
+    { id: "cheap", label: "Cheaper legs", detail: "More fuel. Only survives a gentle landing.",
       apply: function (m) { m.fuel *= 1.25; m.safeVy *= 0.7; m.cheap = !m.legs; } },
-    { id: "beta", label: "Self-landing (beta)", detail: "Straightens itself when you stop leaning. Every landing pays a fifth less: it takes the credit.",
+    { id: "beta", label: "Self-landing (beta)", detail: "Straightens up when you let go. Landings pay less: it takes the credit.",
       apply: function (m) { m.level = true; m.pay *= 0.8; m.beta = true; } },
-    { id: "pr", label: "PR team", detail: "Every crash is a test, worth 250. Every landing pays a fifth less.",
+    { id: "pr", label: "PR team", detail: "A crash is a test, worth 250. Landings pay less.",
       apply: function (m) { m.crashPay = 250; m.pay *= 0.8; m.pr = true; } }
   ];
 
@@ -232,18 +246,17 @@
   // ---------------------------------------------------------------------------
   var BOSS = {
     first: ["Bring it home. Gently. It's mine.", "Everyone's watching. Mostly me.", "Land it, then I'll say I landed it."],
-    start: ["Don't scratch it. It's my favourite.", "Two million watching. Do the landing.", "Smile for the stream.",
+    start: ["Don't scratch it. It's my favourite.", "Millions watching. Do the landing.", "Smile for the stream.",
             "This one's going in the advert.", "Land it. I've already posted that it landed."],
     again: ["We have more rockets. Obviously.", "Next one. Same, but landing.", "Plenty more where that came from."],
-    weather: ["I'll buy the wind.", "The wind's not in the plan."],
+    weather: ["I'll buy the wind.", "The wind's not in the plan.", "Smaller barge. Same rocket. Efficiency."],
     swell: ["Someone tell the sea to stop.", "The sea's doing this on purpose."],
-    smaller: ["Smaller barge. Same rocket. Efficiency."],
     landed: ["Obviously.", "I did that.", "That was me.", "Post that. Twice.", "Told you.", "Book the parade.",
              "Ten out of ten. I'm the judge.", "Easy. I'll take it from here."],
     perfect: ["Flawless. Like me.", "That's going on a stamp.", "I'll be doing interviews."],
     offcross: ["The cross was in the wrong place.", "We'll move the cross."],
     firm: ["Firm. Like my handshake.", "Landed. Mostly."],
-    crash: ["Good data.", "That counts.", "Delete that.", "Rapid unscheduled success.", "Exactly as planned.",
+    crash: ["That counts.", "Delete that.", "Rapid unscheduled success.", "Exactly as planned.",
             "We learned loads.", "Technically, it landed.", "Clip that. Not that bit.", "They're all tests.",
             "Nominal.", "Most of it is on the barge."],
     sea: ["Water landing. On purpose.", "The sea was in the way.", "It'll wash up. Probably mine.", "Delete that."],
@@ -278,9 +291,12 @@
     nobody: "Nobody saw that"
   };
   var CLEAR = {
-    all: ["He announced both landings before they happened.", "He's told everyone he was flying them. He was on a boat."],
-    one: ["He announced the landing. He's announced the other one as data.", "One landed. The other is being described as research."],
-    none: ["Nothing landed. He has called it a historic day.", "Nothing landed. He's described it as content."],
+    all: ["He announced both landings before they happened.", "He's told everyone he was flying them. He was on a boat.",
+          "Both landed. He's sold the footage to himself."],
+    one: ["He announced the landing. He's announced the other one as data.", "One landed. The other is being described as research.",
+          "One landed. He's cropped out the other."],
+    none: ["Nothing landed. He has called it a historic day.", "Nothing landed. He's described it as content.",
+           "Nothing landed. He's very proud of both of them."],
     partyAll: ["It landed by the cake. He's told the guests he did it with his mind."],
     partyNone: ["The party is now a fire. The guests filmed all of it. He's calling it the launch of the season."],
     partyPool: ["It's in the pool. The guests filmed all of it. He's calling it a pool party."]
@@ -322,7 +338,15 @@
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function lerp(a, b, t) { return a + (b - a) * t; }
   function rand(a, b) { return a + Math.random() * (b - a); }
-  function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
+  // Lines come off a shuffled pile, so nothing is said twice until the rest of the pile has been
+  function pick(list) {
+    if (!list.pile || !list.pile.length) {
+      var p = list.pile = list.slice();
+      for (var i = p.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = p[i]; p[i] = p[j]; p[j] = t; }
+      if (p.length > 1 && p[p.length - 1] === list.last) p.unshift(p.pop());
+    }
+    return (list.last = list.pile.pop());
+  }
   function fmt(n) { return Math.round(n).toLocaleString("en-GB"); }
   function touching() { return root.classList.contains("kit-touching") && !N.flags.clip; }
   function stage() { return STAGES[run.stage]; }
@@ -471,10 +495,12 @@
     tag = null;
     if (!boss.air) pip.staticT = 0.2;          // back on air
     boss.air = true;
-    // his stream sits on the other side from where this one comes in
-    pip.side = p.x > 0 ? -1 : 1;
+    pip.side = pipSide(st.booster);
     if (s.scene === "mars" && st.booster === 0) pip.staticT = PIP_STATIC;   // the signal arriving from Earth
   }
+
+  // His stream sits on the other side from where a booster comes in
+  function pipSide(b) { return st.starts[b].x > 0 ? -1 : 1; }
 
   // ---------------------------------------------------------------------------
   // The world: wind, swell, and what's under the rocket
@@ -626,13 +652,13 @@
     var mid = under(r.x, clock);
     if (DEBUG) (run.log = run.log || []).push({ s: run.stage, b: st.booster, kind: below.kind, which: which, impact: +(-(r.vy - below.vy)).toFixed(2),
       side: +Math.abs(r.vx).toFixed(2), lean: +Math.abs(r.a + below.angle).toFixed(3), x: +r.x.toFixed(2), legs: +r.legs.toFixed(2), fuel: +r.fuel.toFixed(2) });
-    if (below.kind === "sea" || below.kind === "pool") return outcome(below.kind === "pool" ? "pool" : "splash", below);
-    if (below.kind === "marquee") { st.lit = true; return outcome("marquee", below); }
-    if (below.kind === "cake") { st.cake = false; return outcome("cake", below); }
     var impact = -(r.vy - below.vy);
     var side = Math.abs(r.vx);
     var lean = Math.abs(r.a + below.angle);
     var safeVy = SAFE_VY * m.safeVy, safeTilt = SAFE_TILT * m.safeTilt;
+    if (below.kind === "sea" || below.kind === "pool") return outcome(below.kind === "pool" ? "pool" : "splash", below, missed());
+    if (below.kind === "marquee") { st.lit = true; return outcome("marquee", below, missed()); }
+    if (below.kind === "cake") { st.cake = false; return outcome("cake", below, missed()); }
     var legsOn = which < 2 && r.legs > 0.85;
     // both feet on the flat bit?
     var pts = feet(r);
@@ -640,9 +666,25 @@
     var centreOn = mid.land;
     var gentle = impact <= safeVy && side <= SAFE_VX && lean <= safeTilt && legsOn;
     if (gentle && onFlat) return land(impact, lean, mid);
+    // what it broke, for the receipt: as the tag shows it (rounded up), against the limit (rounded down)
+    var why = [], deg = 180 / Math.PI;
+    if (impact > safeVy) why.push(["Speed " + Math.ceil(impact), "Max " + Math.floor(safeVy)]);
+    if (impact > safeVy && below.vy > 0.5 && impact - below.vy <= safeVy) why.push(["Deck rising", "+" + Math.max(1, Math.round(below.vy))]);
+    if (side > SAFE_VX) why.push(["Drift " + Math.ceil(side), "Max " + SAFE_VX]);
+    if (lean > safeTilt) why.push(["Lean " + Math.ceil(lean * deg), "Max " + Math.floor(safeTilt * deg)]);
+    if (!centreOn) why = below.land ? why.concat(missed()) : missed();
+    else if (!onFlat && gentle) why = [["Feet on the " + mid.kind, "1 of 2"]];
     // gentle enough, but not all of it on the flat: it stands for a moment, then goes over
-    if (gentle || (stage().scene === "mars" && impact <= safeVy * 1.3 && side <= SAFE_VX * 1.5)) return outcome("tip", centreOn ? mid : below);
-    return outcome(stage().scene === "mars" ? "dent" : "crash", below);
+    if (gentle || (stage().scene === "mars" && impact <= safeVy * 1.3 && side <= SAFE_VX * 1.5)) return outcome("tip", centreOn ? mid : below, why);
+    return outcome(stage().scene === "mars" ? "dent" : "crash", below, why);
+  }
+
+  // How far off it came down: from the edge of the barge or the pad, or from the
+  // cross on his lawn
+  function missed() {
+    var s = stage(), half = s.scene === "sea" ? s.deck / 2 : s.scene === "mars" ? st.mars.pad[1] : 0;
+    var m = Math.max(1, Math.round((Math.abs(rk.x - crossX()) - half) * METRES));
+    return [["Missed by", m + (m === 1 ? " metre" : " metres")]];
   }
 
   function land(impact, lean, surf) {
@@ -686,7 +728,7 @@
       v *= 0.8; sum += cut;
       rows.push([label, cut]);
     });
-    receipt = { t: 0, total: total, rows: rows };
+    receipt = { t: 0, life: BEAT.landed - 0.1, total: "+" + fmt(total), rows: rows };
     var word = dx < 0.5 ? CALL.perfect : impact < SOFT ? CALL.feather : dx > 4 ? CALL.off : impact > safeVy * 0.8 ? CALL.firm : CALL.landed;
     if (s.scene === "mars") word = CALL.nobody;
     shell.callout(word, { ms: 1500 });
@@ -703,13 +745,13 @@
   }
 
   // Everything that isn't a landing
-  function outcome(kind, surf) {
+  function outcome(kind, surf, why) {
     var r = rk, s = stage(), m = run.mods;
     var fire = kind === "crash" || kind === "marquee" || kind === "cake";
     r.state = kind;
     r.thrust = 0;
     beatLen = BEAT[kind === "splash" || kind === "pool" ? "splash" : kind === "lost" ? "lost" : "crash"];
-    skipAfter = SKIP_AFTER;
+    skipAfter = SKIP_CRASH;
     if (DEBUG) { run.log = run.log || []; if (kind === "lost" || !run.log.length || run.log[run.log.length - 1].out) run.log.push({ s: run.stage, b: st.booster, kind: kind }); run.log[run.log.length - 1].out = kind; }
     run.crashes++;
     if (m.crashPay) { run.score += m.crashPay; run.stageScore += m.crashPay; run.tests += m.crashPay; }
@@ -725,7 +767,10 @@
     var firstFire = kind === "crash" && !run.scrubbed;
     if (firstFire) { run.scrubbed = true; word = "Scrubbed"; }
     else if (!word) word = pick(CALL.crash);
-    if (m.crashPay) receipt = { t: 0, total: m.crashPay, rows: [["Test", m.crashPay]] };
+    // the receipt: what it broke, then what it's worth, which is data (or a test, with the PR team)
+    var rows = (why || []).map(function (w) { return [w[0], w[1], "", true]; });
+    if (m.crashPay) rows.push(["Test", m.crashPay]);
+    if (rows.length) receipt = { t: kind === "tip" ? 0 : -0.3, life: Math.min(2.4, beatLen - 0.3) + (kind === "tip" ? 0.9 : 0), total: m.crashPay ? "+" + fmt(m.crashPay) : "Data", rows: rows };
     shell.callout(word, { ms: 1500 });
     if (kind === "tip") {
       // it stands for a moment, then goes over: off the nearer edge, or the way it leans
@@ -739,7 +784,7 @@
     } else if (kind === "lost") {
       r.gone = true;
     } else {
-      explode(r.x, Math.max(r.y, surf.y), kind === "dent");
+      explode(r.x, Math.max(r.y, surf.y), kind === "dent", kind === "marquee");
     }
     // what he says
     if (s.scene === "mars") earthSay(EARTH.crash, "cheer");
@@ -784,12 +829,17 @@
   }
 
   // A burst, a fire and bits flying off. Mars has no air: a dent and dust.
-  function explode(x, y, dust) {
+  function explode(x, y, dust, marquee) {
     var r = rk;
     var side = stage().scene === "sea" ? (x > 0 ? -1 : 1) : (r.a >= 0 ? 1 : -1);
-    // at the party, a fire on the right-hand side spreads left, away from the terrace
+    // at the party, a fire on the right-hand side spreads left, away from the
+    // terrace, and one on the marquee lies along its roof, dug in
     if (stage().scene === "party" && x > 0) side = -1;
-    wreck = { x: x, y: y, a: side * Math.PI / 2 * 0.94, t: 0, dust: dust, side: side };
+    if (marquee) { side = x > (A.PARTY.marquee[0] + A.PARTY.marquee[1]) / 2 ? -1 : 1; y = 8.6; }
+    // anywhere else it comes to rest on the highest thing it's lying across
+    else y = Math.max.apply(null, [2, 6, 10].map(function (d) { return under(x + side * d, clock).y; }));
+    // (on is the bit of deck it's lying on: it rides the swell with it)
+    wreck = { x: x, y: y, a: side * Math.PI / 2 * 0.94, t: 0, dust: dust, side: side, on: x + side * 6, up: y - under(x + side * 6, clock).y, tilt: 0 };
     r.gone = true;
     if (!dust) {
       fx.push({ kind: "burst", x: x, y: y + 3, t: 0, life: 0.6 });
@@ -848,6 +898,8 @@
       if (stage().scene === "mars" && phase === "fly") marsTalk();
     } else {
       thrustSound(0);
+      // the last one of a stage keeps riding the swell until the next screen's up
+      if (state === "ending") for (acc += dt; acc >= STEP; acc -= STEP) { clock += STEP; rideDeck(); }
     }
     if (state === "playing" || state === "ending" || state === "results") {
       tickFx(dt);
@@ -857,10 +909,11 @@
     paintHud(dt);
   }
 
-  // A landed rocket rides the deck; a tipping one goes over
+  // A landed rocket rides the deck, and so does a wreck; a tipping one goes over
   function rideDeck() {
     var r = rk;
     if (!r) return;
+    if (wreck && stage().scene === "sea") { var w = under(wreck.on, clock); wreck.y = w.y + wreck.up; wreck.tilt = -w.angle; }
     if (r.state === "landed") {
       var u = under(r.onX, clock);
       r.x = r.onX; r.y = u.y; r.a = -u.angle;
@@ -895,15 +948,21 @@
   function beat(dt, pressed) {
     beatT += dt;
     var skip = pressed && beatT > skipAfter && !AUTO;
+    // the next one comes in from the other side: his stream crosses before it arrives, not over the top of it
+    if (st.booster + 1 < stage().boosters && beatT > beatLen - SLIDE && pip.side !== pipSide(st.booster + 1)) {
+      pip.side = pipSide(st.booster + 1);
+      bubbles.forEach(function (b) { if (b.who === "boss") b.life = Math.min(b.life, b.t + 0.25); });
+      if (receipt) receipt.life = Math.min(receipt.life, receipt.t + 0.25);
+    }
     if (beatT >= beatLen || skip) {
       run.flown++;
       st.booster++;
       bubbles = bubbles.filter(function (b) { return b.who !== "boss" || !b.offair; });
       if (st.booster < stage().boosters) {
-        if (rk.state !== "landed") said.again = true;
+        // after a crash he always says there's another one, so it's clear the round goes on
+        var crashed = rk.state !== "landed";
         spawn();
-        if (stage().scene !== "mars" && Math.random() < 0.6) bossSay(said.again ? BOSS.again : BOSS.start);
-        said.again = false;
+        if (stage().scene !== "mars" && (crashed || Math.random() < 0.6)) bossSay(crashed ? BOSS.again : BOSS.start, true);
         boss.air = true;
       } else {
         phase = "wrap";
@@ -929,6 +988,7 @@
     else if (h < 18 && Math.abs(r.a + u.angle) > SAFE_TILT * m.safeTilt) tag = { word: "Not upright", bad: true };
     else if (h < 14 && Math.abs(r.vx) > SAFE_VX) tag = { word: "Drifting", bad: true };
     else if (h < 9 && u.vy > 0.9) tag = { word: "Deck rising", bad: true };
+    else if (fall < -1) tag = { word: "Rising", bad: false };
     else tag = { word: "Speed " + Math.max(0, h < 20 ? Math.min(Math.round(fall), Math.floor(limit)) : Math.round(fall)), bad: false };
     if (tag.bad && h < 20) {
       r.warn -= dt;
@@ -940,17 +1000,28 @@
     }
   }
 
+  // On a touch screen the Thrust button pulses along with the first arrow (and
+  // through the countdown before it), until it's been used
+  var thrustPad = null;
+  function teachPad(state) {
+    thrustPad = thrustPad || root.querySelector('.kit-pad[data-key="up"]');
+    if (!thrustPad) return;
+    var on = !AUTO && run.stage === 0 && st.booster === 0 && phase === "fly" && rk && rk.burned < 0.6 && (state === "countdown" || state === "playing");
+    if (thrustPad.classList.contains("is-teach") !== !!on) thrustPad.classList.toggle("is-teach", !!on);
+  }
+
   function pickHint() {
     hint = null;
     if (phase !== "fly" || !rk) return;
     var r = rk, i = run.stage, b = st.booster, h = heightAbove(r);
     var mode = touching() ? "touch" : lastMode;
     if (i === 0 && b === 0 && r.burned < 0.6 && !AUTO) {
-      hint = { at: "rocket", word: mode === "touch" ? "Hold Thrust" : mode === "mouse" ? "Hold the button" : mode === "pad" ? "Hold A" : "Hold Up arrow" };
+      hint = { at: "rocket", word: mode === "touch" ? "Hold Thrust" : mode === "mouse" ? "Hold the mouse button" : mode === "pad" ? "Hold A" : "Hold Up arrow" };
       return;
     }
-    if (i === 0 && b === 0 && r.leaned < 0.3 && Math.abs(r.x - crossX()) > 3 && !AUTO) {
-      hint = { at: "rocket", word: mode === "touch" ? "Lean: arrows" : mode === "mouse" ? "Point where to go" : "Lean: left, right" };
+    // (not close to the deck: a lean that late is a crash)
+    if (i === 0 && b === 0 && h > 16 && r.leaned < 0.3 && Math.abs(r.x - crossX()) > 3 && !AUTO) {
+      hint = { at: "rocket", word: mode === "mouse" ? "Point where to go" : r.x < crossX() ? "Lean right" : "Lean left" };
       return;
     }
     if (i === 0 && b === 0 && h < 50 && h > 14 && !said.landed) { hint = { at: "cross", word: "Land here" }; return; }
@@ -1043,11 +1114,11 @@
     shell.interlude({
       stamp: all ? "Approved" : none ? "Not approved" : "Pending review",
       tilt: all ? -5 : 4,
-      heading: "Stage " + (run.stage + 1) + " complete.",
+      heading: "Stage " + (run.stage + 1) + (none ? " over." : " complete."),
       line: pick(s.id === "party" ? (all ? CLEAR.partyAll : rk && rk.state === "pool" ? CLEAR.partyPool : CLEAR.partyNone) : all ? CLEAR.all : none ? CLEAR.none : CLEAR.one),
       stats: stats,
       ask: "Stage " + (next + 1) + ": " + STAGES[next].name + ". He's offering upgrades.",
-      choices: offers.map(function (u) { return { label: u.label, detail: u.detail }; }),
+      choices: offers.map(function (u) { return { label: u.label, detail: u.calm && !STAGES[next].wind ? u.calm : u.detail }; }),
       delay: 1200
     }).then(function (i) {
       var u = offers[i] || offers[0];
@@ -1102,7 +1173,7 @@
     if (run.cut > 0) stats.push({ label: run.taken.indexOf("beta") >= 0 && run.taken.indexOf("pr") >= 0 ? "Taken by upgrades" : run.taken.indexOf("beta") >= 0 ? "Credit taken" : "PR fee", value: fmt(run.cut) });
     // nearly there: how far off Approved it was
     if (rank === 2 && run.landed >= TOTAL - 1) stats.push({ label: "Approved needs", value: !run.marsLanded ? "Mars" : fmt(APPROVE - run.flight) + " more" });
-    else if (run.closest != null) stats.push({ label: "Closest to the cross", value: (run.closest * 1.5).toFixed(1) + "m" });
+    else if (run.closest != null) stats.push({ label: "Closest to the cross", value: (run.closest * METRES).toFixed(1) + "m" });
     stats.push({ label: rec.isNew ? (run.daily ? "New best today" : "New best") : (run.daily ? "Best today" : "Best"),
                  value: fmt(rec.isNew ? score : rec.best || 0), highlight: rec.isNew });
     if (run.daily) stats.unshift({ label: "Run", value: shell.today });
@@ -1186,7 +1257,7 @@
       said["s" + run.stage + "b" + st.booster] = true;
       var s = stage();
       if (st.booster === 0) {
-        var list = run.stage === 0 ? BOSS.first : s.id === "weather" ? BOSS.weather.concat(BOSS.smaller) :
+        var list = run.stage === 0 ? BOSS.first : s.id === "weather" ? BOSS.weather :
                    s.id === "swell" ? BOSS.swell : s.id === "party" ? BOSS.party : BOSS.start;
         bossSay(list);
       }
@@ -1206,7 +1277,7 @@
       return f.t < f.life;
     });
     debris.forEach(function (d) {
-      if (d.rest) return;
+      if (d.rest) { if (!d.sunk && stage().scene === "sea") d.y = under(d.x, clock).y + 0.3; return; }
       d.t += dt;
       d.vy -= stage().g * 1.6 * dt;
       d.x += d.vx * dt; d.y += d.vy * dt; d.a += d.va * dt;
@@ -1214,6 +1285,8 @@
       if (d.y <= u.y + 0.3) {
         if (u.kind === "sea" || u.kind === "pool") { d.rest = true; d.sunk = true; splashSmall(d.x, u.y); }
         else if (d.vy < -4) { d.vy *= -0.3; d.vx *= 0.5; d.va *= 0.5; d.y = u.y + 0.3; }
+        // never left lying on the cross, where the next one has to see it: it hops off
+        else if (u.land && Math.abs(d.x - crossX()) < 5.5) { d.y = u.y + 0.3; d.vy = 4; d.vx = d.x < crossX() ? -5 : 5; d.va = d.vx; }
         else { d.rest = true; d.y = u.y + 0.3; d.a = d.what === "nose" ? 0 : d.a; }
       }
     });
@@ -1381,7 +1454,26 @@
   function countBox() {
     countEl = countEl || root.querySelector(".kit-count");
     var cs = countEl && countEl.firstElementChild;
-    return cs ? { left: cs.offsetLeft, right: cs.offsetLeft + cs.offsetWidth, bottom: cs.offsetTop + cs.offsetHeight } : null;
+    return cs ? { left: cs.offsetLeft, right: cs.offsetLeft + cs.offsetWidth, top: cs.offsetTop, bottom: cs.offsetTop + cs.offsetHeight } : null;
+  }
+  // The stamps land high in the middle, which on a wide screen is where a
+  // rocket comes in: each one steps aside, just far enough to leave the rocket
+  // and its arrow (or its tag) clear, and keeps off his stream.
+  var countWas = null;
+  function countAside() {
+    var cb = countBox(), el = cb && countEl.firstElementChild;
+    if (!cb || el === countWas || !rk) return;
+    countWas = el;
+    var half = (cb.right - cb.left) / 2 + 10, P = pipTarget(), a = toScreen(rk.x, rk.y + RH), b = toScreen(rk.x, rk.y);
+    var room = run.stage === 0 && st.booster === 0 && rk.burned < 0.6 ? 92 : 64, mid = W / 2;
+    if (b.y + 50 > cb.top && a.y - 50 < cb.bottom && Math.abs(a.x - mid) < room + half) {
+      [a.x + room + half, a.x - room - half].forEach(function (x) {
+        if (x - half < 0 || x + half > W || x + half > P.x && x - half < P.x + P.w) return;
+        if (mid === W / 2 || Math.abs(x - W / 2) < Math.abs(mid - W / 2)) mid = x;
+      });
+    }
+    countEl.style.paddingLeft = Math.max(0, mid - W / 2) * 2 + "px";
+    countEl.style.paddingRight = Math.max(0, W / 2 - mid) * 2 + "px";
   }
   // The camera keeps a box that must be on screen: the landing area and the
   // rocket. It grows at once (the rocket is never off screen) and shrinks
@@ -1389,19 +1481,34 @@
   // that box, so the scene always stands on the bottom of the free space.
   //
   // After a crash or a landing it pushes in on the rocket (the big moment,
-  // big), and it never goes out so far that the scene is a sliver: a rocket
-  // still higher than that waits off the top, with its tag at the top of the
-  // screen pointing up at it.
+  // big) and stays there until the next one, or the next screen, is up. It
+  // never goes out so far that the scene is a sliver: a rocket still higher
+  // than that waits off the top, with its tag at the top of the screen
+  // pointing up at it.
+  function closeBox() {
+    var b = sceneBox(), at = rk.gone && wreck || rk, half = rk.state === "landed" ? 17 : 13;
+    return { x0: at.x - half, x1: at.x + half, y0: b.y0, y1: Math.max(b.y1, at.y + RH + 4) };
+  }
+  // Where a box ends up on screen: its scale, and the middle of the view, so
+  // that it stands on the bottom of the free space, in the middle
+  function fit(B, M, mt, mb, share, close) {
+    var b = sceneBox();
+    var aw = Math.max(40, W - M.left - M.right), ah = Math.max(40, H - mt - mb);
+    var zMax = Math.min(W, H) / (close ? 26 : 34), zFloor = Math.max(Math.min(W, H) / 300, share * aw / (b.x1 - b.x0));
+    var z = clamp(Math.min(aw / (B.x1 - B.x0), ah / (B.y1 - B.y0)), zFloor, Math.max(zMax, zFloor));
+    return { z: z, x: (B.x0 + B.x1) / 2 - (M.left + aw / 2 - W / 2) / z, y: B.y0 + (H / 2 - mb) / z };
+  }
+  // Where the camera is heading after an outcome, so what's written up beside
+  // the rocket can go straight to its place and be read standing still
+  function settled(x, y) {
+    var M = margins(), F = fit(closeBox(), M, M.top, M.bottom, 0.3, true);
+    return { x: W / 2 + (x - F.x) * F.z, y: H / 2 - (y - F.y) * F.z, z: F.z };
+  }
   function frame(dt) {
     if (!rk) return;
-    var b = sceneBox(), M = margins();
-    var rx = rk.gone && wreck ? wreck.x : rk.x, ry = rk.gone && wreck ? wreck.y : rk.y;
-    var want = { x0: Math.min(b.x0, rx - 5), x1: Math.max(b.x1, rx + 5), y0: b.y0, y1: Math.max(b.y1, ry + RH + 3) };
-    var close = phase === "beat" && beatT > 0.1 && rk.state !== "lost";
-    if (close) {
-      var half = rk.state === "landed" ? 17 : 13;
-      want = { x0: rx - half, x1: rx + half, y0: b.y0, y1: Math.max(b.y1, ry + RH + 4) };
-    }
+    var b = sceneBox(), M = margins(), at = rk.gone && wreck || rk;
+    var close = rk.state !== "lost" && (phase === "wrap" ? shell.state() === "ending" : phase === "beat" && beatT > 0.1);
+    var want = close ? closeBox() : { x0: Math.min(b.x0, at.x - 5), x1: Math.max(b.x1, at.x + 5), y0: b.y0, y1: Math.max(b.y1, at.y + RH + 3) };
     var B = cam.box;
     if (!B || cam.snap || !dt) { B = cam.box = { x0: want.x0, x1: want.x1, y0: want.y0, y1: want.y1 }; cam.snap = false; }
     else {
@@ -1417,18 +1524,12 @@
     var mb = cam.mb == null || !dt ? M.bottom : cam.mb + (M.bottom - cam.mb) * ease;
     var mt = cam.mt == null || !dt ? M.top : cam.mt + (M.top - cam.mt) * ease;
     cam.mb = mb; cam.mt = mt; cam.right = M.right;
-    var aw = Math.max(40, W - M.left - M.right), ah = Math.max(40, H - mt - mb);
-    var zMax = Math.min(W, H) / (close ? 26 : 34);
     // never so far out that the scene is a sliver: it fills at least 30% of
     // the width (42% while the notice is up, when the rocket hasn't moved yet)
     var share = M.brief ? 0.42 : 0.3;
     cam.share = cam.share == null || !dt ? share : cam.share + (share - cam.share) * ease;
-    var zFloor = Math.max(Math.min(W, H) / 300, cam.share * aw / (b.x1 - b.x0));
-    var z = clamp(Math.min(aw / (B.x1 - B.x0), ah / (B.y1 - B.y0)), zFloor, Math.max(zMax, zFloor));
-    cam.z = z;
-    // the box's middle in the middle of the free space, standing on its bottom
-    cam.x = (B.x0 + B.x1) / 2 - (M.left + aw / 2 - W / 2) / z;
-    cam.y = B.y0 + (H / 2 - mb) / z;
+    var F = fit(B, M, mt, mb, cam.share, close);
+    cam.z = F.z; cam.x = F.x; cam.y = F.y;
   }
   function toScreen(x, y) { return { x: W / 2 + (x - cam.x) * cam.z, y: H / 2 - (y - cam.y) * cam.z }; }
 
@@ -1481,9 +1582,11 @@
     var state = shell.state();
     if (!noticed && (state === "countdown" || state === "playing")) { noticed = true; notice(); }
     if (state === "paused") held = false;
+    teachPad(state);
     if (!hudEls) { buildHud(); paintHud(0); }
     if (++hudAge > 60) { hudBox = null; hudAge = 0; }
     frame(dt);
+    countAside();
     jolt.x = jolt.y = 0;
     if (shake > 0 && !shell.reduceMotion) { jolt.x = (Math.random() - 0.5) * 7 * shake; jolt.y = (Math.random() - 0.5) * 7 * shake; }
     var c = ctx, s = stage();
@@ -1513,9 +1616,16 @@
     var placed = [];
     var rr = rocketRect();
     if (rr) placed.push(rr);
+    // a landed rocket: also where it'll be once the camera has closed in, so
+    // his bubble goes straight to somewhere clear of it
+    if (phase === "beat" && rk && rk.state === "landed") {
+      var hi = settled(rk.x, rk.y + RH + 1), lo = settled(rk.x, rk.y - 1);
+      placed.push({ x: hi.x - 4 * hi.z, y: hi.y, w: 8 * hi.z, h: lo.y - hi.y });
+    }
     if (pip.rect) placed.push({ x: pip.rect.x - 4, y: pip.rect.y - 4, w: pip.rect.w + 8, h: pip.rect.h + 8, solid: true });
-    var cb = calloutBox();
+    var cb = calloutBox(), go = countBox();
     if (cb) placed.push(cb);
+    if (go) placed.push({ x: go.left - 6, y: go.top - 6, w: go.right - go.left + 12, h: go.bottom - go.top + 12, solid: true });
     var arrow = drawHint(c, placed);
     drawTag(c, placed);
     drawReceipt(c, placed);
@@ -1554,7 +1664,7 @@
   function pipPose() {
     if (stage().scene === "mars") return boss.mars;
     if (!boss.air) return "shout";
-    if (phase === "beat" && rk) return rk.state === "landed" ? "cheer" : rk.state === "lost" ? "film" : "point";
+    if ((phase === "beat" || phase === "wrap") && rk) return rk.state === "landed" ? "cheer" : rk.state === "lost" ? "film" : "point";
     if (st.flee) return "flee";
     if (phase === "fly" && tag && tag.bad && shell.state() === "playing") return "wince";
     return "film";
@@ -1569,7 +1679,7 @@
     var fire = s.scene === "party" ? st.lit : !!(wreck && !wreck.dust && wreck.t < 3.5);
     A.setView(DPR, 1);
     var scr = A.selfie(c, {
-      x: pip.x, y: pip.y, w: to.w, h: to.h, pose: pose, dir: -pip.side,
+      x: pip.x, y: pip.y, w: to.w, h: to.h, pose: pose, dir: pip.x + to.w / 2 > W / 2 ? -1 : 1,
       scene: s.scene === "mars" ? "earth" : s.scene, fire: fire, t: still ? 0 : vis, sway: sway,
       noise: pip.staticT > 0, seed: still ? 7 : 1 + Math.floor(vis * 24), bands: s.scene === "mars" && !still
     });
@@ -1708,18 +1818,21 @@
       c.stroke();
     }
   }
-  // The barge's name on its hull, in screen pixels, if it can be 12px
+  // The barge's name on its hull, above the waterline, rolling with it: in
+  // screen pixels, if it can be 12px
   function bargeName(c, s) {
-    var sw = swell(clock);
-    var p = toScreen(-s.deck / 2 + s.deck * 0.3, sw.y - 1.9);
+    var sw = swell(clock), x = -s.deck * 0.2;
+    var p = toScreen(x, sw.y + Math.tan(sw.roll) * x - 1.92);
     var size = 1.0 * cam.z;
     if (size < 12) return;
     c.save();
     c.setTransform(DPR, 0, 0, DPR, 0, 0);
+    c.translate(p.x, p.y);
+    c.rotate(-sw.roll);
     c.font = Math.min(size, 20) + "px " + T.display;
     c.textAlign = "center"; c.textBaseline = "middle";
     c.fillStyle = T.paper;
-    c.fillText(s.barge.toUpperCase(), p.x, p.y);
+    c.fillText(s.barge.toUpperCase(), 0, 0);
     c.restore();
     world(c);
   }
@@ -1848,7 +1961,7 @@
     var w = wreck, lw = A.thick(0.14, 1.2);
     c.save();
     c.translate(w.x, -w.y - 1.4);
-    c.rotate(w.a);
+    c.rotate(w.a + w.tilt);
     c.scale(1, 0.92);
     A.rocket(c, { k: RK * 0.92, legs: 0.3, flame: 0, t: vis, mods: run.mods, wreck: true });
     c.restore();
@@ -1928,8 +2041,29 @@
   // The rocket's box on screen, so words keep off it
   function rocketRect() {
     if (!rk || rk.gone) return null;
-    var a = toScreen(rk.x - 4, rk.y + RH + 1), b = toScreen(rk.x + 4, rk.y - 1);
-    return { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y };
+    var a = toScreen(rk.x - 3.2, rk.y + RH + 1), b = toScreen(rk.x + 3.2, rk.y - 1);
+    return { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y, mine: true };
+  }
+
+  // Words over the game: never under 12px, and a little bigger on a big screen (an iPad)
+  function type(share, most) { var m = Math.min(W, H); return clamp(m * share, 12, Math.max(most, m * 0.023)); }
+  // The bottom of whatever HUD is over this stretch of the screen
+  function roof(x, half) {
+    return hudBoxes().reduce(function (low, b) { return !b.pad && b.right > x - half && b.left < x + half ? Math.max(low, b.bottom) : low; }, 0);
+  }
+  // Off the top of the screen, or most of it up behind the HUD: its tag waits under there for it
+  function offTop() {
+    var p = toScreen(rk.x, rk.y + RH * 0.45);
+    return p.y < roof(p.x, 2.5 * cam.z) + 4;
+  }
+  // Most of it behind the countdown's stamp: where to point up at it from,
+  // clear of them both (or 0 if it can be seen)
+  function behindCount() {
+    var cb = countBox();
+    if (!cb) return 0;
+    var a = toScreen(rk.x - 2, rk.y + RH), b = toScreen(rk.x + 2, rk.y);
+    var w = Math.min(b.x, cb.right) - Math.max(a.x, cb.left), h = Math.min(b.y, cb.bottom) - Math.max(a.y, cb.top);
+    return w > 0 && h > 0 && w * h > (b.x - a.x) * (b.y - a.y) * 0.4 ? Math.max(b.y, cb.bottom) + 8 : 0;
   }
 
   // A tag beside the rocket: its speed, or what's wrong. On whichever side
@@ -1939,12 +2073,11 @@
     var state = shell.state();
     if (phase !== "fly" || !rk || rk.state !== "fly" || (state !== "playing" && state !== "countdown")) return;
     var p = toScreen(rk.x, rk.y + RH * 0.5);
-    var size = clamp(Math.min(W, H) * 0.036, 12, 15);
+    var size = type(0.036, 15);
     c.font = size + "px " + T.display;
     // above the screen, or hidden behind the countdown's stamp
-    var nose = toScreen(rk.x, rk.y + RH).y, top = cam.mt != null ? cam.mt : 8, cb = countBox();
-    var above = nose < top - 2;
-    if (cb && nose < cb.bottom && p.x > cb.left - 40 && p.x < cb.right + 40) { above = true; top = cb.bottom + 8; }
+    var above = offTop(), top = cam.mt != null ? cam.mt : 8, behind = !above && behindCount();
+    if (behind) { above = true; top = behind; }
     // during the countdown, only the marker for a rocket above the screen
     if (state === "countdown") { if (!above) return; tag = tag || { word: "Speed " + Math.round(-rk.vy), bad: false }; }
     if (!tag) return;
@@ -1969,10 +2102,11 @@
     } else {
       var right = p.x + 3.6 * cam.z + 6, left = p.x - 3.6 * cam.z - 6 - w;
       y = clamp(p.y - h / 2, 8, H - h - 8);
+      var hud = hudBoxes().map(function (b) { return { x: b.left, y: b.top, w: b.right - b.left, h: b.bottom - b.top, solid: !b.pad }; });
       var crowd = function (xx) {
         var sum = 0;
         xx = clamp(xx, 4, W - w - 4);
-        placed.forEach(function (o) {
+        placed.concat(hud).forEach(function (o) {
           if (!o.solid) return;
           var ow = Math.min(xx + w, o.x + o.w) - Math.max(xx, o.x), oh = Math.min(y + h, o.y + o.h) - Math.max(y, o.y);
           if (ow > 0 && oh > 0) sum += ow * oh;
@@ -1981,6 +2115,7 @@
       };
       var first = p.x > W * 0.62 ? left : right, second = first === right ? left : right;
       x = clamp(crowd(second) < crowd(first) ? second : first, 4, W - w - 4);
+      if (y < roof(x + w / 2, w / 2)) y = roof(x + w / 2, w / 2) + 4;
     }
     A.rrect(c, x, y, w, h, 4);
     c.fillStyle = tag.bad ? T.red : T.paper;
@@ -1989,15 +2124,23 @@
     c.fillStyle = tag.bad ? T.paper : T.ink;
     c.textAlign = "center"; c.textBaseline = "middle";
     c.fillText(text, x + w / 2, y + h / 2 + 1);
-    placed.push({ x: x, y: y, w: w, h: h, solid: true });
+    placed.push({ x: x, y: y, w: w, h: h, solid: true, mine: true });
   }
 
   // The bobbing arrow at the one thing to deal with (DESIGN.md, section 10).
   // Drawn last, but placed first, so the tag and the bubbles keep off it.
+  // Over the rocket's nose, or, when the HUD is in the way up there or the
+  // rocket is off the top, under its engine (or its tag) and pointing up.
   function drawHint(c, placed) {
     if (!hint || shell.state() !== "playing") return null;
-    var p;
-    if (hint.at === "rocket") { if (!rk || rk.gone) return null; p = toScreen(rk.x, rk.y + RH + 1.5); }
+    var p, fromBelow = null, k = type(0.036, 14) / 14;
+    if (hint.at === "rocket") {
+      if (!rk || rk.gone) return null;
+      p = toScreen(rk.x, rk.y + RH + 1.5);
+      if (offTop()) fromBelow = cam.mt + 18 + type(0.036, 15) * 1.45 + 14;
+      // (and once it's under there, it stays there, clear of the flame)
+      else if (rk.low || p.y - 52 * k < roof(p.x, 60 * k)) { rk.low = true; fromBelow = toScreen(rk.x, rk.y - 1 - 6 * rk.thrust).y + 6; }
+    }
     else if (hint.at === "cross") {
       var u = under(crossX(), clock);
       p = toScreen(crossX(), u.y + 1.2);
@@ -2007,9 +2150,15 @@
     }
     if (!p) return null;
     var bob = shell.reduceMotion ? 0 : -Math.abs(Math.sin(vis * 4)) * 5;
-    var x = clamp(p.x, 40, W - 40), y = Math.max(44, p.y - 4);
-    placed.push({ x: x - 50, y: y - 46, w: 100, h: 50, solid: true });
-    return function () { A.arrow(c, x, y + bob, hint.word, 1); };
+    k = Math.max(1, k);
+    var half = Math.max(40, hint.word.length * 4.2) * k, x = clamp(p.x, half, W - half);
+    if (fromBelow != null) {
+      placed.push({ x: x - half - 6, y: fromBelow - 4, w: half * 2 + 12, h: 50 * k, solid: true, mine: true });
+      return function () { A.arrow(c, x, fromBelow - bob, hint.word, k, true); };
+    }
+    var y = Math.max(44 * k, p.y - 4);
+    placed.push({ x: x - half - 6, y: y - 46 * k, w: half * 2 + 12, h: 50 * k, solid: true, mine: true });
+    return function () { A.arrow(c, x, y + bob, hint.word, k); };
   }
 
   // A speech bubble, drawn in screen pixels so it stays readable on a phone.
@@ -2021,7 +2170,7 @@
     if (fromPip) { if (!P) return; }
     else if (b.who === "guest" && b.g) { var g = toScreen(b.g.x, 1.4 + 6.4); ax = g.x; ay = g.y; }
     else return;
-    var size = clamp(Math.min(W, H) * 0.04, 12, N.flags.clip ? 18 : 16);
+    var size = type(0.04, N.flags.clip ? 18 : 16);
     c.font = size + "px " + T.display;
     var words = b.text.toUpperCase().split(" "), lines = [""];
     var maxChars = W < 420 ? 22 : 24;
@@ -2043,19 +2192,20 @@
       var sum = 0;
       placed.forEach(function (o) {
         var w = Math.min(x + bw + 4, o.x + o.w + 4) - Math.max(x, o.x), h = Math.min(y + bh + 4, o.y + o.h + 4) - Math.max(y, o.y);
-        if (w > 0 && h > 0) sum += w * h;
+        // (the rocket, its tag and the arrow are what's being played: never covered)
+        if (w > 0 && h > 0) sum += w * h + (o.mine ? bw * bh : 0);
       });
       return sum;
     }
     var spots = [];
     if (fromPip) {
       // beside his stream, level with his mouth, the tail to the frame; or under it
-      var inner = pip.side < 0 ? 1 : -1, mouth = P.y + P.h * 0.68;
+      var onLeft = P.x + P.w / 2 < W / 2, inner = onLeft ? 1 : -1, mouth = P.y + P.h * 0.68;
       var sx = inner > 0 ? P.x + P.w + 12 : P.x - 12 - bw, ex = inner > 0 ? P.x + P.w + 1 : P.x - 1;
       spots.push({ x: sx, y: mouth - bh * 0.6, tail: { dir: inner > 0 ? "left" : "right", x: ex, y: mouth } });
       spots.push({ x: sx, y: P.y + 2, tail: { dir: inner > 0 ? "left" : "right", x: ex, y: mouth } });
       spots.push({ x: sx, y: mouth + 6, tail: { dir: inner > 0 ? "left" : "right", x: ex, y: mouth } });
-      spots.push({ x: pip.side < 0 ? P.x : P.x + P.w - bw, y: P.y + P.h + 12, tail: { dir: "up", x: P.x + P.w * 0.5, y: P.y + P.h + 1 } });
+      spots.push({ x: onLeft ? P.x : P.x + P.w - bw, y: P.y + P.h + 12, tail: { dir: "up", x: P.x + P.w * 0.5, y: P.y + P.h + 1 } });
     } else {
       var want = { x: ax - bw / 2, y: ay - bh - 12 };
       [want, { x: want.x - bw * 0.6, y: want.y }, { x: want.x + bw * 0.6, y: want.y }, { x: want.x, y: want.y - bh - 8 }].forEach(function (s) {
@@ -2068,10 +2218,13 @@
     var best = null, first = spots[0];
     spots.forEach(function (s, i) {
       var x = clamp(s.x, 4, W - bw - 4);
-      var y = clamp(s.y, topAt(x), H - bh - 4);
-      var cost = overlap(x, y) * 50 + Math.abs(x - first.x) + Math.abs(y - first.y) * 1.2 + i * 6;
-      if (!best || cost < best.cost) best = { x: x, y: y, cost: cost, tail: s.tail };
+      var y = clamp(s.y, topAt(x), H - bh - 4), over = overlap(x, y);
+      var cost = over * 50 + Math.abs(x - first.x) + Math.abs(y - first.y) * 1.2 + i * 6;
+      // his stays where it was put, so it can be read, unless something really gets in its way
+      if (fromPip && b.spot === i && over < bw * bh * 0.15) cost = -1;
+      if (!best || cost < best.cost) best = { x: x, y: y, cost: cost, tail: s.tail, spot: i };
     });
+    b.spot = best.spot;
     var bx = best.x, by = best.y, tail = best.tail;
     placed.push({ x: bx, y: by, w: bw, h: bh, solid: true });
     var pop = shell.reduceMotion ? 1 : clamp(b.t * 8, 0, 1);
@@ -2124,53 +2277,57 @@
     c.globalAlpha = 1;
   }
 
-  // What a landing paid, beside the rocket, for a moment: on the side of it
-  // with the most room, clear of his stream and the tags
+  // The paper receipt beside the rocket: what a landing paid, or what a crash
+  // broke. It goes straight to where the camera is closing in, on the side
+  // away from his stream, clear of the stamp, and stands still to be read.
   function drawReceipt(c, placed) {
-    if (!receipt || receipt.t > 2.3 || !rk) return;
-    var k = receipt.t;
-    var size = clamp(Math.min(W, H) * 0.034, 12, 14);
-    var rows = receipt.rows.map(function (row) {
+    var R = receipt, k = R && R.t;
+    if (!R || k < 0 || k > R.life || !rk) return;
+    var size = type(0.034, 14);
+    var rows = R.rows.map(function (row) {
       var v = row[1];
-      return [row[0].toUpperCase(), typeof v === "number" ? (v < 0 ? "-" + fmt(-v) : (row[2] || "") + fmt(v)) : String(v)];
+      return [row[0].toUpperCase(), typeof v === "number" ? (v < 0 ? "-" + fmt(-v) : (row[2] || "") + fmt(v)) : String(v).toUpperCase(), row[3]];
     });
-    var total = "+" + fmt(receipt.total);
+    var total = R.total.toUpperCase();
     c.font = size + "px " + T.display;
     var wl = 0, wn = c.measureText(total).width;
     rows.concat([["TOTAL", ""]]).forEach(function (row) { wl = Math.max(wl, c.measureText(row[0]).width); wn = Math.max(wn, c.measureText(row[1]).width); });
     var lh = size * 1.25;
     var w = Math.max(size * 8.6, wl + wn + size * 2), h = (rows.length + 1) * lh + size * 0.9;
-    var p = toScreen(rk.onX != null ? rk.onX : rk.x, rk.y + RH * 0.75);
-    var y = clamp(p.y - h / 2 - (shell.reduceMotion ? 0 : k * 6), 8, H - h - 8);
-    var right = clamp(p.x + 4.8 * cam.z + 8, 4, W - w - 4), left = clamp(p.x - 4.8 * cam.z - 8 - w, 4, W - w - 4);
-    function crowd(x) {
-      var sum = 0;
-      placed.forEach(function (o) {
-        var ow = Math.min(x + w, o.x + o.w) - Math.max(x, o.x), oh = Math.min(y + h, o.y + o.h) - Math.max(y, o.y);
-        if (ow > 0 && oh > 0) sum += ow * oh;
-      });
-      return sum;
+    if (!R.at || R.at.W !== W || R.at.H !== H) {
+      var x0 = rk.onX != null ? rk.onX : wreck ? wreck.x : rk.x, p = settled(x0, under(x0, clock).y + RH * 0.75);
+      var gap = (rk.state === "crash" || rk.state === "dent" ? 1.5 : 4.8) * p.z + 8;
+      var x = clamp(pip.side > 0 ? p.x - gap - w : p.x + gap, 4, W - w - 4), y = clamp(p.y - h / 2 - 8, 8, H - h - 8);
+      var sb = stampBox();
+      if (sb && x < sb.right + 8 && x + w > sb.left - 8 && y < sb.bottom + 10 && y + h > sb.top - 10) y = sb.bottom + 10;
+      R.at = { x: x, y: y, W: W, H: H };
     }
-    var first = p.x < W * 0.5 ? right : left, second = first === right ? left : right;
-    var x = crowd(second) < crowd(first) - 1 ? second : first;
-    c.globalAlpha = clamp(k * 6, 0, 1) * clamp((2.3 - k) * 3, 0, 1);
-    A.rrect(c, x, y, w, h, 3);
+    var rx = R.at.x, ry = R.at.y;
+    c.globalAlpha = clamp(k * 6, 0, 1) * clamp((R.life - k) * 3, 0, 1);
+    A.rrect(c, rx, ry, w, h, 3);
     c.fillStyle = T.paper; c.fill();
     c.lineWidth = 2; c.strokeStyle = T.ink; c.stroke();
-    c.fillStyle = T.accent; c.fillRect(x + 1, y + 1, w - 2, 4);
+    c.fillStyle = T.accent; c.fillRect(rx + 1, ry + 1, w - 2, 4);
     c.textBaseline = "middle";
-    c.fillStyle = T.ink;
-    rows.forEach(function (row, i) {
-      var ry = y + size * 0.7 + lh * (i + 0.5);
-      c.textAlign = "left"; c.fillText(row[0], x + size * 0.6, ry);
-      c.textAlign = "right"; c.fillText(row[1], x + w - size * 0.6, ry);
-    });
-    var yy = y + size * 0.7 + lh * rows.length;
-    c.fillRect(x + size * 0.5, yy + 1, w - size, 1.5);
-    c.textAlign = "left"; c.fillText("TOTAL", x + size * 0.6, yy + lh * 0.6);
-    c.textAlign = "right"; c.fillText(total, x + w - size * 0.6, yy + lh * 0.6);
+    function line(l, v, yy, bad) {
+      c.fillStyle = bad ? T.red : T.ink;
+      c.textAlign = "left"; c.fillText(l, rx + size * 0.6, yy);
+      c.fillStyle = T.ink;
+      c.textAlign = "right"; c.fillText(v, rx + w - size * 0.6, yy);
+    }
+    rows.forEach(function (row, i) { line(row[0], row[1], ry + size * 0.7 + lh * (i + 0.5), row[2]); });
+    var foot = ry + size * 0.7 + lh * rows.length;
+    c.fillStyle = T.ink; c.fillRect(rx + size * 0.5, foot + 1, w - size, 1.5);
+    line("TOTAL", total, foot + lh * 0.6);
     c.globalAlpha = 1;
-    placed.push({ x: x, y: y, w: w, h: h });
+    placed.push({ x: rx, y: ry, w: w, h: h });
+  }
+  // Where the stamp callout comes to rest, whatever its animation is doing
+  function stampBox() {
+    var el = root.querySelector(".kit-callouts .stamp-label"), row = el && el.offsetParent;
+    if (!row) return null;
+    var x = row.offsetLeft + el.offsetLeft, y = row.offsetTop + el.offsetTop;
+    return { left: x, right: x + el.offsetWidth, top: y, bottom: y + el.offsetHeight };
   }
 
   // The stage's notice goes up with the countdown and comes down soon after Go
@@ -2219,7 +2376,7 @@
     title: "Scrubbed",
     stamp: "Good data",
     tilt: -6,
-    note: "Eight rockets. A barge that keeps getting smaller. He'll call it a success either way.",
+    note: "Eight rockets. A barge that keeps getting smaller.",
     hints: {
       keys: "Up, W or Space to thrust. Left and right, or A and D, to lean. Or point where it should go and hold the mouse button to thrust. P to pause.",
       touch: "Hold Thrust. Lean with the arrows."

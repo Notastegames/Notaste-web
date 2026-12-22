@@ -72,7 +72,7 @@ const BASE = "http://127.0.0.1:" + server.address().port;
 const games = fs.readdirSync(path.join(PUBLIC, "games"))
   .filter((d) => d !== "kit" && fs.existsSync(path.join(PUBLIC, "games", d, "index.html")))
   .filter((d) => !only.length || only.includes(d));
-const pages = ["/", "/privacy/", "/404.html"].concat(games.map((g) => "/games/" + g + "/"));
+const pages = ["/", "/privacy/", "/404.html", "/hot-seat/", "/hot-seat/wrong-side-of-the-tracks/", "/hot-seat/method/"].concat(games.map((g) => "/games/" + g + "/"));
 
 const VIEWS = {
   phone: { viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: "reduce" },
@@ -147,6 +147,8 @@ async function playThrough(ctx, slug) {
     const heading = (await page.textContent(".kit-results:not(.kit-inter) .kit-heading")).trim();
     if (!heading) problems.push("the results heading is empty");
     if (shots) await page.screenshot({ path: path.join(shots, slug + "-results.png") });
+    const next = await page.getAttribute(".kit-next", "href").catch(() => null);
+    if (!next || !/^\/games\/[a-z-]+\/$/.test(next) || next === "/games/" + slug + "/") problems.push("Next game link: " + JSON.stringify(next));
     await page.click(".kit-share");
     await page.waitForTimeout(300);
     const line = await page.evaluate(() => navigator.clipboard.readText()).catch(() => "");

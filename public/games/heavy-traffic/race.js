@@ -14,9 +14,10 @@
 // does any (STEER_LAG). Too fast into a corner and the driver's weight lifts
 // two wheels and the tyres squeal; hold it there and you spin, once round
 // and a bit, and end up facing down the road again. Arrow boards stand on
-// the outside of every corner you need to brake for. The barriers are
-// forgiving: you slide along them. Stuck, or the wrong way round, for long
-// enough and you're towed back onto the road. Gas builds up over seven
+// the outside of the corners: three red arrows where you need to brake (two
+// corners a lap), one black one where you only need to steer. The barriers
+// are forgiving: you slide along them. Stuck, or the wrong way round, for
+// long enough and you're towed back onto the road. Gas builds up over seven
 // seconds and gives a short burst of speed and a cloud everyone behind you
 // will remember. Tuck in behind someone and their slipstream helps.
 //
@@ -24,15 +25,22 @@
 // (FORM). On the first two laps anyone well ahead of you eases off, out of
 // sight, and anyone behind finds a bit, each settling at their own distance
 // so they don't travel as a wall (rubberBand). The final lap is a straight
-// race at everyone's own pace. Now and then a rival saves up a mistake and
+// race at everyone's own pace. Take the lead, though, and whoever's behind
+// finds a lot more, though never past your own top speed, so there's someone
+// on your bumper to the end; on the final lap they close right up and then
+// have to get past on their own. Now and then a rival saves up a mistake and
 // spends it on the next proper corner. Get close and they turn round, shake
-// a fist and shout, in speech bubbles.
+// a fist and shout, in speech bubbles, with lines dealt from a deck so none
+// comes round again until the rest have been heard (pick). One right behind
+// you isn't drawn over your kart: theirs comes up from the bottom of the
+// screen with their name on it.
 //
 // SAYING WHAT TO DO. A notice with the countdown (steer early, brake before
-// the arrow boards). On the first two laps a pointer says Brake when you
-// arrive at a proper corner far too fast, until you've braked into one (or
-// it has told you at three corners), and Gas the first time it's full, until
-// you've used it. Braking isn't always quickest: a driver who can hold two
+// the red arrows). On the first two laps a pointer says Brake when you're
+// about to arrive at those far too fast, until you've braked for them (or it
+// has told you three times), and Gas the first time it's full, until you've
+// used it. The brake is soft, so a quick press does a corner's worth rather
+// than parking you. Braking isn't always quickest: a driver who can hold two
 // wheels without tipping over goes faster, which is the skill.
 //
 // TODAY'S RACE. Everyone gets the same form, the same grid chatter and the
@@ -76,7 +84,9 @@
   var WALL = HW + KERB + RUNOFF;     // centre line to wall
   var MAX = 300;                     // top speed on tarmac
   var ACCEL = 250;
-  var BRAKE = 520;
+  var BRAKE = 220;                   // a quick press takes off a corner's worth of speed, not all of it
+  var SLOWING = 312;                 // what brake and drag manage between them: how late anyone can leave it
+  var TELL = 0.4;                    // the pointer says Brake with time to read it: as if you slowed this much less
   var REVERSE = 90;
   var TURN = 2.75;                   // radians per second at full lock
   var STEER_LAG = 10;                // how fast the car agrees to steer
@@ -86,6 +96,8 @@
   var SPIN_LEAN = 1.3;               // lean that tips into a spin if held (full lock, flat out, with gas)
   var TIP_TIME = 0.45;               // ...for this long: long enough to hear it coming
   var GRAVEL_TOP = 0.72;             // top speed on the gravel, as a share of the usual
+  var BEND = MAX * 0.8;              // a corner that can't be taken flat out without a wheel lifting: it gets arrow boards
+  var SHARP = MAX * 0.6;             // a corner you need to brake for: its arrows are red, and the pointer says so
   var KART = 1.4;                    // drawing scale for karts and drivers
   var R = 15;                        // collision radius: mostly driver
   var STEP = 1 / 120;
@@ -108,7 +120,7 @@
       lines: ["I was here first.", "I'll be speaking to your manager.", "This lane is for residents.",
               "Thirty years. Never once looked.", "She's called Pamela. Show her some respect."] },
     { name: "Derek", kart: "ink", suit: "paper", stripe: "accent",
-      look: { car: "ink", shirt: "paper", pants: "accent", hat: "flatcap", hatColour: "ink", tache: true },
+      look: { car: "ink", shirt: "paper", pants: "accent", hat: "flatcap", hatColour: "paper", tache: true },
       lines: ["I've got all this on dashcam.", "Forty years. Not one indicator.", "The kart and I are married. Not legally.",
               "Mirror, signal, manoeuvre. Look it up.", "In my day this was all fields."] },
     { name: "You", kart: "red", suit: "paper", stripe: "red", player: true,
@@ -127,6 +139,11 @@
     { power: 0.65, corner: 0.86, pace: -320 }
   ];
   var YOU = { power: 1, corner: 1, pace: 0 };
+  // When you're in front, the others find up to CHASE more, building over
+  // CHASE_IN units. On the first two laps it starts while they're still
+  // SHOULDER in front, so losing the lead is never far off; on the final lap
+  // it stops BUMPER behind you, and getting past is up to them.
+  var CHASE = 0.35, CHASE_IN = 350, SHOULDER = 60, BUMPER = 60;
 
   // What they shout at you. Your driving, never your body.
   var INSULTS = ["Move, you lemon.", "Numpty.", "Get off my road.", "Learn to drive.", "Absolute weapon.",
@@ -134,10 +151,13 @@
                  "You drive like my nan. My nan's dead.", "Seen better driving at a funeral.",
                  "Is that a kart or a cry for help.", "Plonker."];
   var BUMPED = ["Oi. That's assault.", "You've scratched her.", "I'm calling my solicitor.",
-                "Whiplash. Definitely whiplash.", "Mind the paintwork, you pillock."];
+                "Whiplash. Definitely whiplash.", "Mind the paintwork, you pillock.",
+                "That won't buff out.", "There goes my no claims bonus.", "Get your own kart."];
   var PASSED = ["Cheat.", "That's illegal, that.", "I let you have that.", "Undertaking. Disgusting."];
   var GLOAT = ["See you, numpty.", "Smell my exhaust.", "Bye, lemon.", "That's how it's done."];
-  var GASSED = ["Was that you.", "Windows. Down. Now.", "I can taste that.", "That's a crime in some countries."];
+  var GASSED = ["Was that you.", "Windows. Down. Now.", "I can taste that.", "That's a crime in some countries.",
+                "That's taken the paint off.", "My eyes. My actual eyes.", "That's gone in my flask.",
+                "I'm ringing environmental health.", "Better out than in. Actually, no."];
   var SELF = ["My kart. My beautiful kart.", "She's never done that before.", "Nobody saw that.", "The kart did that, not me."];
   var GRID = ["This is my road.", "Stay out of my lane.", "Me and the kart are one.", "Don't even look at me."];
 
@@ -433,7 +453,7 @@
 
     if (k.wheelOff > 0) {
       k.wheelOff -= dt;
-      if (k.wheelOff <= 0 && k.player) say("Wheel found", 1);
+      if (k.wheelOff <= 0 && k.player && flags.wheel) { flags.wheel = false; say("Wheel found", 1); }
     }
 
     effects(k, dt, vf, vr, speed);
@@ -487,7 +507,7 @@
     for (var i = 0; i < 4; i++) puff(k.x, k.y, 0.8);
     sweat(k, 6);
     if (k.player) { say("Spun out", 2); shake(0.4); }
-    else talk(k, pick(SELF), true);
+    else talk(k, SELF, true);
     if (near(k)) N.sound.noise(0.5, { type: "bandpass", freq: 1400, q: 2, vol: 0.12 });
   }
 
@@ -556,7 +576,7 @@
         if (!o.player && d < best) { best = d; nearest = o; }
       });
       if (nearest) {
-        talk(nearest, pick(GASSED), true);
+        talk(nearest, GASSED, true);
         if (raceTime - flags.gasSaid > 20) {
           flags.gasSaid = raceTime;
           flags.gasN = (flags.gasN || 0) + 1;
@@ -592,12 +612,37 @@
   // The other drivers talk. Get close and they turn round, shake a fist and
   // tell you what they think of your driving, in a speech bubble.
   // ---------------------------------------------------------------------------
-  function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
+  // Lines are dealt from a shuffled deck, one deck a list, kept from race to
+  // race: nobody hears one again until they've heard the rest. Going round
+  // again, the half heard longest ago comes first.
+  var decks = [];
+  function pick(list) {
+    var deck = decks.filter(function (d) { return d.list === list; })[0];
+    if (!deck) decks.push(deck = { list: list, order: shuffled(list), at: 0 });
+    if (deck.at === deck.order.length) {
+      var half = Math.floor(deck.order.length / 2);
+      deck.order = shuffled(deck.order.slice(0, half)).concat(shuffled(deck.order.slice(half)));
+      deck.at = 0;
+    }
+    return deck.order[deck.at++];
+  }
 
+  function shuffled(list) {
+    var out = list.slice();
+    for (var i = out.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1)), swap = out[i];
+      out[i] = out[j];
+      out[j] = swap;
+    }
+    return out;
+  }
+
+  // text: a line, or a list to deal one from once it's sure to be said
   function talk(k, text, force) {
     var sp = k.speech;
     if (sp.t > 0 && !force) return;
     if (sp.t > 0.8 && force && sp.text) return;     // let them finish the sentence they're on
+    if (typeof text !== "string") text = pick(text);
     sp.text = text;
     sp.t = 2.6;
     sp.wait = 5 + Math.random() * 5;
@@ -615,7 +660,7 @@
     var want = sp.t > 0 && dist < 400 ? clamp(wrapAngle(Math.atan2(dy, dx) - k.a), -2.7, 2.7) : 0;
     k.headTurn += (want - k.headTurn) * Math.min(1, dt * 7);
     if (sp.t <= 0 && sp.wait <= 0 && dist < 140 && !k.done && k.spin <= 0) {
-      talk(k, Math.random() < 0.45 ? pick(k.d.lines) : pick(INSULTS));
+      talk(k, Math.random() < 0.45 ? k.d.lines : INSULTS);
     }
   }
 
@@ -675,7 +720,7 @@
       var wy = k.y + (Math.sin(k.a) * 8 + Math.cos(k.a) * 8 * k.wheelSide) * KART;
       parts.push({ t: "wheel", x: wx, y: wy, vx: k.vx * 0.9 + px * 60, vy: k.vy * 0.9 + py * 60,
                    z: 0, vz: 160, rot: 0, vr: 14, life: 2.6, max: 2.6 });
-      if (k.player) say("Wheel: optional", 2);
+      if (k.player) flags.wheel = say("Wheel: optional", 2);   // told it's gone, so told it's back
     } else if (k.player && strength > 150) {
       say("Physics has given up", 1, 20);
     }
@@ -703,7 +748,7 @@
           impact(b, -rv * 0.8, mx, my, nx, ny);
           if ((a.player || b.player) && -rv > 50) {
             var other = a.player ? b : a;
-            talk(other, pick(BUMPED), true);
+            talk(other, BUMPED, true);
             if (-rv > 90) say(["Sorry, " + other.name, "Contact. Approved", "Insurance: pending review"][Math.floor(Math.random() * 3)], 0, 12, "contact");
           }
         }
@@ -796,12 +841,12 @@
     var target = MAX * k.power;
     var reach = speed * 1.2 + 120;
     var sharpest = MAX;
-    var care = k.form.corner * Math.max(0.86, Math.min(1.04, k.power / k.form.power));
+    var care = k.form.corner * Math.max(0.86, Math.min(1.15, k.power / k.form.power));
     for (var u = 10; u < reach; u += 20) {
       var m = ahead(k.idx, u);
       sharpest = Math.min(sharpest, track.safe[m]);
       var safe = track.safe[m] * care;
-      var allowed = Math.sqrt(safe * safe + 2 * BRAKE * 0.6 * u);
+      var allowed = Math.sqrt(safe * safe + 2 * SLOWING * u);
       if (allowed < target) target = allowed;
     }
     // ...and arrive at it far too keen, like everyone else
@@ -818,7 +863,7 @@
     if (k.offroad) target = Math.min(target, MAX * 0.45);
     if (k.done) target = Math.min(target, MAX * 0.5);
     var throttle = speed < target - 6 ? 1 : speed < target + 4 ? 0.35 : 0;
-    var brake = speed > target + 16 ? clamp((speed - target) / 80, 0.25, 1) : 0;
+    var brake = speed > target + 16 ? clamp((speed - target) / 34, 0.6, 1) : 0;
     // gas on a long straight, when they've got some
     var gas = k.gas >= 1 && !k.done && raceTime > 4 && sharpest > MAX * 0.85 && speed > MAX * 0.5 && Math.random() < dt * 0.5;
     return { steer: steer, throttle: throttle, brake: brake, gas: gas };
@@ -827,13 +872,19 @@
   // Keep the race close: anyone well ahead of you eases off (out of sight, so
   // nobody sees them dawdle), anyone behind finds a bit. Each settles at their
   // own distance from you (pace), so the three of them don't travel as a wall.
-  // The final lap is a straight race, everyone at their own pace, so where
-  // you finish is down to how you drive it.
+  // Take the lead, though, and everyone behind takes it personally: they find
+  // a lot more, up to your own top speed and never past it, so a good driver
+  // has somebody at their shoulder with an opinion rather than an empty road.
+  // On the final lap it's everyone at their own pace. Anyone chasing the
+  // leader can still close up to the bumper, but not past it on that alone,
+  // so where you finish is down to how you drive it.
   function rubberBand(k) {
     if (k.player || !player) return;
-    if (k.lap >= LAPS || player.lap >= LAPS) { k.power = k.form.power; return; }
-    var gap = player.progress - k.progress + k.form.pace;
-    k.power = k.form.power * (1 + clamp(gap / 1500, -0.2, 0.08));
+    var last = k.lap >= LAPS || player.lap >= LAPS;
+    var behind = player.progress - k.progress;
+    var help = last ? 0 : clamp((behind + k.form.pace) / 1500, -0.2, 0.08);
+    if (player.place === 1 && !player.done) help = Math.max(help, clamp((behind + (last ? -BUMPER : SHOULDER)) / CHASE_IN, 0, CHASE));
+    k.power = Math.min(1, k.form.power * (1 + help));
   }
 
   // ---------------------------------------------------------------------------
@@ -1039,18 +1090,20 @@
   // Callouts and camera shake
   // ---------------------------------------------------------------------------
   // every: a routine one (a hop off a kerb, a knock) doesn't come round again
-  // within that many seconds, counted by key or by its words
+  // within that many seconds, counted by key or by its words. Returns whether
+  // it went up.
   var calloutPriority = 0, saidAt = {};
   function say(text, priority, every, key) {
-    if (!shell || shell.state() !== "playing") return;
+    if (!shell || shell.state() !== "playing") return false;
     var since = raceTime - lastCallout;
-    if (since < 1.3 && priority <= calloutPriority) return;
+    if (since < 1.3 && priority <= calloutPriority) return false;
     key = key || text;
-    if (every && saidAt[key] != null && raceTime - saidAt[key] < every) return;
+    if (every && saidAt[key] != null && raceTime - saidAt[key] < every) return false;
     saidAt[key] = raceTime;
     lastCallout = raceTime;
     calloutPriority = priority;
     shell.callout(text, { sound: priority >= 2 });
+    return true;
   }
 
   function shake(amount) {
@@ -1099,6 +1152,7 @@
     }
     if (!scenery.length) buildScenery();
     initGround();
+    placeStamps();
     if (!hudEls) buildHud();
     startEngine();
     paintHud();
@@ -1124,7 +1178,7 @@
     shell.brief({
       title: title,
       text: (touch ? "It goes by itself. " : "Hold Up to go. ") +
-            "Steer early: the car takes a moment to agree. Brake before the arrow boards, not in the corner.",
+            "Steer early: the car takes a moment to agree. Brake before the red arrows, not in the corner.",
       ms: go + (briefed ? 700 : 2200)
     });
     briefed = true;
@@ -1152,7 +1206,10 @@
       var ctl;
       if (k.player && !k.done && !AUTOPILOT) {
         var brake = input.down ? 1 : 0;
-        var throttle = input.mode === "touch" ? (brake ? 0 : 1) : (input.up ? 1 : 0);
+        // by itself whenever the touch buttons are up, as the notice says,
+        // even if it was a trackpad or a keyboard that pressed Start
+        var auto = input.mode === "touch" || (input.mode === "keys" && root.classList.contains("kit-touching"));
+        var throttle = auto ? (brake ? 0 : 1) : (input.up ? 1 : 0);
         ctl = { steer: clamp(input.steer, -1, 1), throttle: throttle, brake: brake, gas: input.action && !k.gasHeld };
         k.gasHeld = input.action;
       } else {
@@ -1179,9 +1236,9 @@
     var corner = false, late = false;
     for (var u = 10; u < speed + 60; u += 20) {
       var safe = track.safe[ahead(player.idx, u)];
-      if (safe > MAX * 0.7) continue;
+      if (safe > SHARP) continue;
       corner = true;
-      if (speed > Math.sqrt(safe * safe + BRAKE * 0.6 * u) + 10) late = true;
+      if (speed > Math.sqrt(safe * safe + SLOWING * TELL * u) + 10) late = true;
     }
     if (input.down && corner && speed > 120) { learned.brake = true; flags.brakeHint = 0; return; }
     // three corners' worth of telling is enough: anyone still not braking
@@ -1226,8 +1283,8 @@
       karts.forEach(function (k) {
         if (k.player || k.done) return;
         var close = Math.hypot(k.x - player.x, k.y - player.y) < 200;
-        if (before[k.name] < before.You && k.place > player.place && close) talk(k, pick(PASSED), true);
-        else if (before[k.name] > before.You && k.place < player.place && close) talk(k, pick(GLOAT), true);
+        if (before[k.name] < before.You && k.place > player.place && close) talk(k, PASSED, true);
+        else if (before[k.name] > before.You && k.place < player.place && close) talk(k, GLOAT, true);
       });
     }
     // not every time two of you swap places: once in a while, and the first
@@ -1328,10 +1385,19 @@
     sky = null;
     boxes = null;
     padBoxes = {};
+    cardFor = [];
+    placeStamps();
     if (glCanvas) {
       glCanvas.width = Math.round(w * dpr);
       glCanvas.height = Math.round(h * dpr);
     }
+  }
+
+  // A phone on its side hasn't the sky for a stamp with a speech bubble under
+  // it, so there the stamps land right of the pause bar
+  function placeStamps() {
+    var low = W > H * 1.6 && H < 420;
+    if (shell) shell.placeCallouts({ left: low ? W / 2 : 0, right: low ? 64 : 0 });
   }
 
   // Speckle textures, drawn big and scaled down so they stay crisp when zoomed
@@ -1766,18 +1832,20 @@
       scenery.push({ t: "sign", text: SIGNS[n % SIGNS.length], tilt: (rand() - 0.5) * 0.08,
                      x: track.x[i] + track.nx[i] * side * (WALL + 30), y: track.y[i] + track.ny[i] * side * (WALL + 30) });
     }
-    // Arrow boards on the outside of every corner you need to brake for,
-    // starting a little before it, pointing the way it goes
+    // Arrow boards on the outside of the corners, starting a little before
+    // each one, pointing the way it goes: red where you need to brake first
     var boards = {};
     for (var c = 0; c < track.n; c++) {
       var prev = (c - 1 + track.n) % track.n;
-      if (track.safe[c] < MAX * 0.8 && track.safe[prev] >= MAX * 0.8) {
+      if (track.safe[c] < BEND && track.safe[prev] >= BEND) {
         var turn = track.k[ahead(c, 60)] > 0 ? 1 : -1;
+        var sharp = false;
+        for (var e = c; track.safe[e % track.n] < BEND; e++) if (track.safe[e % track.n] < SHARP) sharp = true;
         for (var b = -4; b <= 8; b += 6) {
           var bi = ahead(c, b * 10);
           boards[bi] = true;
           var o = -turn * (WALL + 16);
-          scenery.push({ t: "arrows", turn: turn, x: track.x[bi] + track.nx[bi] * o, y: track.y[bi] + track.ny[bi] * o });
+          scenery.push({ t: "arrows", turn: turn, sharp: sharp, x: track.x[bi] + track.nx[bi] * o, y: track.y[bi] + track.ny[bi] * o });
         }
       }
     }
@@ -1863,7 +1931,13 @@
       if (bd < 20 || bd > view.fogFar) continue;
       items.push({ depth: bd, bar: bar, draw: drawBarrierAt });
     }
-    karts.forEach(function (k) { add(k.x, k.y, function (d) { fogged(d, function () { HTL.drawKart(c, k, view, looks[k.name], T, DPR); }, !k.player); }); });
+    karts.forEach(function (k) {
+      add(k.x, k.y, function (d) {
+        var there = k.player ? 1 : presence(k);
+        if (there >= 1) fogged(d, function () { HTL.drawKart(c, k, view, looks[k.name], T, DPR); });
+        else if (there > 0.02) drawFading(c, k, there);
+      });
+    });
     parts.forEach(function (p) { add(p.x, p.y, function (d) { fogged(d, function () { drawPart3D(c, p); }); }); });
     items.sort(function (a, b) { return b.depth - a.depth; });
     items.forEach(function (it) { it.draw(it.depth, it.bar); });
@@ -1873,15 +1947,39 @@
     if (!shell.reduceMotion && (player.boost > 0 || player.draft > 0.5)) speedLines(c, player.boost > 0 ? 9 : 4);
     drawMini(c);
     // Speech bubbles go on last, nearest speaker first, each clear of the
-    // HUD, the minimap, the pointer and the bubbles already up: they stack,
-    // never overlap
-    var placed = [miniRect()];
+    // HUD, the minimap, the pointer, any stamp or notice that's up and the
+    // bubbles already there: they stack, never overlap
+    var placed = [miniRect()].concat(cards());
     var arrow = pointer();
     if (arrow) placed.push(arrow.box);
+    if (arrow && arrow.dir === "right") placed.astern = true;     // pointing at the Brake button: nobody talks across it
     karts.filter(function (k) { return !k.player && k.speech.t > 0 && k.speech.text; })
       .sort(function (a, b) { return Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y); })
-      .forEach(function (k) { drawBubble(c, k, placed); });
+      .forEach(function (k) { drawBubble(c, k, placed, dt); });
     if (arrow) drawPointer(c, arrow);
+  }
+
+  // The kit's cards over the canvas right now, in CSS pixels: a stamp, the
+  // countdown, the notice. Each is measured once, where it settles rather
+  // than where its landing has got to, and gets a little room for its tilt.
+  var cardFor = [], cardBox = [];
+  function cards() {
+    var out = [];
+    [".kit-callouts .stamp-label", ".kit-count .stamp-label", ".kit-brief.is-on"].forEach(function (sel, i) {
+      var el = root.querySelector(sel);
+      if (el !== cardFor[i]) {
+        cardFor[i] = el;
+        cardBox[i] = null;
+        if (el) {
+          var x = 0, y = 0;
+          for (var n = el; n && n !== root; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; }
+          if (i === 2) x -= el.offsetWidth / 2;     // the notice is centred with a transform
+          cardBox[i] = { x: x - 3, y: y - 5, w: el.offsetWidth + 6, h: el.offsetHeight + 10 };
+        }
+      }
+      if (cardBox[i]) out.push(cardBox[i]);
+    });
+    return out;
   }
 
   // Where the HUD and the buttons sit over the canvas, in CSS pixels.
@@ -1892,7 +1990,7 @@
     boxAge = 0;
     var base = root.getBoundingClientRect();
     boxes = [];
-    Array.prototype.forEach.call(root.querySelectorAll(".kit-hud-tl, .kit-hud-tr, .kit-bar"), function (el) {
+    Array.prototype.forEach.call(root.querySelectorAll(".kit-hud-tl, .kit-hud-tr, .kit-bar, .kit-pad"), function (el) {
       var r = el.getBoundingClientRect();
       if (r.width) boxes.push({ x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height });
     });
@@ -1985,41 +2083,73 @@
   }
 
   // A speech bubble over a driver's head: paper, ink outline, a tail, capitals.
-  // Never under 12px. Pushed down below the HUD, and up (or down) past
-  // anything already placed, with the tail still pointing at the speaker.
-  function drawBubble(c, k, placed) {
-    var HTL = window.HeavyTraffic;
+  // Never under 12px. It moves to the nearest clear spot beside, above or
+  // below whatever's in the way (the HUD, a touch button, a stamp, another
+  // bubble), with the tail still pointing at the speaker, and waits if there
+  // isn't one.
+  // Somebody right behind you is out of sight, so theirs comes up from the
+  // bottom edge instead, with their name on it: under your kart, clear of the
+  // minimap and the touch buttons, one at a time, and not while the notice is
+  // up. Bubbles glide out of the way of a stamp rather than jumping.
+  function drawBubble(c, k, placed, dt) {
+    var HTL = window.HeavyTraffic, sp = k.speech;
     var at = HTL.placeOnScreen(view, k.x, k.y, 50 + k.z);
-    if (!at || at.depth < 45 || at.depth > 900 || at.x < -80 || at.x > W + 80) return;
-    var size = clamp(at.s * 3.6, 12, 17);
+    var astern = sp.astern = !at || at.depth < CAM_D - (sp.astern ? 8 : 28);
+    if (astern ? placed.astern || cardBox[2] || Math.hypot(k.x - player.x, k.y - player.y) > 420
+               : at.depth > 900 || at.x < -80 || at.x > W + 80) { sp.shown = ""; return; }
+    var size = clamp((astern ? view.f / CAM_D : at.s) * 3.6, 12, 17);
     c.font = size + "px " + T.display;
-    var words = k.speech.text.toUpperCase().split(" "), lines = [""];
+    var words = sp.text.toUpperCase().split(" "), lines = [""];
     words.forEach(function (w) {
       var tryLine = lines[lines.length - 1] ? lines[lines.length - 1] + " " + w : w;
       if (tryLine.length > 17 && lines[lines.length - 1]) lines.push(w); else lines[lines.length - 1] = tryLine;
     });
     var tw = 0;
     lines.forEach(function (l) { tw = Math.max(tw, c.measureText(l).width); });
-    var pad = size * 0.55, lh = size * 1.02;
-    var bw = tw + pad * 2, bh = lines.length * lh + pad * 1.4;
-    var bx = clamp(at.x - bw / 2, 6, W - bw - 6);
-    var top = 6;
-    hudBoxes().forEach(function (r) { if (bx < r.x + r.w + 4 && bx + bw > r.x - 4) top = Math.max(top, r.y + r.h + 4); });
-    // where it wants to be, else the nearest spot just above or below
-    // something already placed that's free of everything
-    var want = clamp(at.y - bh - size * 0.9, top, H - bh - 6), by = want;
-    var spots = [want];
-    placed.forEach(function (r) { spots.push(r.y - bh - 6, r.y + r.h + 6); });
-    spots = spots.filter(function (y) { return y >= top && y <= H - bh - 6; })
-      .sort(function (a, b) { return Math.abs(a - want) - Math.abs(b - want); });
-    for (var i = 0; i < spots.length; i++) {
-      var me = { x: bx, y: spots[i], w: bw, h: bh };
-      if (!placed.some(function (r) { return overlaps(me, r, 3); })) { by = spots[i]; break; }
+    var pad = size * 0.55, lh = size * 1.02, name = astern ? 14 : 0;
+    var bw = tw + pad * 2, bh = lines.length * lh + pad * 1.4 + name;
+    var bx, by, point;
+    if (astern) {
+      var edge = sternEdge(), lat = (k.x - view.x) * -view.fy + (k.y - view.y) * view.fx;
+      point = clamp(W / 2 + lat * view.f / CAM_D, edge.left + 14, edge.right - 14);
+      bx = clamp(point - bw / 2, edge.left, Math.max(edge.left, edge.right - bw));
+      by = H - bh - size * 0.8 - 5;
+      placed.astern = true;
+    } else {
+      point = at.x;
+      bx = clamp(at.x - bw / 2, 6, W - bw - 6);
+      // where it wants to be, else the nearest spot beside, above or below
+      // something in the way that's free of everything, as long as the tail
+      // still reaches
+      var full = hudBoxes().concat(placed);
+      var wantX = bx, wantY = clamp(at.y - bh - size * 0.9, 6, H - bh - 6), xs = [wantX], ys = [wantY], best = 1e9;
+      full.forEach(function (r) {
+        xs.push(r.x - bw - 6, r.x + r.w + 6);
+        ys.push(r.y - bh - 6, r.y + r.h + 6);
+      });
+      xs.forEach(function (x) {
+        if (x < 6 || x > W - bw - 6 || point < x - 16 || point > x + bw + 16) return;
+        ys.forEach(function (y) {
+          var cost = Math.abs(x - wantX) * 0.7 + Math.abs(y - wantY);
+          if (y < 6 || y > H - bh - 6 || cost >= best) return;
+          if (cardBox[2] && y > at.y) return;     // under the notice, the tail would point at that instead
+          var me = { x: x, y: y, w: bw, h: bh };
+          if (full.some(function (r) { return overlaps(me, r, 3); })) return;
+          best = cost;
+          bx = x;
+          by = y;
+        });
+      });
+      if (best === 1e9) { sp.shown = ""; return; }     // nowhere to put it: wait for a gap
     }
     placed.push({ x: bx, y: by, w: bw, h: bh });
-    var under = by > at.y;     // pushed below the speaker's head: the tail points up
-    var tailX = clamp(at.x, bx + 12, bx + bw - 12);
-    c.globalAlpha = clamp(k.speech.t * 4, 0, 1);    // pops in like a stamp, fades out
+    var glide = sp.shown === sp.text && dt && !shell.reduceMotion ? 1 - Math.exp(-dt * 14) : 1;
+    sp.shown = sp.text;
+    bx = sp.x = glide < 1 ? sp.x + (bx - sp.x) * glide : bx;
+    by = sp.y = glide < 1 ? sp.y + (by - sp.y) * glide : by;
+    var under = !astern && by > at.y;     // pushed below the speaker's head: the tail points up
+    var tailX = clamp(point, bx + 12, bx + bw - 12);
+    c.globalAlpha = clamp(sp.t * 4, 0, 1);    // pops in like a stamp, fades out
     c.beginPath();
     var r = Math.min(10, bh / 2);
     c.moveTo(bx + r, by);
@@ -2036,20 +2166,64 @@
     c.lineJoin = "round";
     c.strokeStyle = T.ink;
     c.stroke();
-    c.fillStyle = T.ink;
     c.textAlign = "center";
     c.textBaseline = "top";
-    lines.forEach(function (l, i) { c.fillText(l, bx + bw / 2, by + pad * 0.8 + i * lh); });
+    c.fillStyle = T.ink;
+    lines.forEach(function (l, i) { c.fillText(l, bx + bw / 2, by + name + pad * 0.8 + i * lh); });
+    if (astern) {
+      c.fillStyle = T.red;
+      c.font = "12px " + T.display;
+      c.fillText(k.name.toUpperCase(), bx + bw / 2, by + pad * 0.8);
+    }
     c.globalAlpha = 1;
+  }
+
+  // The stretch of the bottom edge that's free: right of the minimap, or
+  // between the touch buttons
+  function sternEdge() {
+    var touch = root.classList.contains("kit-touching"), steer = touch && padBox("right"), brake = touch && padBox("down");
+    if (steer && brake) return { left: steer.x + steer.w + 8, right: brake.x - 8 };
+    var map = miniRect();
+    return { left: map.x + map.w + 8, right: W - 8 };
+  }
+
+  // How much of a rival to draw. Behind you they're between the camera and
+  // your kart, so they go before they fill the screen, and sooner if they'd
+  // be drawn over you: gone when they're right behind, all there alongside.
+  // You still hear from them: see drawBubble.
+  function presence(k) {
+    var at = window.HeavyTraffic.placeOnScreen(view, k.x, k.y, 0), me = window.HeavyTraffic.placeOnScreen(view, player.x, player.y, 0);
+    if (!at) return 0;
+    if (!me || at.depth >= me.depth) return 1;
+    var cover = 1 - Math.abs(at.x - me.x) / (19 * (at.s + me.s));
+    return Math.min(clamp((at.depth - 58) / 26, 0, 1), 1 - clamp((cover - 0.28) / 0.2, 0, 1));
+  }
+
+  // A kart part way to gone: drawn whole off to one side, then laid down
+  // faint, since fading each shape would show the ones behind it
+  var layer = null;
+  function drawFading(c, k, alpha) {
+    var at = window.HeavyTraffic.placeOnScreen(view, k.x, k.y, 0), s = at.s * DPR;
+    if (!layer) layer = document.createElement("canvas").getContext("2d");
+    var cv = layer.canvas, x = Math.max(0, Math.floor(at.x * DPR - 34 * s)), y = Math.max(0, Math.floor(at.y * DPR - 66 * s));
+    if (cv.width !== c.canvas.width || cv.height !== c.canvas.height) { cv.width = c.canvas.width; cv.height = c.canvas.height; }
+    var w = Math.min(cv.width - x, Math.ceil(68 * s)), h = Math.min(cv.height - y, Math.ceil(78 * s));
+    if (w <= 0 || h <= 0) return;
+    layer.setTransform(1, 0, 0, 1, 0, 0);
+    layer.clearRect(x, y, w, h);
+    window.HeavyTraffic.drawKart(layer, k, view, looks[k.name], T, DPR);
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalAlpha = alpha;
+    c.drawImage(cv, x, y, w, h, x, y, w, h);
+    c.globalAlpha = 1;
+    c.setTransform(DPR, 0, 0, DPR, 0, 0);
   }
 
   // things fade into the dark with distance, like the road does
   // ...and anything right up at the camera fades out rather than filling the screen
-  // ...and a rival between the camera and your kart fades sooner, so one
-  // tucked in behind you doesn't fill a phone's screen and hide the road
-  function fogged(depth, draw, near) {
+  function fogged(depth, draw) {
     var t = clamp((depth - view.fogNear) / (view.fogFar - view.fogNear), 0, 1);
-    var a = Math.min(1 - t * t * (3 - 2 * t), near ? clamp((depth - 58) / 34, 0, 1) : clamp((depth - 48) / 14, 0, 1));
+    var a = Math.min(1 - t * t * (3 - 2 * t), clamp((depth - 48) / 14, 0, 1));
     if (a <= 0.02) return;
     ctx.globalAlpha = a;
     draw();
@@ -2167,11 +2341,12 @@
     c.stroke();
   }
 
-  // A board of arrows on the outside of a corner: this way, and slower
+  // A board on the outside of a corner. Three red arrows: this way, and
+  // slower. One black one: just this way.
   function drawArrows(c, o, at) {
-    var s = at.s;
-    var bw = 30 * s, bh = 14 * s, post = 9 * s;
-    if (bw < 3) return;
+    var s = at.s, wide = 30 * s;
+    var bw = o.sharp ? wide : 14 * s, bh = 14 * s, post = 9 * s;
+    if (wide < 3) return;
     c.fillStyle = T.ink;
     c.fillRect(at.x - s * 1.2, at.y - post - 1, s * 2.4, post + 1);
     var top = at.y - post - bh;
@@ -2181,15 +2356,15 @@
     c.lineJoin = "round";
     c.fillRect(at.x - bw / 2, top, bw, bh);
     c.strokeRect(at.x - bw / 2, top, bw, bh);
-    c.fillStyle = T.red;
-    for (var i = -1; i <= 1; i++) {
-      var cx = at.x + i * bw * 0.28, d = o.turn;
+    c.fillStyle = o.sharp ? T.red : T.ink;
+    for (var i = o.sharp ? -1 : 0; i <= (o.sharp ? 1 : 0); i++) {
+      var cx = at.x + i * wide * 0.28, d = o.turn;
       c.beginPath();
-      c.moveTo(cx - d * bw * 0.12, top + bh * 0.16);
-      c.lineTo(cx + d * bw * 0.04, top + bh * 0.16);
-      c.lineTo(cx + d * bw * 0.16, top + bh * 0.5);
-      c.lineTo(cx + d * bw * 0.04, top + bh * 0.84);
-      c.lineTo(cx - d * bw * 0.12, top + bh * 0.84);
+      c.moveTo(cx - d * wide * 0.12, top + bh * 0.16);
+      c.lineTo(cx + d * wide * 0.04, top + bh * 0.16);
+      c.lineTo(cx + d * wide * 0.16, top + bh * 0.5);
+      c.lineTo(cx + d * wide * 0.04, top + bh * 0.84);
+      c.lineTo(cx - d * wide * 0.12, top + bh * 0.84);
       c.lineTo(cx, top + bh * 0.5);
       c.closePath();
       c.fill();

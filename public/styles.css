@@ -17,6 +17,7 @@
   --paper: #ffffff;
   --red: #d7141a;
   --red-press: #a90f14;
+  --right: #44c35a;      /* a reply or move that was right (games only); red is wrong */
   --smoke: #a6a6a6;      /* secondary text on black */
   --ash: #2a2a2a;        /* rules and edges on black */
   --grey: #5c5c5c;       /* secondary text on paper */
@@ -185,10 +186,36 @@ h1, h2, h3 {
 .top-nav a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; color: var(--paper); }
 .top-nav a:hover { text-decoration: underline; }
 
+/* The Hot Seat tab (DESIGN.md section 14): a red studio lamp before the name, and a dropdown.
+   The dropdown opens on hover where there is a mouse, and on a tap or click anywhere (nav.js). Without scripts the name links to the scene list. */
+.nav-hs { position: relative; display: flex; }
+.top-nav .nav-hs-btn { white-space: nowrap; }
+.top-nav .nav-hs-btn::before { content: ""; flex: none; width: 0.5em; height: 0.5em; margin-right: 0.45em; border-radius: 50%; background: var(--red); box-shadow: 0 0 5px var(--red); }
+.top-nav .nav-hs-btn::after { content: ""; flex: none; margin-left: 0.4em; border: 0.28em solid transparent; border-top-color: currentColor; border-bottom: 0; transition: transform 160ms ease; }
+.nav-hs.open .nav-hs-btn::after { transform: rotate(180deg); }
+.nav-hs-menu { position: absolute; top: 100%; right: -0.75rem; z-index: 20; min-width: 15rem; margin: 0; padding: 0.35rem 0; list-style: none; background: var(--ink); border: 1px solid var(--ash); box-shadow: 0 16px 32px rgba(0, 0, 0, 0.7); display: none; }
+.nav-hs.open .nav-hs-menu { display: block; }
+@media (hover: hover) { .nav-hs:hover .nav-hs-menu, .nav-hs:focus-within .nav-hs-menu { display: block; } }
+.top-nav .nav-hs-menu a { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; min-height: 44px; padding: 0.35rem 1rem; font-weight: 600; }
+.top-nav .nav-hs-menu a:hover { background: var(--ash); text-decoration: none; }
+.nav-hs-menu small { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.68rem; font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; color: var(--smoke); }
+@media (max-width: 40rem) {
+  /* A phone gets the menu as a full-width sheet under the header */
+  .nav-hs { position: static; }
+  .nav-hs-menu { position: absolute; left: 0; right: 0; top: 100%; min-width: 0; border-width: 1px 0; padding-inline: max(8px, env(safe-area-inset-left, 0px)) max(8px, env(safe-area-inset-right, 0px)); }
+}
+/* Follow is out of the menu until the socials open (ROADMAP phase 5). A 360px phone still fits all three;
+   only below that (an old 320px phone) does About make way, and the footer links to it. */
 @media (max-width: 24rem) {
   .top-logo img { width: 7.25rem; }
   .top-nav { gap: 0.85rem; }
 }
+@media (max-width: 22.5rem) {
+  .top-inner { gap: 0.6rem; }
+  .top-logo img { width: 6.4rem; }
+  .top-nav { gap: 0.7rem; }
+}
+@media (max-width: 21rem) { .top-nav a[href$="#about"] { display: none; } }
 
 /* ---------- Hero ---------- */
 
@@ -197,11 +224,50 @@ h1, h2, h3 {
 .hero-inner {
   display: grid;
   gap: 1.75rem;
-  grid-template-areas: "title" "reject" "more";
+  grid-template-areas: "title" "picks" "reject" "more";
 }
 .hero-title { grid-area: title; }
 .reject { grid-area: reject; }
+.hero-picks { grid-area: picks; }
 .hero-more { grid-area: more; padding-top: 1rem; }
+
+/* three games straight under the headline, so the first screen has a real game on it at every size,
+   even with a phone's browser bars showing (the warm-up comes after them) */
+.hero-picks-label {
+  margin: 0 0 0.6rem;
+  color: var(--smoke);
+  font-size: var(--step--1);
+  font-weight: 600;
+}
+.hero-picks ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pick { display: block; text-decoration: none; }
+.pick img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 6px;
+  outline: 1px solid var(--ash);
+  background: #111;
+}
+.pick span {
+  display: block;
+  margin-top: 0.4rem;
+  padding-top: 0.3rem;
+  border-top: 3px solid var(--accent, var(--paper));
+  font-family: var(--display);
+  font-size: clamp(1.05rem, 2.6vw, 1.45rem);
+  line-height: 0.95;
+  text-transform: uppercase;
+}
+.pick:hover span, .pick:focus-visible span { text-decoration: underline; }
 
 .hero-title {
   margin: 0;
@@ -227,16 +293,19 @@ h1, h2, h3 {
 }
 
 @media (min-width: 60rem) {
-  .hero { padding-block: 4.5rem 6.5rem; }
+  .hero { padding-block: 2.5rem 5rem; }
   .hero-inner {
     grid-template-columns: 1.1fr 0.9fr;
-    grid-template-areas: "title reject" "more reject";
+    grid-template-areas: "title reject" "more reject" "picks reject";
     column-gap: 4rem;
-    row-gap: 1.75rem;
+    row-gap: 1.5rem;
     align-items: start;
   }
-  .hero-title { font-size: clamp(6rem, 9.5vw, 9.5rem); align-self: end; }
+  /* sized so the headline, the blurb and the three games fit above the fold on a laptop with its browser bars */
+  .hero-title { font-size: clamp(4.75rem, 6.6vw, 8.5rem); align-self: end; }
   .hero-more { padding-top: 0; }
+  .hero-picks ul { max-width: 27rem; }
+  .pick span { font-size: 1.05rem; }
   .reject { align-self: center; max-width: 30rem; }
 }
 
@@ -451,6 +520,16 @@ h1, h2, h3 {
   color: var(--smoke);
   font-size: var(--step--1);
 }
+/* after five NOs the warm-up offers a real game (main.js) */
+.reject-offer {
+  display: inline-block;
+  padding-block: 0.65rem;
+  font-size: var(--step--1);
+  font-weight: 700;
+  text-underline-offset: 0.2em;
+}
+.reject-offer[hidden] { display: none; }
+.reject-offer::after { content: "\2192"; display: inline-block; margin-left: 0.4em; }
 
 @media (prefers-reduced-motion: no-preference) {
   .post-stamp { animation: thunk 360ms cubic-bezier(0.2, 0.75, 0.3, 1) both; }
@@ -602,6 +681,44 @@ h1, h2, h3 {
 }
 
 .poster--feature .btn { margin-top: 1.5rem; }
+
+/* ---------- The Hot Seat invitation, under the tape (DESIGN.md section 14) ---------- */
+
+.hs-invite { padding-block: 2.75rem 0; }
+.hs-invite-card {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.5rem 1.5rem;
+  padding: 1.1rem 1.25rem 1.2rem;
+  background: #0d0d0d;
+  border: 1px solid var(--ash);
+  border-top: 2px solid var(--paper);
+  color: var(--paper);
+  text-decoration: none;
+}
+.hs-invite-tag {
+  display: inline-flex;
+  align-items: center;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--smoke);
+}
+.hs-invite-tag::before { content: ""; width: 0.55em; height: 0.55em; margin-right: 0.5em; border-radius: 50%; background: var(--red); box-shadow: 0 0 5px var(--red); }
+.hs-invite-line { font-size: var(--step-1); font-weight: 600; line-height: 1.35; }
+.hs-invite-go { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; text-decoration: underline; text-underline-offset: 0.2em; }
+.hs-invite-go::after { content: "\2192"; margin-left: 0.4em; text-decoration: none; }
+@media (hover: hover) { .hs-invite-card:hover { border-color: var(--smoke); border-top-color: var(--paper); } }
+@media (min-width: 48rem) {
+  .hs-invite-card { grid-template-columns: auto 1fr auto; align-items: center; padding-block: 0.9rem; }
+}
+/* phones and tablets get it after the featured game, laptops under the tape */
+.hs-invite--top { display: none; }
+@media (min-width: 60rem) {
+  .hs-invite--top { display: block; }
+  .hs-invite--games { display: none; }
+}
 
 /* ---------- Games grid: every game but the featured one ---------- */
 
@@ -767,28 +884,8 @@ h1, h2, h3 {
 
 /* ---------- Follow ---------- */
 
-.follow { padding-block: 4.5rem 5rem; }
-.follow-inner { display: grid; gap: 2rem; }
-.follow h2 { margin: 0 0 1rem; font-size: var(--step-2); }
-
-.socials { margin: 0; padding: 0; list-style: none; border-top: 2px solid var(--paper); }
-.socials li {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 1rem;
-  padding: 0.9rem 0;
-  border-bottom: 1px solid var(--ash);
-  font-family: var(--display);
-  font-size: 2rem;
-  line-height: 1;
-  text-transform: uppercase;
-}
-.socials .pending { font-family: var(--body); font-size: var(--step--1); font-weight: 600; color: var(--smoke); text-transform: none; }
-
-@media (min-width: 60rem) {
-  .follow-inner { grid-template-columns: 1fr 1fr; gap: 4rem; align-items: start; }
-}
+.follow { padding-block: 2rem; }
+.follow-line { margin-block: 0; color: var(--smoke); font-size: var(--step--1); }
 
 /* ---------- Footer ---------- */
 
@@ -821,6 +918,7 @@ h1, h2, h3 {
 .lost .stamp-label { font-size: clamp(2.4rem, 9vw, 4rem); transform: rotate(-6deg); }
 .lost h1 { margin: 0; font-size: clamp(2.6rem, 10vw, 4.5rem); }
 .lost p { margin: 0; color: #d0d0d0; max-width: 30rem; }
+.lost-actions { display: flex; flex-wrap: wrap; gap: 0.9rem 1.1rem; }
 
 /* ---------- Text pages (privacy) ---------- */
 

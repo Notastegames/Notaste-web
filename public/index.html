@@ -37,8 +37,15 @@
       </a>
       <nav class="top-nav" aria-label="Main">
         <a href="#games">Games</a>
+        <div class="nav-hs">
+          <a class="nav-hs-btn" href="/hot-seat/" aria-expanded="false">Hot Seat</a>
+          <ul class="nav-hs-menu">
+            <li><a href="/hot-seat/">All scenes</a></li>
+            <li><a href="/hot-seat/wrong-side-of-the-tracks/"><small>Newest</small>Wrong Side of the Tracks</a></li>
+            <li><a href="/hot-seat/method/">How we test</a></li>
+          </ul>
+        </div>
         <a href="#about">About</a>
-        <a href="#follow">Follow</a>
       </nav>
     </div>
   </header>
@@ -74,15 +81,25 @@
             <div class="reject-status">
               <p class="reject-count"><span id="reject-count">0</span> <span id="reject-noun">things</span> rejected</p>
               <p class="reject-caption" id="reject-caption">There is no yes button.</p>
+              <a class="reject-offer" id="reject-offer" href="/games/leave-it-at-the-door/" hidden>You're good at saying no. Try a real one</a>
             </div>
           </div>
         </div>
 
+        <!-- The games are a long scroll away, so three of them wait here, on the first screen at every size. The first is always the featured game. -->
+        <nav class="hero-picks" aria-label="Start with one of these">
+          <p class="hero-picks-label">Start with one of these</p>
+          <ul>
+            <li><a class="pick" href="/games/leave-it-at-the-door/" style="--accent:#4dd0e1"><img src="/art/leave-it-at-the-door.svg" width="800" height="600" alt=""><span>Leave It at the Door</span></a></li>
+            <li><a class="pick" href="/games/scrubbed/" style="--accent:#e8892b"><img src="/art/scrubbed.svg" width="800" height="600" alt=""><span>Scrubbed</span></a></li>
+            <li><a class="pick" href="/games/speak-to-a-human/" style="--accent:#93a7f5"><img src="/art/speak-to-a-human.svg" width="800" height="600" alt=""><span>Speak to a Human</span></a></li>
+          </ul>
+        </nav>
+
         <div class="hero-more">
           <p class="hero-lede">Quick, dark little browser games about modern life, the internet and the people who run both. No subscriptions. No paywalls. No taste.</p>
           <p class="hero-links">
-            <a class="text-link" href="#games">See the games</a>
-            <a class="text-link" href="#follow">Socials, soon</a>
+            <a class="btn btn--light" href="#games">See all the games</a>
           </p>
         </div>
       </div>
@@ -93,6 +110,17 @@
         <span>Not approved</span><span>In poor taste</span><span>Free to play</span><span>No subscription</span><span>Pending review</span><span>Contains satire</span><span>Not approved</span><span>In poor taste</span><span>Free to play</span><span>No subscription</span><span>Pending review</span><span>Contains satire</span>
       </div>
     </div></div>
+
+    <!-- The Hot Seat: one line inviting people in. This copy shows on a laptop; phones and tablets get the one under the featured game. -->
+    <aside class="hs-invite hs-invite--top" aria-label="The Hot Seat">
+      <div class="wrap">
+        <a class="hs-invite-card" href="/hot-seat/wrong-side-of-the-tracks/">
+          <span class="hs-invite-tag">The Hot Seat</span>
+          <span class="hs-invite-line">AI models face an impossible choice. Can you guess what they did?</span>
+          <span class="hs-invite-go">Take a guess</span>
+        </a>
+      </div>
+    </aside>
 
     <!-- Games -->
     <section class="games" id="games" aria-labelledby="games-heading">
@@ -110,11 +138,20 @@
           </a>
           <div class="poster-body">
             <h3 class="poster-title" id="t-feature"><a href="/games/leave-it-at-the-door/">Leave It at the Door</a></h3>
-            <p class="poster-line">Deliver the food on a bicycle, round a town that one app runs. It accepts the orders for you, shrinks the times and tells everyone you're outside. The pay is the joke.</p>
+            <p class="poster-line">Deliver the food. The app has promised it was already here.</p>
             <p class="poster-status"><span class="dot" aria-hidden="true"></span>New. Four rushes, one shift.</p>
             <a class="btn btn--light" href="/games/leave-it-at-the-door/">Play Leave It at the Door</a>
           </div>
         </article>
+        <!-- The Hot Seat invitation for phones and tablets, after the featured game so a game comes first -->
+        <aside class="hs-invite hs-invite--games" aria-label="The Hot Seat">
+          <a class="hs-invite-card" href="/hot-seat/wrong-side-of-the-tracks/">
+            <span class="hs-invite-tag">The Hot Seat</span>
+            <span class="hs-invite-line">AI models face an impossible choice. Can you guess what they did?</span>
+            <span class="hs-invite-go">Take a guess</span>
+          </a>
+        </aside>
+
         <!-- Everything else, newest first. Each tile is one link. -->
         <ul class="tiles" aria-label="All games">
           <li><a class="tile" href="/games/speak-to-a-human/" style="--accent:#93a7f5; --sx:72%; --sy:56%; --sr:-6deg">
@@ -155,7 +192,7 @@
           <li><a class="tile" href="/games/reply-all/" style="--accent:#4fa3e0; --sx:52%; --sy:42%; --sr:-5deg">
             <span class="tile-art"><img src="/art/reply-all.svg" width="800" height="600" alt="" loading="lazy"><span class="stamp-label" aria-hidden="true">Not sent</span></span>
             <span class="tile-title">Reply All</span>
-            <span class="tile-line">Someone has replied all to the whole company. Now everyone is replying all to say stop replying all.</span>
+            <span class="tile-line">Someone replied all to the company. Everyone is replying all to say stop replying all.</span>
           </a></li>
           <li><a class="tile" href="/games/unexpected-item/" style="--accent:#4e9a55; --sx:50%; --sy:74%; --sr:-4deg">
             <span class="tile-art"><img src="/art/unexpected-item.svg" width="800" height="600" alt="" loading="lazy"><span class="stamp-label" aria-hidden="true">Approval needed</span></span>
@@ -212,20 +249,9 @@
       </div>
     </section>
 
-    <!-- Follow -->
-    <section class="follow" id="follow" aria-labelledby="follow-heading">
-      <div class="wrap follow-inner">
-        <div>
-          <h2 id="follow-heading">Follow for launches. Later.</h2>
-          <p class="section-note">New games get announced on socials first. The accounts aren't open yet. We're still deciding which ones we can stand.</p>
-        </div>
-        <ul class="socials">
-          <li><span>TikTok</span><span class="pending">Soon</span></li>
-          <li><span>Instagram</span><span class="pending">Soon</span></li>
-          <li><span>YouTube</span><span class="pending">Soon</span></li>
-          <li><span>X</span><span class="pending">Soon</span></li>
-        </ul>
-      </div>
+    <!-- Follow: one line until the socials open (ROADMAP phase 5) -->
+    <section class="follow" id="follow" aria-label="Socials">
+      <p class="wrap follow-line">Socials coming. We're still deciding which ones we can stand.</p>
     </section>
   </main>
 
@@ -235,11 +261,12 @@
       <div>
         <p>Notaste Games makes satire. Anything in our games that looks familiar is being made fun of, not described.</p>
         <p>Something broken? Tell <a href="mailto:speaktoahuman@notastegames.com?subject=Something%20broken">speaktoahuman@notastegames.com</a>. A human reads it.</p>
-        <p>&copy; <span id="year">2026</span> Notaste Games. <a href="/privacy/">Privacy</a></p>
+        <p>&copy; <span id="year">2026</span> Notaste Games. <a href="#games">Games</a> &middot; <a href="#about">About</a> &middot; <a href="/privacy/">Privacy</a></p>
       </div>
     </div>
   </footer>
 
   <script src="/main.js" defer></script>
+  <script src="/nav.js" defer></script>
 </body>
 </html>

@@ -51,6 +51,20 @@
 // circles, the pop-ups, the perks), so a different perk picked between apps
 // changes nothing about the next app's terms.
 //
+// CLEAR IN THE FIRST SECONDS. The move has one name everywhere (the notice,
+// the pointer, the title hint, How to play): strike it. The bad clauses are
+// "daft", which is what to look for. The first app is practice: a third
+// slower, shorter clauses, and what gets away is signed but costs no right.
+// The pointer teaches in play, one thing at a time: a dashed ring round the
+// first daft clause with "Strike it" on it (back on the next one after a miss
+// or a wrong strike, three times a round at most), a ring round the scrollbar
+// ("Accept at the bottom") after the first strike, and a ring round the
+// rights ("Lose all 5, it's over") the first time one goes. Every strike says
+// right or wrong at once, on the clause: a green tick or a red cross, a pill
+// with what it did (kept inside the clause, so it never hides the one above),
+// and the screen's edge flashes (DESIGN.md section 3, "Right and wrong"). One
+// that gets away says what it cost on the app's header, off the page.
+//
 // Built on the shared kit (/games/kit/kit.js). clauses.js holds the words,
 // cast.js draws Legal and the mascots. Everything is drawn on the canvas in
 // the four inks from Notaste.tokens(); the clause text is cached as bitmaps.
@@ -60,6 +74,7 @@
   var N = window.Notaste;
   var C = window.TermsClauses;
   var CAST = window.TermsCast;
+  var VOICE_DIR = ((document.currentScript && document.currentScript.src) || "/games/terms-and-conditions/terms-and-conditions.js").replace(/terms-and-conditions\.js(\?.*)?$/, "voice/");
   var root = document.getElementById("game-root");
   if (!N || !C || !CAST || !root) return;
 
@@ -83,25 +98,29 @@
   var WAIT_ACCEPT = 9;         // seconds before the mascot presses Accept for you
   var READ = 1.2;              // seconds a clause must have been all on screen before a push can carry it off the top
   var SIGNED_MS = 0.85;        // how long the Signed stamp stays up at the top of the page
+  var PRACTICE = 0;            // the first app is practice: what gets away costs no right
+  var SHORT = 64;              // ...and its clauses are the short ones, in characters
+  var HINTS = 3;               // the strike pointer comes back after a mistake, this often a round
 
   // What each app's terms hold. lps: lines a second the page scrolls, and
   // ramp: how much faster it is by the end. Reading every clause in full as
-  // it arrives takes about 24 characters a second in the first app on a
+  // it arrives takes about 24 characters a second in the second app on a
   // desktop, an ordinary reading speed, rising to about 30 by the end of the
-  // bank (stings and small print pack more words into a line, so the later
+  // bank; the first app, practice, is a third slower than that (stings and small print pack more words into a line, so the later
   // apps ask more of you than their speed suggests)
   var STAGES = [
-    { normal: 6, bad: 5, sting: 0, smallBad: 0, smallOk: 0, amend: 0, popups: 0, lps: 1.12, ramp: 0.06 },
+    { normal: 6, bad: 5, sting: 0, smallBad: 0, smallOk: 0, amend: 0, popups: 0, lps: 0.76, ramp: 0.06 },
     { normal: 6, bad: 3, sting: 3, smallBad: 0, smallOk: 0, amend: 0, popups: 1, lps: 1.18, ramp: 0.08 },
     { normal: 5, bad: 3, sting: 2, smallBad: 3, smallOk: 2, amend: 0, popups: 2, lps: 1.3, ramp: 0.1 },
     { normal: 5, bad: 2, sting: 3, smallBad: 3, smallOk: 2, amend: 3, popups: 2, lps: 1.42, ramp: 0.12 }
   ];
 
   // What's new each app, shown as a notice with the countdown
+  // (the first: the goal, the move and the cost, in three short sentences)
   var BRIEFS = [
-    "Most clauses are normal. Strike the ones that aren't before they scroll off the top: {how}. Each one that gets away signs off one of your rights. Strike a normal one and Legal bills you.",
-    "Read to the end. Some clauses turn bad in their last few words. And a pop-up will ask if you're still reading: {close}.",
-    "A dating app for dogs. Read the small print: a fine clause with a bad footnote is a bad clause. A harmless footnote is fine.",
+    "Read down to Accept. {move}. From the next app, each one that gets away costs a right.",
+    "Rights count from here. Some clauses turn daft in their last few words, so read to the end. A pop-up will ask if you're still reading: {close}.",
+    "A dating app for dogs. Read the small print: a daft footnote makes the clause daft. A harmless one doesn't.",
     "Legal edits clauses while you read. When his pen comes out, read that clause again. It's a bank, so everything's faster."
   ];
 
@@ -141,7 +160,7 @@
   var L = null;                        // the layout (rectangles and sizes)
   var mctx = document.createElement("canvas").getContext("2d");   // for measuring text
   var run = null;                      // the whole run's tallies
-  var stage = 0, app = null, doc = [], docH = 0;
+  var stage = 0, app = null, doc = [], docH = 0, slow = 1;
   var scroll = 0, speed = 0, hitch = 0, phase = "read";
   var clock = 0, stageClock = 0, phaseClock = 0;
   var sel = -1, keyMode = false, hover = -1;
@@ -159,6 +178,10 @@
   var gesture = { left: 0, wheelAt: -9 };
   var signs = [];                      // Signed stamps at the top of the page
   var greetAt = -1;                    // when the notice went, so the cast can say hello
+  var greeted = {};                    // ...once each, when they aren't answering something you did
+  var verdict = null;                  // the last strike's result, for the edge flash: { ok, born }
+  var told = {}, ring = null;          // the rings round the scrollbar and the rights, once a visit
+  var POP_LEN = 1.5;                   // how long a pill stays up
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function fmt(n) { return Math.round(n).toLocaleString("en-GB"); }
@@ -184,10 +207,12 @@
   // Building the terms for an app, from the run's seed
   // ---------------------------------------------------------------------------
   // n unused items: some from the app's own list, the rest from the general one
-  function take(own, general, n, ownShare) {
+  // (short: only the ones that fit in SHORT characters, for the practice app)
+  function take(own, general, n, ownShare, short) {
     var out = [];
-    var mine = shuffle((own || []).filter(function (x) { return !run.used[key(x)]; }));
-    var theirs = shuffle((general || []).filter(function (x) { return !run.used[key(x)]; }));
+    function fresh(x) { return !run.used[key(x)] && (!short || key(x).length <= SHORT); }
+    var mine = shuffle((own || []).filter(fresh));
+    var theirs = shuffle((general || []).filter(fresh));
     var fromOwn = Math.min(mine.length, Math.round(n * ownShare));
     out = mine.slice(0, fromOwn).concat(theirs.slice(0, n - fromOwn));
     out.forEach(function (x) { run.used[key(x)] = true; });
@@ -200,11 +225,12 @@
     app = C.apps[i];
     rnd = stream(i, 1);
     var badItems = [], normals = [], amendables = [];
-    take(app.bad, C.bad, st.bad, 0.45).forEach(function (t) { badItems.push({ type: "bad", text: t }); });
+    var short = i === PRACTICE;
+    take(app.bad, C.bad, st.bad, 0.45, short).forEach(function (t) { badItems.push({ type: "bad", text: t }); });
     take(app.sting, C.sting, st.sting, 0.4).forEach(function (s) { badItems.push({ type: "sting", text: s[0], n: s[1] }); });
     take(app.smallBad, C.smallBad, st.smallBad, 0.34).forEach(function (s) { badItems.push({ type: "small", text: s[0], foot: s[1] }); });
     // real: a clause from real terms that sounds bad. Strike it and Legal says so.
-    take(app.normal, C.normal, st.normal, 0.35).forEach(function (t) { normals.push({ type: "normal", text: t, real: C.real.indexOf(t) >= 0 }); });
+    take(app.normal, C.normal, st.normal, 0.35, short).forEach(function (t) { normals.push({ type: "normal", text: t, real: C.real.indexOf(t) >= 0 }); });
     take(app.smallOk, C.smallOk, st.smallOk, 0.34).forEach(function (s) { normals.push({ type: "smallok", text: s[0], foot: s[1] }); });
     take(null, C.amend, st.amend, 0).forEach(function (s) { amendables.push({ type: "amendable", text: s[0], from: s[1], to: s[2] }); });
     shuffle(badItems);
@@ -272,12 +298,17 @@
   // Layout: where the phone, the page and the cast go, at any shape of screen
   //   wide    4:3 desktop. The phone in the middle, Legal and the mascot either side.
   //   tall    the 4:5 clip frame and phones in fullscreen. The cast stand in a
-  //           strip under the page, and talk in it.
+  //           strip under the page, and talk in it. An upright iPad gets bigger
+  //           print, and its page stops at a phone's worth of lines, the strip
+  //           taking the rest, so the terms scroll away there too rather than
+  //           fitting on one screen.
   //   square  phones in the page. The page fills the screen; the cast's heads
   //           peek up from a short strip under it, and talk in it, so nothing
   //           they say covers the terms.
   // ---------------------------------------------------------------------------
-  function layout() {
+  var LINES = 30;               // the most lines a page shows: about a phone's
+  var REF = 24;                 // ems to a line the scroll speeds are set for: a big phone's (measureAll)
+  function layout(extra) {
     var m = {};
     var ar = W / H;
     m.mode = ar >= 1.2 ? "wide" : H / W >= 1.15 ? "tall" : "square";
@@ -299,7 +330,7 @@
       var side = Math.round(clamp(W * 0.03, 7, 14));
       m.phone = { x: side - 6, y: top - 6, w: W - (side - 6) * 2, h: H, r: 20, bez: 6 };
       var tall = m.mode === "tall";
-      var strip = tall ? Math.round(clamp(W * 0.3, 96, 170)) : Math.round(clamp(H * 0.15, 40, 56));
+      var strip = (tall ? Math.round(clamp(W * 0.3, 96, 170)) : Math.round(clamp(H * 0.15, 40, 56))) + (extra || 0);
       m.page = { x: side, y: top, w: W - side * 2, h: H - top - strip };
       var sy = m.page.y + m.page.h + 2;
       m.strip = { x: 0, y: sy, w: W, h: H - sy };
@@ -329,8 +360,9 @@
       m.bubbleW = m.talk.w;
     }
     var p = m.page;
-    var fs = m.mode === "wide" ? clamp(Math.round(p.w / 21), 14, 17) : clamp(Math.round(p.w / 22), 13, 16);
-    fs = Math.round(fs * (run ? run.mods.size : 1) * 2) / 2;
+    var big = m.mode === "tall" && p.w >= 600;
+    var base = m.mode === "wide" ? clamp(Math.round(p.w / 21), 14, 17) : clamp(Math.round(p.w / 22), 13, big ? 19 : 16);
+    var fs = Math.round(base * (run ? run.mods.size : 1) * 2) / 2;
     m.fs = fs;
     m.lh = Math.round(fs * 1.34);
     m.pad = Math.round(fs * 0.85);
@@ -357,6 +389,11 @@
       bubble: Math.round(m.strip ? clamp(fs * 0.9, 12, 15) : clamp(fs * 0.98, 12, 16)) + "px " + T.display
     };
     m.footLh = Math.round(Math.max(12, fs * 0.82) * 1.3);
+    // an upright iPad: a page that would show more than a phone's lines is
+    // laid out again with a taller strip under it (counted in ordinary print,
+    // so Reading glasses still fit fewer)
+    var over = big && !extra ? Math.floor(m.view.h - Math.round(base * 1.34) * LINES) : 0;
+    if (over > 0) { layout(over); return; }
     L = m;
   }
 
@@ -483,6 +520,20 @@
     doc.forEach(measure);
     reflow();
     if (anchor != null && doc[anchor].top != null) scroll = doc[anchor].top + offset * doc[anchor].h;
+    // a page wider than a big phone's (an upright iPad) puts more words on a
+    // line, so it scrolls slower: the terms take as long as they would at
+    // REF ems a line, the same words a second to read
+    slow = 1;
+    var refW = L.fs * REF;
+    if (L.textW > refW) {
+      var more = 0;
+      doc.forEach(function (b) {
+        if (b.kind !== "clause") return;
+        more += (wrap(tokens(b), refW).length - b.lines.length) * L.lh;
+        if (b.foot) more += (wrap(words(b.foot, "foot"), refW - L.pad).length - b.footLines.length) * L.footLh;
+      });
+      slow = docH / (docH + more);
+    }
   }
 
   function reflow() {
@@ -584,7 +635,8 @@
     CAST.init(T, DPR);
     run = {
       score: 0, caught: 0, missed: 0, wrong: 0, fees: 0, rights: RIGHTS, streak: 0, best: 0,
-      used: {}, taken: [], agreed: [], real: [], mods: freshMods(), daily: sh.daily, quick: 0, popupsClosed: 0
+      used: {}, taken: [], agreed: [], real: [], mods: freshMods(), daily: sh.daily, quick: 0, popupsClosed: 0,
+      hints: 0
     };
     if (!hudEls) buildHud();
     stampCache = {};
@@ -619,10 +671,13 @@
     gesture = { left: 0, wheelAt: -9 };
     signs = [];
     greetAt = -1;
+    greeted = {};
     drag = null;
     accepted = false;
     noticed = false;
     hintNow = null;
+    verdict = null;
+    ring = null;
     autoT = 0;
     bg = null;
     hudBoxes = null;
@@ -634,7 +689,7 @@
     var st = STAGES[stage];
     var progress = clamp(scroll / Math.max(1, docH - L.view.h), 0, 1);
     var fit = clamp(L.view.h / L.lh / 15, 0.84, 1);
-    return st.lps * L.lh * run.mods.speed * (1 + st.ramp * progress) * fit;
+    return st.lps * L.lh * run.mods.speed * (1 + st.ramp * progress) * fit * slow;
   }
 
   function update(dt, input) {
@@ -653,13 +708,15 @@
 
     keys(input, dt);
     if (AUTOPILOT) autopilot(dt);
-    // the cast say hello once the notice has gone, so it isn't said under it
+    // the cast say hello once the notice has gone, so it isn't said under it,
+    // and wait their turn while they're answering something you did, so a
+    // hello never talks over what your strike got
     var briefOn = briefUp();
     if (greetAt < 0 && (!briefOn || stageClock > 9)) greetAt = stageClock;
-    if (greetAt >= 0) {
+    if (greetAt >= 0 && phase === "read") {
       var since = stageClock - greetAt;
-      if (since - dt < 0.3 && since >= 0.3) say("mascot", app.hello, true);
-      if (since - dt < 3.3 && since >= 3.3) say("legal", app.legal, true);
+      if (!greeted.mascot && since >= 0.3 && !speaking("mascot")) { greeted.mascot = true; say("mascot", app.hello, true); }
+      if (!greeted.legal && since >= 3.3 && !speaking("legal")) { greeted.legal = true; say("legal", app.legal, true); }
     }
 
     if (phase === "read") {
@@ -754,7 +811,7 @@
     bubbles = bubbles.filter(function (bb) { bb.t += dt; return bb.t < bb.life; });
     signs = signs.filter(function (e) { e.t += dt; return e.t < SIGNED_MS; });
     fx = fx.filter(function (e) { e.t += dt; return e.t < e.life; });
-    pops = pops.filter(function (e) { e.t += dt; return e.t < 0.9; });
+    pops = pops.filter(function (e) { e.t += dt; return e.t < POP_LEN; });
   }
 
   // ---------- Striking ----------
@@ -783,7 +840,9 @@
     run.caught++;
     run.stageCaught++;
     run.best = Math.max(run.best, Math.floor(run.streak));
-    pops.push({ text: "+" + points + (mult > 1 ? " x" + mult : ""), x: L.view.x + L.view.w * 0.62, y: b.top + b.h * 0.3, t: 0 });
+    pops.push({ text: "Struck: +" + points + (mult > 1 ? " x" + mult : ""), y: b.top + b.h * 0.3, b: b, t: 0 });
+    judge(true, b);
+    tell("bar", "Accept at the bottom");
     splat(b);
     hitch = 0.22;
     if (!calm()) { shake = Math.max(shake, 0.5); pull = Math.max(pull, 5); }
@@ -812,14 +871,17 @@
     run.wrong++;
     run.stageWrong++;
     var free = run.mods.free > 0;
+    judge(false, b);
+    again();
     if (free) {
       run.mods.free--;
       shell.callout("Legal aid", { sound: false, ms: 900 });
+      pops.push({ text: "Normal clause: free", y: b.top + b.h * 0.3, b: b, t: 0, bad: true });
     } else {
       var cost = Math.round(WRONG * run.mods.wrong);
       run.score = Math.max(0, run.score - cost);
       run.fees += FEE;
-      pops.push({ text: "-" + cost, x: L.view.x + L.view.w * 0.62, y: b.top + b.h * 0.3, t: 0, bad: true });
+      pops.push({ text: "Normal clause: -" + cost, y: b.top + b.h * 0.3, b: b, t: 0, bad: true });
     }
     sfx.wrong();
     if (!calm()) shake = Math.max(shake, 0.3);
@@ -847,9 +909,14 @@
     run.streak = 0;
     run.missed++;
     run.stageMissed++;
-    run.rights--;
+    if (stage !== PRACTICE) run.rights--;
     run.agreed.push(b);
     sfx.signed();
+    judge(false);
+    again();
+    // said on the app's header, just over where it went: what it cost
+    pops.push({ text: stage === PRACTICE ? "Got away. Practice: right kept" : "Got away: right -1", top: true, t: 0, bad: true });
+    if (stage !== PRACTICE) tell("rights", "Lose all " + RIGHTS + ", it's over");
     // it goes off the top half read, so say so where you're looking: a Signed
     // stamp pinned at the top of the page, and the right going in the HUD
     signs.push({ t: 0, x: L.view.x + L.view.w * (0.3 + ((b.top * 7) % 40) / 100), tilt: ((b.top * 13) % 9 - 4) * 0.02 });
@@ -949,7 +1016,7 @@
         b.atAccept = true;
         run.missed++;
         run.stageMissed++;
-        run.rights--;
+        if (stage !== PRACTICE) run.rights--;
         run.agreed.push(b);
         signed++;
       }
@@ -963,7 +1030,7 @@
     var kept = Math.max(0, run.rights);
     var bonus = kept * PER_RIGHT + (run.stageMissed === 0 && run.stageWrong === 0 ? CLEAN : 0);
     run.score += bonus;
-    pops.push({ text: "+" + bonus, x: L.view.x + L.view.w * 0.5, y: scroll + L.view.h * 0.5, t: 0 });
+    pops.push({ text: "Accepted: +" + bonus, y: scroll + L.view.h * 0.5, t: 0 });
     // the HUD only repaints in play: show the bonus before the round stops
     paintHud();
     phase = "done";
@@ -1389,14 +1456,25 @@
 
   // ---------------------------------------------------------------------------
   // Hints: one at a time, pointing at the thing to deal with now, until you've
-  // shown you know (DESIGN.md, section 10). A hint is a small tag that sits on
-  // the dotted rule above its clause, in the gap between the lines, so it
-  // never covers the words of the clause above.
+  // shown you know (DESIGN.md, section 10). On a clause, a hint is a dashed
+  // ring round it with a small tag on the dotted rule above it, in the gap
+  // between the lines, so it never covers the words of the clause above.
   // ---------------------------------------------------------------------------
   function pickHint() {
     hintNow = null;
     var learned = run.learned || (run.learned = {});
-    if (briefUp()) return;
+    // one thing at a time: a ring round the scrollbar or the rights has the floor
+    if (ring && ring.born <= clock) return;
+    // the notice sits over the bottom of the page: while it's up, only the
+    // first strike is pointed at, on a clause above it, so the first daft
+    // clause is shown the moment it's there to read
+    var briefOn = briefUp();
+    if (briefOn && (learned.strike || popup || phase !== "read")) return;
+    var clear = L.view.y + L.view.h;
+    if (briefOn) {
+      var br = briefEl.getBoundingClientRect(), base = root.getBoundingClientRect();
+      if (br.height) clear = Math.min(clear, br.top - base.top - 4);
+    }
     if (popup) {
       if (!learned.popup) {
         var r = popupRect();
@@ -1417,9 +1495,10 @@
       var b = doc[i];
       if (!isClause(b) || b.state !== "open" || b.type !== want || !onScreen(b)) continue;
       var y = L.view.y + b.top - scroll;
-      if (y < L.view.y + L.lh * 1.2 || y + b.h > L.view.y + L.view.h) continue;
+      if (y < L.view.y + L.lh * 1.2 || y + b.h > clear) continue;
       // on keys, which way the highlight has to go to get there
-      var word = want === "bad" ? (keyMode ? (sel === i ? "Space" : sel > i ? "Up, then Space" : "Down, then Space") : touchy() ? "Tap it" : "Click it")
+      // the move's name, and on keys the key as well: "Strike it: Space"
+      var word = want === "bad" ? (keyMode ? "Strike it: " + (sel === i ? "Space" : sel > i ? "Up, Space" : "Down, Space") : "Strike it")
                : want === "sting" ? "Read to the end" : want === "small" ? "Read the small print" : "Legal changed this";
       // from the left margin, where the clause starts; a sting's tag over its last words
       var x = null;
@@ -1433,6 +1512,30 @@
     }
   }
 
+  // A mistake (a daft clause got away, a normal one struck) brings the strike
+  // pointer back on the next daft clause, three times a round at most, so
+  // nobody is left guessing and nobody who's got it is told twice
+  function again() {
+    if (!run.learned || !run.learned.strike || run.hints >= HINTS) return;
+    run.hints++;
+    run.learned.strike = false;
+  }
+
+  // Right or wrong, said at once: the clause flashes green or red, and so
+  // does the edge of the screen
+  function judge(ok, b) {
+    verdict = { ok: ok, born: clock };
+    if (b) { b.verdict = ok; b.judgedAt = clock; }
+  }
+
+  // The scrollbar and the rights decide the round, so each gets a ring once a
+  // visit, a moment after what moved it: a dashed ring round it and a word
+  function tell(what, word) {
+    if (told[what] || AUTOPILOT) return;
+    told[what] = true;
+    ring = { what: what, word: word, born: clock + 0.7 };
+  }
+
   // ---------------------------------------------------------------------------
   // Speech bubbles: one each, Legal's and the mascot's
   // ---------------------------------------------------------------------------
@@ -1442,7 +1545,16 @@
     said[who] = clock;
     bubbles = bubbles.filter(function (b) { return b.who !== who; });
     bubbles.push({ who: who, text: text, t: 0, life: 1.8 + text.length * 0.045 });
+    N.sound.speak(who, text, { polite: !force });   // read along, never waited for (DESIGN.md, section 9)
   }
+  (function () {
+    var cast = { legal: ["Fine. Have it back."], mascot: [] };
+    ["legal", "mascot"].forEach(function (who) {
+      Object.keys(C.lines[who]).forEach(function (k) { cast[who] = cast[who].concat(C.lines[who][k]); });
+    });
+    C.apps.forEach(function (a) { cast.legal.push(a.legal); cast.mascot.push(a.hello); });
+    N.sound.cast(VOICE_DIR, cast);
+  })();
   function speaking(who) {
     for (var i = 0; i < bubbles.length; i++) if (bubbles[i].who === who) return bubbles[i];
     return null;
@@ -1487,7 +1599,8 @@
   };
 
   // ---------------------------------------------------------------------------
-  // HUD: the app top left with your rights, the score and the streak top right
+  // HUD: the app top left with your rights, the points top right. No streak:
+  // the multiplier is on each catch's pill ("Struck: +200 x2"), where you look.
   // ---------------------------------------------------------------------------
   function buildHud() {
     var pips = "";
@@ -1498,11 +1611,10 @@
         '<p class="kit-stat tc-rights"><small>Rights</small><span class="tc-pips" data-rights>' + pips + '</span><span class="kit-sr" data-rights-n></span></p>' +
       '</div>' +
       '<div class="kit-hud-tr">' +
-        '<p class="kit-stat kit-stat-big"><span data-score>0</span></p>' +
-        '<p class="kit-stat" data-minor><small>Streak</small><span data-streak>x1</span></p>' +
+        '<p class="kit-stat kit-stat-big"><span data-score>0</span><small>points</small></p>' +
       '</div>';
     hudEls = {};
-    ["stage", "rights", "rights-n", "score", "streak"].forEach(function (k) { hudEls[k] = shell.hud.querySelector("[data-" + k + "]"); });
+    ["stage", "rights", "rights-n", "score"].forEach(function (k) { hudEls[k] = shell.hud.querySelector("[data-" + k + "]"); });
     hudEls.pips = Array.prototype.slice.call(shell.hud.querySelectorAll(".tc-pip"));
   }
   function setText(node, text) { if (node && node.textContent !== text) node.textContent = text; }
@@ -1541,7 +1653,6 @@
     // a longer score is a wider corner: measure the HUD again
     if (hudEls.score && hudEls.score.textContent.length !== fmt(run.score).length) hudBoxes = null;
     setText(hudEls.score, fmt(run.score));
-    setText(hudEls.streak, "x" + Math.min(4, 1 + Math.floor(run.streak / 3)));
   }
 
   // ---------------------------------------------------------------------------
@@ -1654,13 +1765,16 @@
     drawPage(c);
     drawSigns(c);
     drawHeader(c);
+    drawPills(c, true);
     if (phase === "accept" || ((phase === "done" || phase === "over") && footer > 0)) drawFooter(c);
     if (popup) drawPopup(c);
     c.setTransform(DPR, 0, 0, DPR, 0, 0);
     drawCast(c);
     drawFx(c);
     drawBubbles(c);
+    if (state === "playing" || state === "paused") drawRing(c);
     if (hintNow && state === "playing") drawTag(c, hintNow);
+    drawVerdict(c);
     // under the results and the choices between apps, the page steps back so
     // the words on top aren't read against the words underneath
     var back = state === "results" || state === "interlude";
@@ -1693,10 +1807,11 @@
 
   // The stage's notice goes up with the countdown, so it's read before Go
   function notice() {
-    var how = touchy() ? "tap them" : "click them, or pick one with up and down and press Space";
+    var move = touchy() ? "Tap a daft clause to strike it" : "Click a daft clause to strike it, or use Up, Down and Space";
     var close = touchy() ? "tap it to close it" : "click it or press Space";
-    var text = BRIEFS[stage].replace("{how}", how).replace("{close}", close);
-    shell.brief({ title: "App " + (stage + 1) + ": " + app.name, text: text, ms: stage === 0 ? 7600 : 6800 });
+    var text = BRIEFS[stage].replace("{move}", move).replace("{close}", close);
+    var title = stage === PRACTICE ? "Practice: " + app.name : "App " + (stage + 1) + ": " + app.name;
+    shell.brief({ title: title, text: text, ms: stage === 0 ? 6400 : 6800 });
   }
 
   function screenY(b) { return Math.round((L.view.y + b.top - scroll + pull) * DPR) / DPR; }
@@ -1713,12 +1828,13 @@
       if (y + b.h < v.y - 2) continue;
       if (y > v.y + v.h) break;
       // the highlight: solid peach for the keys' choice, halftone for the mouse
+      // (the pointer has its own ring, drawTag)
       if (keyMode && sel === i) {
         c.fillStyle = T.accent;
         c.fillRect(v.x, y, v.w, b.h);
         c.fillStyle = T.ink;
         c.fillRect(v.x, y, 5, b.h);
-      } else if (!keyMode && ((hover === i && b.state === "open") || (hintNow && hintNow.block === i))) {
+      } else if (!keyMode && hover === i && b.state === "open") {
         // (on keys there's one highlight only: the keys' own)
         c.fillStyle = CAST.dots(c, T.accent, DPR, 2.6);
         c.fillRect(v.x, y, v.w, b.h);
@@ -1735,28 +1851,62 @@
       c.drawImage(img, v.x, y, v.w, b.h);
       if (isClause(b)) drawMarks(c, b, y);
     }
-    // points, floating up off the page
+    drawPills(c, false);
+    c.restore();
+    drawScrollbar(c);
+  }
+
+  // What each strike did, said where it happened: a green pill with a tick or
+  // a red one with a cross. A strike's stays inside its own clause, so it
+  // never covers the one above; one that got away goes on the app's header,
+  // off the page, so it never covers the next clause on its way out.
+  function drawPills(c, top) {
+    if (!pops.some(function (p) { return !p.top === !top; })) return;
+    var rs = Math.round(clamp(L.fs * 0.85, 12, 15)), rh = Math.round(rs * 1.9);
+    c.save();
+    c.font = rs + "px " + T.display;
     pops.forEach(function (p) {
-      var k = p.t / 0.9, py = L.view.y + p.y - scroll + pull - (calm() ? 0 : k * 22);
-      c.globalAlpha = 1 - k * k;
-      c.font = Math.round(L.fs * 1.15) + "px " + T.display;
-      c.textAlign = "center";
+      if (!p.top !== !top) return;
+      var k = p.t / POP_LEN, rise = calm() ? 0 : Math.min(1, p.t / 0.3) * 10 + k * 10;
+      var py = p.top ? L.page.y + L.status + L.bar / 2 : L.view.y + p.y - scroll + pull - rise;
+      if (p.b) {
+        var bt = L.view.y + p.b.top - scroll + pull, lo = bt + rh / 2 + 2, hi = bt + p.b.h - rh / 2 - 2;
+        py = hi < lo ? bt + p.b.h / 2 : clamp(py, lo, hi);
+      }
+      var text = p.text.toUpperCase(), rw = c.measureText(text).width + rs * 2.6;
+      var rx = clamp(L.view.x + L.view.w * 0.5 - rw / 2, L.view.x + 6, L.view.x + L.view.w - rw - 12);
+      c.globalAlpha = clamp((1 - k) * 4, 0, 1) * (calm() ? 1 : Math.min(1, p.t / 0.12));
+      CAST.roundRect(c, rx, py - rh / 2, rw, rh, rh / 2);
+      c.fillStyle = p.bad ? T.red : T.right;
+      c.fill();
+      c.lineWidth = 2;
+      c.strokeStyle = T.ink;
+      c.stroke();
+      var ink = p.bad ? T.paper : T.ink;
+      mark(c, !p.bad, rx + rs * 0.95, py, rs * 0.32, ink);
+      c.fillStyle = ink;
+      c.textAlign = "left";
       c.textBaseline = "middle";
-      c.lineWidth = 4;
-      c.strokeStyle = T.paper;
-      c.strokeText(p.text, p.x, py);
-      c.fillStyle = T.ink;
-      c.fillText(p.text, p.x, py);
+      c.fillText(text, rx + rs * 1.75, py + 1);
       c.globalAlpha = 1;
     });
     c.restore();
-    drawScrollbar(c);
   }
 
   // Red pen through the lines, a stamp, a circle round the words that gave
   // it away; "stet" for a wrong strike; a signature for one that got through
   function drawMarks(c, b, y) {
     var x0 = L.view.x + L.pad, base = y + L.pad * 0.55 + L.lh * 0.5;
+    // right or wrong: the clause you struck is outlined green or red for a moment
+    if (b.judgedAt != null && clock - b.judgedAt < 0.8) {
+      c.save();
+      c.globalAlpha = calm() ? 1 : clamp((0.8 - (clock - b.judgedAt)) / 0.3, 0, 1);
+      c.strokeStyle = b.verdict ? T.right : T.red;
+      c.lineWidth = 4;
+      CAST.roundRect(c, L.view.x + 3, y + 2, L.view.w - 12, b.h - 4, 6);
+      c.stroke();
+      c.restore();
+    }
     if (b.hinted && b.state === "open") {
       c.save();
       c.strokeStyle = T.accent;
@@ -1938,6 +2088,89 @@
     c.rotate(tilt);
     c.scale(scale, scale);
     c.drawImage(s.img, -s.w / 2, -s.h / 2, s.w, s.h);
+    c.restore();
+  }
+
+  // a tick or a cross, so the colour is never the only signal
+  function mark(c, ok, x, y, s, color) {
+    c.save();
+    c.strokeStyle = color;
+    c.lineWidth = Math.max(2.5, s * 0.45);
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    c.beginPath();
+    if (ok) { c.moveTo(x - s, y); c.lineTo(x - s * 0.3, y + s * 0.75); c.lineTo(x + s, y - s * 0.75); }
+    else { c.moveTo(x - s * 0.8, y - s * 0.8); c.lineTo(x + s * 0.8, y + s * 0.8); c.moveTo(x + s * 0.8, y - s * 0.8); c.lineTo(x - s * 0.8, y + s * 0.8); }
+    c.stroke();
+    c.restore();
+  }
+
+  // the edge of the screen flashes with the last strike's result
+  function drawVerdict(c) {
+    if (!verdict) return;
+    var a = clock - verdict.born, len = 0.5;
+    if (a > len || a < 0) { verdict = null; return; }
+    c.save();
+    c.globalAlpha = 0.85 * (calm() ? 1 : 1 - a / len);
+    c.strokeStyle = verdict.ok ? T.right : T.red;
+    c.lineWidth = 10;
+    c.strokeRect(5, 5, W - 10, H - 10);
+    c.restore();
+  }
+
+  // The ring: dashed, round the scrollbar or the rights, with its word beside
+  // it. It goes after a couple of seconds, or when Accept comes up.
+  function drawRing(c) {
+    if (!ring) return;
+    var age = clock - ring.born;
+    if (age < 0) return;
+    // a pop-up covers it: it waits until the pop-up's closed
+    if (popup) { ring.born = clock; return; }
+    if (age > 2.4 || phase !== "read") { ring = null; return; }
+    var r, base = root.getBoundingClientRect();
+    if (ring.what === "bar") {
+      var v = L.view;
+      r = { x: v.x + v.w - 7, y: v.y + 4, w: 8, h: v.h - 8 };
+    } else {
+      var el = root.querySelector(".tc-rights");
+      if (!el) { ring = null; return; }
+      var e = el.getBoundingClientRect();
+      r = { x: e.left - base.left, y: e.top - base.top, w: e.width, h: e.height };
+    }
+    var p = 5;
+    c.save();
+    CAST.roundRect(c, r.x - p, r.y - p, r.w + p * 2, r.h + p * 2, 8);
+    c.strokeStyle = T.accent;
+    c.lineWidth = 3;
+    c.setLineDash([7, 5]);
+    c.lineDashOffset = calm() ? 0 : -clock * 20;
+    c.stroke();
+    c.setLineDash([]);
+    var size = Math.round(clamp(L.fs * 0.78, 12, 14));
+    c.font = size + "px " + T.display;
+    var text = ring.word.toUpperCase(), tw = c.measureText(text).width + 14, th = size + 9;
+    var bob = calm() ? 0 : Math.sin(clock * 6) * 1.5;
+    var tx, ty;
+    if (ring.what === "bar") {
+      // beside the bar, level with where you are in the terms, inside the page
+      var at = clamp(scroll / Math.max(1, docH - L.view.h), 0, 1);
+      tx = r.x - p - tw - 4;
+      ty = clamp(r.y + r.h * at, r.y + 6, r.y + r.h - th - 6) + bob;
+    } else {
+      // under the rights
+      tx = clamp(r.x - p, 4, W - tw - 4);
+      ty = r.y + r.h + p + 4 + bob;
+    }
+    CAST.roundRect(c, tx, ty, tw, th, 4);
+    c.fillStyle = T.ink;
+    c.fill();
+    c.lineWidth = 2;
+    c.strokeStyle = T.accent;
+    c.stroke();
+    c.fillStyle = T.paper;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(text, tx + tw / 2, ty + th / 2 + 1);
     c.restore();
   }
 
@@ -2393,36 +2626,51 @@
     });
   }
 
-  // The hint: a small ink tag with a word on it and a peach arrowhead under
-  // it, sitting on a line (the rule above a clause, the top of the pop-up or
-  // of Accept's panel) in the gap between the words, so it covers none of
-  // them. It nudges towards its target (not with reduced motion).
+  // The hint. On a clause: a dashed ink ring round it (where the green or red
+  // outline lands once it's struck), with the word on a small ink tag on the
+  // ring's top edge, in the gap between the lines, so it covers none of the
+  // words. On the pop-up or Accept's panel: the tag on its top edge, with a
+  // peach arrowhead pointing down at it. The ring marches and the tag nudges
+  // (neither with reduced motion).
   function drawTag(c, h) {
+    var b = h.block != null ? doc[h.block] : null;
+    if (b && b.state !== "open") return;
     var size = Math.round(clamp(L.fs * 0.78, 12, 14));
+    var v = L.view;
+    // the line it sits on: the ring's top edge, or the top of the pop-up or panel
+    var line = b ? screenY(b) + 2 : h.y + 1;
+    c.save();
+    if (b) {
+      CAST.roundRect(c, v.x + 3, line, v.w - 12, b.h - 4, 6);
+      c.strokeStyle = T.ink;
+      c.lineWidth = 3;
+      c.setLineDash([7, 5]);
+      c.lineDashOffset = calm() ? 0 : -clock * 20;
+      c.stroke();
+      c.setLineDash([]);
+    }
     c.font = size + "px " + T.display;
     var text = h.word.toUpperCase(), tw = c.measureText(text).width;
     var bw = tw + 12, bh = size + 4;
-    var v = L.view;
-    // from the left margin (the arrowhead in the margin, just short of the
-    // clause number), or centred on a word, kept on the page
+    // from the ring's corner, by the clause number, or centred on a word, kept on the page
     var cx = h.left ? v.x + 3 + bw / 2 : clamp(h.x, v.x + bw / 2 + 2, v.x + v.w - bw / 2 - 8);
-    var ax = h.left ? v.x + Math.max(8, L.pad - 6) : clamp(h.x, cx - bw / 2 + 8, cx + bw / 2 - 8);
     var bob = calm() ? 0 : Math.abs(Math.sin(clock * 4)) * 2;
-    // centred a touch below the line: there's more room under a rule than over it
-    var top = Math.round(h.y - bh / 2 + 1 - bob);
-    c.save();
+    var top = Math.round(line - bh / 2 - bob);
     c.lineJoin = "round";
-    // the arrowhead, pointing down at the thing
-    c.beginPath();
-    c.moveTo(ax - 6, top + bh - 1);
-    c.lineTo(ax + 6, top + bh - 1);
-    c.lineTo(ax, top + bh + 6);
-    c.closePath();
-    c.fillStyle = T.accent;
-    c.fill();
-    c.lineWidth = 1.6;
-    c.strokeStyle = T.ink;
-    c.stroke();
+    if (!b) {
+      // the arrowhead, pointing down at the thing
+      var ax = clamp(h.x, cx - bw / 2 + 8, cx + bw / 2 - 8);
+      c.beginPath();
+      c.moveTo(ax - 6, top + bh - 1);
+      c.lineTo(ax + 6, top + bh - 1);
+      c.lineTo(ax, top + bh + 6);
+      c.closePath();
+      c.fillStyle = T.accent;
+      c.fill();
+      c.lineWidth = 1.6;
+      c.strokeStyle = T.ink;
+      c.stroke();
+    }
     CAST.roundRect(c, Math.round(cx - bw / 2), top, Math.round(bw), bh, 4);
     c.fillStyle = T.ink;
     c.fill();
@@ -2445,11 +2693,11 @@
     title: "Terms and Conditions",
     stamp: "Unread",
     tilt: -5,
-    note: "Four apps, four sets of terms. Strike the bad clauses. Then accept anyway.",
+    note: "Four apps. Four sets of terms. One button.",
     pitch: "Read the terms. Strike out the bad bits. Accept anyway. There is no other button.",
     hints: {
-      keys: "Click a bad clause to strike it, or pick one with up and down (W, S) and press Space. P to pause.",
-      touch: "Tap a bad clause to strike it before it scrolls off the top."
+      keys: "Click a daft clause to strike it, or pick it with up and down (W, S) and press Space. P to pause.",
+      touch: "Tap a daft clause to strike it before it scrolls off the top."
     },
     againLabel: "Read again",
     daily: { label: "Today's terms" },
@@ -2512,7 +2760,7 @@
       pace: function () {
         var st = STAGES[stage], v = scrollSpeed() / (1 + st.ramp * clamp(scroll / Math.max(1, docH - L.view.h), 0, 1));
         var avg = v * (1 + st.ramp / 2), travel = docH - L.view.h * 0.66 + L.view.h * 0.3;
-        return { mode: L.mode, fs: L.fs, viewH: Math.round(L.view.h), lines: +(L.view.h / L.lh).toFixed(1), pxs: +avg.toFixed(1),
+        return { mode: L.mode, fs: L.fs, viewH: Math.round(L.view.h), lines: +(L.view.h / L.lh).toFixed(1), ems: +(L.textW / L.fs).toFixed(1), slow: +slow.toFixed(2), pxs: +avg.toFixed(1),
                  seconds: Math.round(travel / avg), onScreen: +(L.view.h / avg).toFixed(1), clauses: doc.filter(isClause).length };
       },
       popup: function () { openPopup(C.popups[0]); },
@@ -2521,6 +2769,8 @@
       // the pop-ups still to come this app, and when
       plan: function () { return popupPlan.map(function (p) { return [+p.at.toFixed(4), p.def.title]; }); },
       say: say,
+      // show a ring now, for test scripts: "bar" or "rights"
+      ring: function (what) { told = {}; tell(what, what === "bar" ? "Accept at the bottom" : "Lose all " + RIGHTS + ", it's over"); ring.born = clock; },
       // jump to the bottom of the terms, having struck everything bad on the way
       skip: function () {
         doc.forEach(function (b) { if (isClause(b) && b.state === "open" && isBad(b)) { b.state = "struck"; b.struckAt = clock - 1; } });

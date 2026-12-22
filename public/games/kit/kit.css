@@ -83,6 +83,16 @@
 }
 .kit-stat-big { font-size: clamp(2rem, 2.6vw + 1.3rem, 3.2rem); }
 .kit-stat-big small { margin: 0 0 0 0.12em; font-size: 0.42em; }
+/* A big number that can run long (Slop Cannon's engagement): on a narrow
+   screen its word goes under it, so the number stays clear of the buttons */
+@container kit (max-width: 520px) {
+  .kit-stat-stack { display: grid; justify-items: end; }
+  .kit-stat-stack small { margin: 0.12em 0 0; }
+  /* top left, with its word first (Thirty Days' meal): the word over the
+     number, so a long one ("The late one") stays clear of the pause button */
+  .kit-hud-tl .kit-stat-stack { justify-items: start; }
+  .kit-hud-tl .kit-stat-stack small:first-child { margin: 0 0 0.15em; }
+}
 
 .kit-mono {
   font-family: var(--mono);
@@ -365,7 +375,14 @@
   text-shadow: 0 1px 2px #000, 0 0 10px #000;
 }
 .kit-note { color: #e4e4e4; font-size: var(--step--1); font-weight: 600; }
-.kit-hint { color: var(--smoke); font-size: 0.8rem; font-weight: 600; }
+.kit-hint { color: #e4e4e4; font-size: 0.8rem; font-weight: 600; }
+/* on a dark strip, so the how-to line reads over busy cover art */
+.kit-note,
+.kit-hint {
+  padding: 0.3rem 0.6rem;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.72);
+}
 
 .kit-hint-touch { display: none; }
 #game-root.kit-touching .kit-hint-touch { display: inline; }
@@ -440,6 +457,31 @@
 }
 .kit-quiet:hover { border-color: var(--paper); color: var(--paper); }
 
+/* Next game on the results: another game by name, with that game's accent
+   bar, so the round never ends at a dead end. White, as Play again is the red */
+.kit-next {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5em;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0.7rem 1rem 0.6rem 0.85rem;
+  border: 2px solid var(--paper);
+  border-left: 6px solid var(--next-accent, var(--paper));
+  border-radius: 3px;
+  color: var(--paper);
+  font-family: var(--display);
+  font-size: 1.15rem;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.kit-next-word { color: var(--smoke); font-size: 0.8em; }
+.kit-next:hover { background: var(--paper); color: var(--ink); }
+.kit-next:hover .kit-next-word { color: var(--grey); }
+
 /* Between stages: the choice. Equal options, so none of them is red. */
 .kit-ask {
   margin: 0.2rem 0 0;
@@ -477,7 +519,9 @@
   text-transform: uppercase;
 }
 .kit-choice-detail { color: var(--smoke); font-size: 0.78rem; line-height: 1.35; }
-.kit-mode { margin-top: -0.2rem; }
+/* the other way to play: quiet, but plainly a button, with what it is underneath */
+.kit-mode { display: grid; justify-items: center; min-height: 44px; margin-top: -0.2rem; border-color: #6a6a6a; color: var(--paper); line-height: 1.15; }
+.kit-mode-what { color: var(--smoke); font-size: 0.72rem; font-weight: 600; }
 
 /* Small screens (a phone, the clip frame, a short fullscreen): everything tightens */
 @container kit (max-width: 440px) or (max-height: 420px) {
@@ -489,6 +533,7 @@
   .kit-stats dd { font-size: 0.9rem; }
   .kit-actions { gap: 0.55rem 1rem; margin-top: 0.15rem; }
   .kit-actions .btn { font-size: 1.1rem; padding: 0.65rem 1rem 0.55rem; }
+  .kit-next { font-size: 1rem; padding: 0.6rem 0.8rem 0.5rem 0.7rem; }
   .kit-inter { gap: 0.35rem; align-content: safe center; overflow-y: auto; padding: 0.6rem 0.8rem; }
   .kit-inter .stamp-label { font-size: 1.1rem; }
   .kit-inter .kit-heading { font-size: 1.3rem; margin-top: 0; }
@@ -558,7 +603,7 @@
 }
 
 /* The results on a small screen: whatever doesn't fit scrolls, but the stamp
-   always starts in view and Play again, Share result and All games stay on
+   always starts in view and Play again, Next, Share result and More games stay on
    the bottom edge, over a fade that says there's more above them */
 @container kit (max-width: 440px) or (max-height: 420px) {
   .kit-results:not(.kit-inter) .kit-actions {
@@ -582,6 +627,7 @@
   .kit-results:not(.kit-inter) .kit-actions .btn { padding: 0.55rem 0.7rem 0.45rem; white-space: nowrap; }
   .kit-results:not(.kit-inter) .kit-actions .kit-quiet { padding: 0.4rem 0.5rem; white-space: nowrap; }
   .kit-results:not(.kit-inter) .kit-actions .text-link { white-space: nowrap; }
+  .kit-results:not(.kit-inter) .kit-actions .kit-next { min-height: 0; padding: 0.5rem 0.65rem 0.4rem 0.6rem; font-size: 0.95rem; }
 }
 
 /* ---------- Fullscreen ---------- */

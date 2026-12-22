@@ -47,6 +47,27 @@
   .game-page { grid-template-columns: minmax(0, 1fr) 21.5rem; column-gap: 3.25rem; }
 }
 
+/* A phone on its side: the game first, sized to fit under the menu, with the
+   title and pitch beside it like a laptop. Press start then fills the window
+   (kit.js), so the small square is only the attract screen. */
+@media (orientation: landscape) and (max-height: 31.25rem) and (max-width: 59.99rem) {
+  .game .top { position: static; }
+  .game-page {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      "screen head"
+      "screen info";
+    column-gap: 1.5rem;
+    row-gap: 1.25rem;
+    align-items: start;
+    padding-block: 0.75rem 3rem;
+  }
+  .game-page .cabinet { width: calc((100svh - 3.6rem - 3.25rem) * 4 / 3 + 20px); padding: 10px 10px 0; border-radius: 14px; }
+  .game-page .cabinet-strip { padding-block: 0.45rem 0.5rem; font-size: 0.8rem; }
+  .game-head h1 { font-size: 3rem; }
+}
+
 /* ---------- Title block ---------- */
 
 .game-head h1 {
@@ -78,16 +99,6 @@
   transform: rotate(var(--tilt, -4deg));
 }
 
-.game-state {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  margin: 0;
-  color: var(--smoke);
-  font-size: var(--step--1);
-  font-weight: 600;
-}
-
 .game-pitch {
   margin: 1.1rem 0 0;
   max-width: 30rem;
@@ -96,8 +107,27 @@
   color: #dcdcdc;
 }
 
+/* one line over the game on phones and tablets; a laptop has room beside it for the longer one */
+.pitch-long { display: none; }
+@media (min-width: 60rem) {
+  .pitch-short { display: none; }
+  .pitch-long { display: inline; }
+}
+
 @media (max-width: 39.99rem) {
   .game-pitch { font-size: var(--step-0); line-height: 1.5; margin-top: 0.9rem; }
+  /* the start screen already shows the name, so on a phone the heading is kept
+     for screen readers and the accent bar moves to the top of the block */
+  .game-head { padding-top: 0.75rem; border-top: 6px solid var(--accent, var(--paper)); }
+  .game-head h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .game-meta { margin-top: 0.25rem; }
 }
 
 /* ---------- The cabinet ---------- */
@@ -489,6 +519,8 @@
 /* ---------- More games ---------- */
 
 .more { padding-block: 2.5rem 5rem; }
+/* the results screen's "More games" scrolls here, clear of the sticky menu */
+#more-heading { scroll-margin-top: 5rem; }
 
 @media (min-width: 60rem) {
   .more { padding-block: 1.5rem 6rem; }
@@ -515,6 +547,13 @@
 
 @media (min-width: 44rem) {
   .more-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.5rem; }
+}
+
+/* a phone gets four, then a link to the rest on the homepage */
+.more-all { display: none; }
+@media (max-width: 43.99rem) {
+  .more-list > li:nth-child(n+5) { display: none; }
+  .more-all { display: inline-block; margin-top: 2.5rem; }
 }
 
 .more-card {

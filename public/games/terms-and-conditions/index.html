@@ -44,8 +44,15 @@
       </a>
       <nav class="top-nav" aria-label="Main">
         <a href="/#games">Games</a>
+        <div class="nav-hs">
+          <a class="nav-hs-btn" href="/hot-seat/" aria-expanded="false">Hot Seat</a>
+          <ul class="nav-hs-menu">
+            <li><a href="/hot-seat/">All scenes</a></li>
+            <li><a href="/hot-seat/wrong-side-of-the-tracks/"><small>Newest</small>Wrong Side of the Tracks</a></li>
+            <li><a href="/hot-seat/method/">How we test</a></li>
+          </ul>
+        </div>
         <a href="/#about">About</a>
-        <a href="/#follow">Follow</a>
       </nav>
     </div>
   </header>
@@ -57,9 +64,8 @@
         <h1>Terms and Conditions</h1>
         <div class="game-meta">
           <span class="stamp-label" style="--tilt: -5deg">Unread</span>
-          <p class="game-state"><span class="dot" aria-hidden="true"></span>Playable now</p>
         </div>
-        <p class="game-pitch">Four apps want you to agree to their terms. Read them, strike out the bad bits before they scroll away, and then press Accept anyway. There is no other button.</p>
+        <p class="game-pitch"><span class="pitch-short">Read the terms. Strike out the bad bits. Accept anyway. There is no other button.</span><span class="pitch-long">Four apps want you to agree to their terms. Read them, strike out the bad bits before they scroll away, and then press Accept anyway. There is no other button.</span></p>
       </div>
 
       <section class="cabinet" aria-label="Game screen">
@@ -77,9 +83,9 @@
       <div class="game-info">
         <h2>How to play</h2>
         <ul class="how">
-          <li>The terms scroll up the phone. Tap or click a bad clause to strike it out, or pick one with up and down (W and S) and press Space.</li>
-          <li>Strike a normal clause and Legal bills you for the afternoon. Every bad clause that gets away signs off one of your five rights.</li>
-          <li>Four apps, each faster and sneakier. Then press Accept. Today's terms are the same for everyone.</li>
+          <li>Strike the daft clauses: tap or click one, or pick it with up and down (W and S) and press Space. "Your fridge may vote on your behalf."</li>
+          <li>Read down to Accept. Every daft clause that gets away costs one of your five rights, and with none left it's over. The first app is practice.</li>
+          <li>Strike a normal clause and Legal bills you. Four apps, each faster and sneakier. Today's terms are the same for everyone.</li>
         </ul>
         <div class="share">
           <button class="btn-line" id="share" type="button">Share</button>
@@ -104,7 +110,7 @@
       <div>
         <p>Notaste Games makes satire. Anything in our games that looks familiar is being made fun of, not described.</p>
         <p>Something broken? Tell <a href="mailto:speaktoahuman@notastegames.com?subject=Something%20broken">speaktoahuman@notastegames.com</a>. A human reads it.</p>
-        <p>&copy; <span id="year">2026</span> Notaste Games. <a href="/privacy/">Privacy</a></p>
+        <p>&copy; <span id="year">2026</span> Notaste Games. <a href="/#games">Games</a> &middot; <a href="/#about">About</a> &middot; <a href="/privacy/">Privacy</a></p>
       </div>
     </div>
   </footer>
@@ -114,5 +120,6 @@
   <script src="/games/terms-and-conditions/clauses.js" defer></script>
   <script src="/games/terms-and-conditions/cast.js" defer></script>
   <script src="/games/terms-and-conditions/terms-and-conditions.js" defer></script>
+  <script src="/nav.js" defer></script>
 </body>
 </html>

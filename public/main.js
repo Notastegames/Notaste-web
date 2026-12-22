@@ -54,7 +54,13 @@
   var countEl = document.getElementById("reject-count");
   var nounEl = document.getElementById("reject-noun");
   var captionEl = document.getElementById("reject-caption");
+  var offerEl = document.getElementById("reject-offer");
   if (!deck || !noBtn) return;
+
+  // After five NOs, offer a real game: the featured one, so this never needs changing by hand
+  var OFFER_AT = 5;
+  var featured = document.querySelector(".poster--feature .poster-title a");
+  if (offerEl && featured) offerEl.href = featured.getAttribute("href");
 
   // All invented. No real people, no real brands.
   var POSTS = [
@@ -90,6 +96,7 @@
   var pos = 0;
   var count = 0;
   var busy = false;
+  var queued = 0;   // NOs pressed while a card is still flying off: each done as soon as the last one lands (a few at most)
   var top = null;
 
   function shuffle(a) {
@@ -211,7 +218,7 @@
   }
 
   function reject() {
-    if (busy) return;
+    if (busy) { queued = Math.min(queued + 1, 3); return; }
     if (isEnd()) { start(); return; }
     busy = true;
     var card = top;
@@ -219,6 +226,13 @@
     stamp(card);
     count += 1;
     setCount();
+    if (offerEl && count === OFFER_AT) {
+      offerEl.hidden = false;
+      // on a phone it can land just under the bottom edge: bring it into view
+      if (offerEl.getBoundingClientRect().bottom > window.innerHeight) {
+        offerEl.scrollIntoView({ block: "nearest", behavior: reduceMotion ? "auto" : "smooth" });
+      }
+    }
     captionEl.textContent = CAPTIONS[(count - 1) % CAPTIONS.length];
     noBtn.classList.add("is-pressed");
 
@@ -233,7 +247,8 @@
         pos += 1;
         show();
         busy = false;
-        if (isEnd()) captionEl.textContent = "Well done. Nothing has changed.";
+        if (isEnd()) { queued = 0; captionEl.textContent = "Well done. Nothing has changed."; }
+        if (queued) { queued -= 1; reject(); }
       }, reduceMotion ? 160 : 400);
     }, reduceMotion ? 250 : 360);
   }

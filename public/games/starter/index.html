@@ -53,8 +53,15 @@
       </a>
       <nav class="top-nav" aria-label="Main">
         <a href="/#games">Games</a>
+        <div class="nav-hs">
+          <a class="nav-hs-btn" href="/hot-seat/" aria-expanded="false">Hot Seat</a>
+          <ul class="nav-hs-menu">
+            <li><a href="/hot-seat/">All scenes</a></li>
+            <li><a href="/hot-seat/wrong-side-of-the-tracks/"><small>Newest</small>Wrong Side of the Tracks</a></li>
+            <li><a href="/hot-seat/method/">How we test</a></li>
+          </ul>
+        </div>
         <a href="/#about">About</a>
-        <a href="/#follow">Follow</a>
       </nav>
     </div>
   </header>
@@ -62,14 +69,13 @@
   <main id="main">
     <div class="game-page wrap">
 
-      <!-- EDIT: title, stamp (and its tilt), state, pitch -->
+      <!-- EDIT: title, stamp (and its tilt), state, pitch (pitch-short: the one line from GAMES, shown on phones and tablets; pitch-long: up to three sentences, shown beside the game on a laptop) -->
       <div class="game-head">
         <h1>In Tray</h1>
         <div class="game-meta">
           <span class="stamp-label" style="--tilt: -4deg">Pending review</span>
-          <p class="game-state"><span class="dot" aria-hidden="true"></span>Example game</p>
         </div>
-        <p class="game-pitch">Catch the paperwork. File it before the coffee gets it. None of it will be read. This is the example new Notaste games are built from.</p>
+        <p class="game-pitch"><span class="pitch-short">Catch the paperwork. File it before the coffee gets it.</span><span class="pitch-long">Catch the paperwork. File it before the coffee gets it. None of it will be read. This is the example new Notaste games are built from.</span></p>
       </div>
 
       <section class="cabinet" aria-label="Game screen">
@@ -116,7 +122,7 @@
       <div>
         <p>Notaste Games makes satire. Anything in our games that looks familiar is being made fun of, not described.</p>
         <p>Something broken? Tell <a href="mailto:speaktoahuman@notastegames.com?subject=Something%20broken">speaktoahuman@notastegames.com</a>. A human reads it.</p>
-        <p>&copy; <span id="year">2026</span> Notaste Games. <a href="/privacy/">Privacy</a></p>
+        <p>&copy; <span id="year">2026</span> Notaste Games. <a href="/#games">Games</a> &middot; <a href="/#about">About</a> &middot; <a href="/privacy/">Privacy</a></p>
       </div>
     </div>
   </footer>
@@ -125,5 +131,6 @@
   <script src="/games/kit/kit.js" defer></script>
   <!-- EDIT: the game's own scripts -->
   <script src="/games/starter/starter.js" defer></script>
+  <script src="/nav.js" defer></script>
 </body>
 </html>

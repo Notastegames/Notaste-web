@@ -62,6 +62,7 @@
       paper: v("--paper", "#ffffff"),
       red: v("--red", "#d7141a"),
       redPress: v("--red-press", "#a90f14"),
+      right: v("--right", "#44c35a"),
       smoke: v("--smoke", "#a6a6a6"),
       ash: v("--ash", "#2a2a2a"),
       accent: v("--accent", "#a6a6a6"),
@@ -100,6 +101,8 @@
     var muted = false;
     var VOLUME = 0.6;
     try { muted = localStorage.getItem("notaste.muted") === "1"; } catch (e) {}
+    // where the kit's own voice files are, beside kit.js
+    var KIT_VOICE = ((document.currentScript && document.currentScript.src) || "/games/kit/kit.js").replace(/kit\.js(\?.*)?$/, "voice/");
 
     function unlock() {
       if (!ctx) {
@@ -114,6 +117,7 @@
         for (var i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
       }
       if (ctx.state === "suspended") ctx.resume().catch(function () {});
+      fetchVoices();
       return ctx;
     }
 
@@ -121,6 +125,117 @@
       muted = !!value;
       try { localStorage.setItem("notaste.muted", muted ? "1" : "0"); } catch (e) {}
       if (master) master.gain.setTargetAtTime(muted ? 0 : VOLUME, ctx.currentTime, 0.02);
+      fetchVoices();
+    }
+
+    // Voices (DESIGN.md, section 9): short recorded lines, made in advance and
+    // served from the site. A game names its folder and its lines; the files
+    // download after the first press, not while muted, a few at a time, in the
+    // order they were named. A line that hasn't arrived yet is simply skipped,
+    // so nothing ever waits for one. They play through the same volume as every
+    // other sound, so mute, pause and a hidden tab cover them too.
+    var lines = {};            // id: { url, buf, state } (0 waiting, 1 loading, 2 ready, 3 failed)
+    var lineOrder = [];
+    var loading = 0;
+    var speaking = null;       // the line playing now: { src, gain }
+
+    function voices(base, ids) {
+      ids.forEach(function (id) {
+        if (lines[id]) return;
+        lines[id] = { url: base + id + ".mp3", buf: null, state: 0 };
+        lineOrder.push(id);
+      });
+      fetchVoices();
+    }
+
+    function fetchVoices() {
+      if (!ctx || muted || flags.speed > 1 || !window.fetch) return;
+      while (loading < 4) {
+        var id = null;
+        for (var i = 0; i < lineOrder.length; i++) if (lines[lineOrder[i]].state === 0) { id = lineOrder[i]; break; }
+        if (!id) return;
+        loadLine(lines[id]);
+      }
+    }
+
+    function loadLine(item) {
+      item.state = 1;
+      loading++;
+      function done(ok) { item.state = ok ? 2 : 3; loading--; fetchVoices(); }
+      fetch(item.url).then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        return r.arrayBuffer();
+      }).then(function (data) {
+        // the callback form, for older Safari
+        ctx.decodeAudioData(data, function (buf) { item.buf = buf; done(true); }, function () { done(false); });
+      }).catch(function () { done(false); });
+    }
+
+    // The decoded line, or null if it isn't here (yet)
+    function line(id) { var item = lines[id]; return item && item.buf ? item.buf : null; }
+
+    // Say a line now (opts.delay in seconds). One at a time: a new line stops
+    // the last. opts: delay, vol, dest (an audio node, instead of the kit's
+    // output). Returns how long it lasts, or 0 if it can't be said.
+    function say(id, opts) {
+      opts = opts || {};
+      var buf = line(id);
+      if (!buf || !ctx || ctx.state !== "running" || muted) return 0;
+      hush();
+      var t = ctx.currentTime + (opts.delay || 0);
+      var src = ctx.createBufferSource();
+      var gain = ctx.createGain();
+      src.buffer = buf;
+      gain.gain.value = opts.vol != null ? opts.vol : 1;
+      src.connect(gain);
+      gain.connect(opts.dest || master);
+      src.start(t);
+      var me = { src: src, gain: gain };
+      speaking = me;
+      src.onended = function () { if (speaking === me) speaking = null; };
+      return buf.duration;
+    }
+
+    function hush() {
+      if (!speaking || !ctx) return;
+      try {
+        speaking.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.015);
+        speaking.src.stop(ctx.currentTime + 0.08);
+      } catch (e) {}
+      speaking = null;
+    }
+
+    // A game's cast (DESIGN.md, section 9): its spoken lines are found by
+    // what's on screen, so a game only names who says what. A file is
+    // <who>-<slug of the text>.mp3 in the game's voice/ folder. speak() says
+    // the line if its file is here and returns how long it lasts; 0 means it
+    // isn't (a filled-in name, not loaded yet, muted), so the game keeps its
+    // blips. opts.polite: don't talk over a line that's still playing.
+    function slug(text) { return String(text).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40); }
+    function cast(base, table) {
+      var ids = [];
+      Object.keys(table).forEach(function (who) {
+        table[who].forEach(function (text) { ids.push(who + "-" + slug(text)); });
+      });
+      voices(base, ids);
+    }
+    function speak(who, text, opts) {
+      opts = opts || {};
+      var id = who + "-" + slug(text);
+      if (!line(id)) return 0;
+      if (opts.polite && speaking) return 0;
+      return say(id, opts);
+    }
+
+    // The Clerk reads the results stamp (DESIGN.md, section 9). Three takes of
+    // each rung, so it doesn't sound like a recording. Well. It does.
+    var CLERK = { "Approved": "approved", "Pending review": "pending-review", "Not approved": "not-approved", "Rejected": "rejected" };
+    voices(KIT_VOICE, Object.keys(CLERK).reduce(function (all, word) {
+      return all.concat([1, 2, 3].map(function (n) { return CLERK[word] + "-" + n; }));
+    }, []));
+    function clerk(word, delay) {
+      if (!CLERK[word]) return 0;
+      return say(CLERK[word] + "-" + (1 + Math.floor(Math.random() * 3)), { delay: delay, vol: 0.9 });
     }
 
     // A single beep. opts: type, vol, slide (frequency to glide to), delay (s)
@@ -174,6 +289,14 @@
       resume: function () { if (ctx && ctx.state === "suspended") ctx.resume().catch(function () {}); },
       tone: tone,
       noise: noise,
+      voices: voices,
+      line: line,
+      say: say,
+      hush: hush,
+      clerk: clerk,
+      slug: slug,
+      cast: cast,
+      speak: speak,
       // The signature sound: a rubber stamp hitting paper. A low thump and a slap.
       stamp: function (delay) {
         tone(150, 0.2, { type: "sine", slide: 42, vol: 0.55, delay: delay });
@@ -391,7 +514,7 @@
   //     pad: { action: [0, 2], bless: [1, 3] },     gamepad buttons per input, if not the defaults
   //     daily: true,             "Today's run" under Press start: the same seed for everyone
   //                              today (or { label: "Today's race" } to name it)
-  //     modes: [{ key, label }], other ways to start, under Press start
+  //     modes: [{ key, label, what }], other ways to start, under Press start (what: an optional second line saying what it is)
   //     pitch: "...",            one line about the game, for the clip frame (?clip)
   //     fullOnTouch: true,       on a touch screen, go full-window when a round starts
   //                              (for a game that needs the whole height of a phone)
@@ -531,9 +654,12 @@
     startBtn.type = "button";
     titlePanel.appendChild(startBtn);
     var daily = game.daily ? { label: game.daily.label || "Today's run" } : null;
-    var modes = (daily ? [{ key: "daily", label: daily.label }] : []).concat(game.modes || []);
+    var modes = (daily ? [{ key: "daily", label: daily.label, what: "Same for everyone" }] : []).concat(game.modes || []);
     var modeBtns = modes.map(function (m) {
-      var b = el("button", "kit-quiet kit-mode", m.label);
+      // a second line says what the other way to play is, so nobody has to guess
+      var b = el("button", "kit-quiet kit-mode");
+      b.appendChild(el("span", "kit-mode-name", m.label));
+      if (m.what) b.appendChild(el("span", "kit-mode-what", m.what));
       b.type = "button";
       b.addEventListener("click", function () { begin(m.key); });
       titlePanel.appendChild(b);
@@ -583,9 +709,48 @@
     againBtn.type = "button";
     var shareBtn = el("button", "kit-quiet kit-share", "Share result");
     shareBtn.type = "button";
-    var allLink = el("a", "text-link", "All games");
-    allLink.href = "/#games";
+    // On a game page this goes to the page's own More games, out of full-window
+    // first; anywhere without that list (a preview) it goes to the homepage grid.
+    var moreHeading = document.getElementById("more-heading");
+    var allLink = el("a", "text-link", moreHeading ? "More games" : "All games");
+    allLink.href = moreHeading ? "#more-heading" : "/#games";
+    if (moreHeading) allLink.addEventListener("click", function (e) {
+      e.preventDefault();
+      function go() {
+        window.setTimeout(function () {
+          moreHeading.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+        }, 60);
+      }
+      // scroll once the screen is back in the page: leaving real fullscreen
+      // puts the page back where it was, so wait for that to finish first
+      if (document.fullscreenElement || document.webkitFullscreenElement) {
+        var ev = document.fullscreenElement ? "fullscreenchange" : "webkitfullscreenchange";
+        document.addEventListener(ev, function once() { document.removeEventListener(ev, once); go(); });
+        exitFull();
+      } else {
+        exitFull();
+        go();
+      }
+    });
+    // Next game: one other game by name, straight to its page. game.js picks
+    // it each time the results come up, so it passes over games played since
+    // the page opened
+    var nextLink = null;
+    if (window.NotasteNext && window.NotasteNext()) {
+      nextLink = el("a", "kit-next");
+      nextLink.appendChild(el("span", "kit-next-word", "Next"));
+      nextLink.appendChild(el("span", "kit-next-name"));
+    }
+    function fillNext() {
+      var next = nextLink && window.NotasteNext();
+      if (!next) return;
+      nextLink.href = next.href;
+      nextLink.style.setProperty("--next-accent", next.accent);
+      nextLink.lastChild.textContent = next.title;
+      nextLink.setAttribute("aria-label", "Next game: " + next.title);
+    }
     resultActions.appendChild(againBtn);
+    if (nextLink) resultActions.appendChild(nextLink);
     resultActions.appendChild(shareBtn);
     resultActions.appendChild(allLink);
     resultsPanel.appendChild(resultStamp);
@@ -872,6 +1037,7 @@
           };
           setState("interlude");
           sound.stamp(0.15);
+          sound.clerk(interStamp.textContent, 0.55);
           buttons[0].focus({ preventScroll: true });
           // the autopilot (and so a clip being filmed) picks for itself after a moment
           if (flags.autopilot) {
@@ -975,9 +1141,12 @@
         resultHeading.textContent = result.heading;
         resultLine.textContent = result.line || "";
         fillStats(resultStats, result.stats);
+        if (!flags.autopilot) shell.store.set("played", 1);
+        fillNext();
         setState("results");
         if (window.NotasteCount) window.NotasteCount("finish");
         sound.stamp(0.15);
+        sound.clerk(stampWord, 0.55);
         againBtn.focus({ preventScroll: true });
         announce(result.heading + " " + (result.stats || []).map(function (r) { return stop(r.label + " " + r.value); }).join(" "));
       }, result.delay != null ? result.delay : 1400);
@@ -1049,8 +1218,9 @@
 
     // ---------- Fullscreen ----------
     // Real fullscreen where the browser allows it, otherwise the screen fills
-    // the window (iPhones can't make a page element fullscreen, and iPads
-    // drop out of it on a drag).
+    // the window: iPhones can't make a page element fullscreen, and on an iPad
+    // Safari closes it (which pauses the round) when a finger drags down the
+    // screen, which is how half the games are played.
     function isFull() {
       return !!(document.fullscreenElement || document.webkitFullscreenElement) || screen.classList.contains("kit-full");
     }
@@ -1066,10 +1236,11 @@
       fullBtn.setAttribute("aria-label", f ? "Exit fullscreen" : "Fullscreen");
     }
     function tooShort() {
-      return screen.getBoundingClientRect().height > window.innerHeight;
+      // a phone on its side counts too: the page shows the game as a small square there (game.css)
+      return screen.getBoundingClientRect().height > window.innerHeight ||
+        (window.innerWidth > window.innerHeight && window.innerHeight < 500);
     }
-    // iPads get the full window too: Safari's real fullscreen there ends on a
-    // drag down the screen, which is how half the games are played.
+    // An iPad says it's a Mac, but one you can touch
     var apple = /iP(hone|ad|od)/.test(navigator.platform || "") ||
       (/Mac/.test(navigator.platform || "") && navigator.maxTouchPoints > 1);
     function enterFull() {
@@ -1264,9 +1435,11 @@
     root.addEventListener("pointercancel", lift);
     // stop the long-press menu on the buttons
     touch.addEventListener("contextmenu", function (e) { e.preventDefault(); });
-    // Mid-round, a held or double-tapped finger is the game's, not Safari's:
-    // no text selection, copy menu or magnifier (pointer events still come).
-    // The kit's own buttons still need their taps to become clicks.
+    // Mid-round a finger on the game is only ever the game's. Safari takes a
+    // held or double-tapped one for the start of a text selection, and puts
+    // its copy menu or magnifier up over the round. Games read pointer events,
+    // which still come; the kit's own buttons keep the taps they need to
+    // become clicks.
     root.addEventListener("touchstart", function (e) {
       if (!active[state] || state === "paused") return;
       if (e.target.closest && e.target.closest("a, button:not(.kit-pad), .kit-panel")) return;
@@ -1384,7 +1557,7 @@
       var hold = el("div", "kit-clip-screen");
       var foot = el("div", "kit-clip-foot");
       foot.appendChild(el("p", "kit-clip-title", game.title));
-      var pitch = game.pitch || (document.querySelector(".game-pitch") || {}).textContent;
+      var pitch = game.pitch || (document.querySelector(".pitch-short") || document.querySelector(".game-pitch") || {}).textContent;
       if (pitch) foot.appendChild(el("p", "kit-clip-pitch", pitch));
       foot.appendChild(el("p", "kit-clip-url", "Free at notastegames.com"));
       clipBox.appendChild(top);

@@ -23,6 +23,16 @@
 // the phone dies and the round ends. Between orders it only gets a little
 // back, so a slow or sloppy round 1 is felt in round 4.
 //
+// TEACHING IT IN THE FIRST SECONDS. The tracking screen runs under the
+// countdown, so the chat opens soon after Go. Then the pointer (a dashed ring
+// with a word on it) does the teaching, one thing at a time: "Complain" on
+// the opener, a ring round the bar ("Get it to 0%") the first time it moves,
+// "Argue back" on the first ordinary line, and a ring round the battery
+// ("Phone dies at 0%") the first time it drops. Pick a reply that plays
+// along and the next ordinary line gets its "Argue back" ring again (three
+// times a round at most), so nobody is left guessing and nobody who's got it
+// is told twice.
+//
 // THE BOT FIGHTS BACK. Each order's countdown notice says what's new; in
 // play, only the pointer teaches (the first time each one comes up):
 // - "Did this answer your question?" Yes / Yes, and a small No that drifts
@@ -178,6 +188,7 @@
   var restarting = false;
   var calm = false;
   var lastState = "";
+  var verdict = null; // the last reply's result, for the flash: { ok, born }
 
   // ---------------------------------------------------------------------------
   // Planning the round: everything that should be the same for everyone in
@@ -283,6 +294,7 @@
       deadAt: null,
       daveBeaten: false,
       taught: {},
+      hints: 0,
       clipSlips: {}
     };
     if (!hudEls) buildHud();
@@ -380,12 +392,14 @@
     return line;
   }
 
-  function chip(text, honest, kind, said) {
-    return { text: text, honest: !!honest, kind: kind || (honest ? "honest" : "decoy"), said: said || text, slot: 0, from: -1, swap: 1, phase: 0 };
+  // along: what the bot says back if you pick this one and it plays along
+  function chip(text, honest, kind, said, along) {
+    return { text: text, honest: !!honest, kind: kind || (honest ? "honest" : "decoy"), said: said || text, along: along || null, slot: 0, from: -1, swap: 1, phase: 0 };
   }
-  // a line from lines.js: [what it says, the true reply, three that play along]
+  // a line from lines.js: [what it says, the true reply, three that play
+  // along, what it says back to any of those three]
   function fromLine(line) {
-    return [chip(line[1], true)].concat(line.slice(2, 5).map(function (d) { return chip(d); }));
+    return [chip(line[1], true)].concat(line.slice(2, 5).map(function (d) { return chip(d, false, null, null, line[5]); }));
   }
 
   function build(kind, entry) {
@@ -397,8 +411,8 @@
     var fuse = function (name) { return FUSE[name][k] * (run.perk === "notify" ? 1.5 : 1); };
     if (kind === "open") {
       e.bot = dave ? L.DAVE_OPEN : L.OPEN;
-      if (dave) e.chips = [chip(L.DAVE_COMPLAINT[0], true)].concat(L.DAVE_COMPLAINT[1].map(function (d) { return chip(d); }));
-      else e.chips = [chip(sg.st.complaint, true)].concat(sg.st.looks.map(function (d) { return chip(d); }));
+      if (dave) e.chips = [chip(L.DAVE_COMPLAINT[0], true)].concat(L.DAVE_COMPLAINT[1].map(function (d, i) { return chip(d, false, null, null, L.DAVE_COMPLAINT[2][i]); }));
+      else e.chips = [chip(sg.st.complaint, true)].concat(sg.st.looks.map(function (d, i) { return chip(d, false, null, null, sg.st.along[i]); }));
     } else if (kind === "std" || kind === "shrink") {
       line = nextLine();
       e.bot = line[0];
@@ -406,11 +420,11 @@
       if (kind === "shrink") { e.shrink = fuse("shrink"); e.timer = { kind: "shrink", dur: e.shrink, label: "" }; }
     } else if (kind === "frustrated") {
       e.bot = dave ? S.frustrated.dave : S.frustrated.bot;
-      e.chips = [chip(pickFrom(r, S.frustrated.honest), true)].concat(shuffled(r, S.frustrated.decoys).slice(0, 3).map(function (d) { return chip(d); }));
+      e.chips = [chip(pickFrom(r, S.frustrated.honest), true)].concat(shuffled(r, S.frustrated.decoys).slice(0, 3).map(function (d) { return chip(d, false, null, null, S.frustrated.along); }));
       e.timer = { kind: "ring", dur: fuse("ring"), label: "Healing" };
     } else if (kind === "yesyes") {
       e.bot = dave ? S.yesyes.dave : S.yesyes.bot;
-      e.chips = [chip("Yes", false, "yes"), chip("Yes", false, "yes"), chip(S.yesyes.no, true, "no", S.yesyes.said)];
+      e.chips = [chip("Yes", false, "yes", null, S.yesyes.along), chip("Yes", false, "yes", null, S.yesyes.along), chip(S.yesyes.no, true, "no", S.yesyes.said)];
       e.timer = { kind: "no", dur: fuse("no"), label: "" };
     } else if (kind === "number") {
       e.bot = dave ? S.number.dave : S.number.bot;
@@ -488,6 +502,13 @@
   // ---------------------------------------------------------------------------
   // Picking a reply
   // ---------------------------------------------------------------------------
+  // Right or wrong, said at once: the reply you picked turns green with a tick
+  // or red with a cross, and the screen's edge flashes the same colour
+  function judge(ok, c) {
+    verdict = { ok: ok, born: clock };
+    if (c) c.verdict = ok;
+  }
+
   function chipAt(slot) {
     if (!ex) return null;
     for (var i = 0; i < ex.chips.length; i++) if (ex.chips[i].slot === slot && !ex.chips[i].gone) return ex.chips[i];
@@ -508,6 +529,7 @@
     sg.pendingHeal = 0;
     auto = null;
     if (c.kind === "close") {   // the survey's No thanks: no bubble, it just goes
+      judge(true, c);
       callout("Survey: dismissed");
       damage(BASE * 0.6, rt, { noStreak: true });
       sound("hit");
@@ -518,8 +540,10 @@
     post("you", c.said);
     sound("send");
     if (c.kind === "take") { takeVoucher(); return; }
+    judge(!!c.honest, c);
     if (c.honest) {
-      run.taught.basic = true;
+      if (ex.kind === "open") run.taught.open = true;
+      else run.taught.basic = true;
       if (c.kind === "fin") {
         run.taught.fin = true;
         sg.streak = 0;
@@ -578,8 +602,11 @@
     sg.hurt = 1;
     mood("hit", 0.35);
     floater("-" + Math.max(1, Math.round(d)) + "%", "bar");
+    // and in the chat, where the eyes are: what that reply did
+    post("res", Math.max(1, Math.round(d)) + "% closer to a human", { ok: true });
     if (quick > QUICK * 0.55 && !o.fin) floater("Quick", "you");
     if (sg.hp <= 0) { win(); return; }
+    tell("bar", "Get it to 0%");
     // losing: the voucher, once an order, from the second
     var vAt = isDave() ? 60 : 55;
     if (!sg.voucherDone && sg.i >= 1 && sg.hp <= vAt && (sg.i < 3 || isDave())) {
@@ -614,22 +641,42 @@
     var cost = WRONG * (run.perk === "agent" ? 2 : 1);
     var heals = c.kind === "yes" ? HEAL.yes : c.kind === "star" ? HEAL.star : c.kind === "number" ? HEAL.number : HEAL.decoy;
     mood("smug", 0.8);
+    // played along with an ordinary line: show the next one's true reply again
+    if ((ex.kind === "std" || ex.kind === "open") && run.hints < 3) { run.hints++; run.taught.basic = false; }
+    // "OK, close it": so it does, and you start again from hello
+    if (ex.kind === "still") {
+      loop("Chat closed. You asked");
+      return;
+    }
     if (drain(cost)) return;
+    tell("batt", "Phone dies at 0%");
+    post("res", "Played along: battery -" + Math.round(cost) + "%", { ok: false });
     heal(heals);
     var lines = isDave() ? L.DAVE_HEAL : L.HEAL;
+    // it answers what you actually said
     var said = c.kind === "number" ? (sg.i === 2 ? L.SPECIAL.number.wrongHedge : L.SPECIAL.number.wrong)
-      : c.kind === "star" ? "Thank you. That really helps me." : pickFrom(sg.rng, lines);
+      : c.kind === "star" ? "Thank you. That really helps me." : c.along || pickFrom(sg.rng, lines);
     later(0.28, function () { post("bot", said); });
     if (c.kind === "yes") callout("Ticket: closed", { routine: "closed", gap: 6 });
     else if (c.kind === "star") callout("Rated. Why", { routine: "rated", gap: 6 });
     else if (c.kind === "number") callout("Wrong order", { routine: "wrongno", gap: 6 });
     else callout("Played along", { routine: "along", gap: 5 });
     ex.wait = 0.75;
+    // you said it was fine, so it closes the chat as resolved, and it's
+    // hello again: the complaint has to be made before anything else
+    if (ex.kind === "open") {
+      var who = isDave() ? "Dave" : "Assistant";
+      later(1.1, function () { post("sys", "Chat closed: resolved"); sound("loop"); });
+      later(1.5, function () { post("sys", "New chat with " + who); });
+      sg.inject.unshift("open");
+      ex.wait = 1.9;
+    }
   }
 
   // a timer ran out
   function expire() {
     var k = ex.kind;
+    if (k !== "voucher") judge(false);
     ex.state = "done";
     ex.wait = 0.55;
     sg.pendingHeal = 0;
@@ -670,7 +717,7 @@
   }
 
   // It closed the chat on you: the chat starts again from hello
-  function loop() {
+  function loop(why) {
     sg.hp = Math.min(100, sg.hp + HEAL.still);
     sg.ghost = Math.max(sg.ghost, sg.hp);
     sg.streak = 0;
@@ -680,12 +727,15 @@
     callout("Loop detected");
     sound("loop");
     mood("smug", 1);
-    post("sys", "Chat closed due to inactivity");
-    post("sys", "New chat with Assistant");
+    post("res", "Chat closed: battery -" + LOOPED + "%", { ok: false });
+    post("sys", why || "Chat closed due to inactivity");
+    post("sys", "New chat with " + (isDave() ? "Dave" : "Assistant"));
     sg.inject.unshift("open");
-    if (drain(LOOPED)) return;
+    if (drain(LOOPED)) return true;
+    tell("batt", "Phone dies at 0%");
     ex.state = "done";
     ex.wait = 0.7;
+    return false;
   }
 
   // ---------------------------------------------------------------------------
@@ -1231,6 +1281,7 @@
     if (!Lay.chat || !ctx) return 30;
     var fs = Lay.fs, lh = Math.round(fs * 1.12);
     if (m.who === "sys") return Math.round(Math.max(12, fs * 0.8) * 1.4);
+    if (m.who === "res") return Math.round(Math.max(13, fs * 0.82) * 2);
     if (m.who === "card") return Math.round(fs * 1.25 + 2 * Math.max(13, fs * 0.82) * 1.3 + 22);
     if (m.who === "voucher") return Math.round(fs * 2.6);
     var wr = wrap(m.text, Lay.chat.w * 0.74 - 24, fs);
@@ -1333,6 +1384,22 @@
     if (m.who === "sys") {
       var sp = Math.max(12, fs * 0.8);
       A.text(ctx, m.text, c.x + c.w / 2, y + h * 0.7, sp, T.smoke, "center");
+      ctx.restore();
+      return;
+    }
+    if (m.who === "res") {
+      // what your reply did: a green pill with a tick, or a red one with a cross
+      var rs = Math.max(13, fs * 0.82);
+      ctx.font = A.font(rs);
+      var rw = ctx.measureText(m.text.toUpperCase()).width + rs * 2.6, rh = h - 4;
+      var rx = c.x + c.w - rw - 8;
+      ctx.globalAlpha = pop;
+      A.rr(ctx, rx, y + 1, rw, rh, rh / 2);
+      ctx.fillStyle = m.ok ? T.right : T.red;
+      ctx.fill();
+      var rc = m.ok ? T.ink : T.paper;
+      mark(m.ok, rx + rs * 0.95, y + 1 + rh / 2, rs * 0.32, rc);
+      A.text(ctx, m.text, rx + rs * 1.7, y + 1 + rh / 2 + rs * 0.36, rs, rc, "left");
       ctx.restore();
       return;
     }
@@ -1440,8 +1507,10 @@
     A.rr(ctx, r.x + 3, r.y + 4, r.w, r.h, rad);
     ctx.fillStyle = A.ht(ctx, T.accent, 5, 1.3);
     ctx.fill();
+    var judged = c.verdict != null && ex.picked === c;
     A.rr(ctx, r.x, r.y, r.w, r.h, rad);
-    A.ink(ctx, fin ? T.accent : T.paper, 2.5);
+    A.ink(ctx, judged ? (c.verdict ? T.right : T.red) : fin ? T.accent : T.paper, 2.5);
+    var ink = judged && !c.verdict ? T.paper : T.ink;
     var slotFocus = (inputMode === "keys" || inputMode === "pad") ? focus === c.slot : hover === c.slot;
     if (slotFocus && ex.state === "open") {
       A.rr(ctx, r.x - 4, r.y - 4, r.w + 8, r.h + 8, rad + 4);
@@ -1489,8 +1558,37 @@
     var cx = keyed && r.w > 60 ? left + room / 2 : r.x + r.w / 2;
     lines.forEach(function (l, i) {
       var ly = r.y + r.h / 2 + fs * 0.36 + (i - (lines.length - 1) / 2) * fs * 1.05;
-      A.text(ctx, l, cx, ly, fs, T.ink, "center");
+      A.text(ctx, l, cx, ly, fs, ink, "center");
     });
+    if (judged) mark(c.verdict, r.x + r.w - Math.min(22, r.h * 0.4), r.y + r.h / 2, Math.min(9, r.h * 0.17), ink);
+    ctx.restore();
+  }
+
+  // a tick or a cross, so the colour is never the only signal
+  function mark(ok, x, y, s, color) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(2.5, s * 0.45);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    if (ok) { ctx.moveTo(x - s, y); ctx.lineTo(x - s * 0.3, y + s * 0.75); ctx.lineTo(x + s, y - s * 0.75); }
+    else { ctx.moveTo(x - s * 0.8, y - s * 0.8); ctx.lineTo(x + s * 0.8, y + s * 0.8); ctx.moveTo(x + s * 0.8, y - s * 0.8); ctx.lineTo(x - s * 0.8, y + s * 0.8); }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // the edge of the screen flashes with the last reply's result
+  function drawVerdict() {
+    if (!verdict) return;
+    var a = clock - verdict.born, len = 0.5;
+    if (a > len) { verdict = null; return; }
+    var k = calm ? 1 : 1 - a / len;
+    ctx.save();
+    ctx.globalAlpha = 0.85 * k;
+    ctx.strokeStyle = verdict.ok ? T.right : T.red;
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, W - 10, H - 10);
     ctx.restore();
   }
 
@@ -1671,9 +1769,9 @@
       var a = clock - f.born, k = ease(a / 0.9);
       var x, y, color = T.paper, size = 18;
       var b = Lay.bar;
-      if (f.where === "bar") { x = b.x + b.w * clamp(sg.hp / 100, 0, 1) + 6; y = b.y + b.h + 20; }
+      if (f.where === "bar") { x = b.x + b.w * clamp(sg.hp / 100, 0, 1) + 6; y = b.y + b.h + 20; color = T.right; }
       else if (f.where === "heal") { x = b.x + b.w * clamp(sg.hp / 100, 0, 1); y = b.y + b.h + 20; color = T.red; }
-      else if (f.where === "batt") { x = 96; y = hudB + 14; size = 16; }
+      else if (f.where === "batt") { x = 96; y = hudB + 14; size = 16; color = T.red; }
       else { x = Lay.chat.x + Lay.chat.w - 40; y = Lay.chat.y + Lay.chat.h - 30; size = 14; color = T.accent; }
       // clear of the streak pips under the middle of the bar on a wide screen
       if ((f.where === "bar" || f.where === "heal") && Math.abs(x - (Lay.wide ? b.x + b.w / 2 : b.x + 20)) < Math.max(4, b.h * 0.3) * 4 + 30) y += 30;
@@ -1692,18 +1790,19 @@
 
   // the one thing to do, the first time it comes up
   function drawArrow() {
-    if (!ex || ex.state !== "open" || sg.phase !== "chat") return;
+    if (tag || !ex || ex.state !== "open" || sg.phase !== "chat") return;
     var target = null, word = null;
     var keys = inputMode === "keys" || inputMode === "pad";
-    function verb(c) { return keys ? "Press " + (c.slot + 1) : inputMode === "touch" ? "Tap" : "Click"; }
     var fin = ex.chips.filter(function (c) { return c.kind === "fin" && !c.gone; })[0];
     var honest = ex.chips.filter(function (c) { return c.honest && !c.gone; })[0];
-    function say(c, w) { return keys ? "Press " + (c.slot + 1) : w; }
+    // on keys the word keeps its rule and adds the key: "Argue back: 3"
+    function say(c, w) { return keys ? w + ": " + (c.slot + 1) : w; }
     var teach = { number: "Same as the top", frustrated: "Before it heals", voucher: "Say no", still: "Say so", shrink: "Quick" };
-    if (!run.taught.basic && honest && (ex.kind === "open" || ex.kind === "std")) { target = honest; word = say(honest, verb(honest)); }
+    if (ex.kind === "open" && !run.taught.open && honest) { target = honest; word = say(honest, "Complain"); }
+    else if (ex.kind === "std" && !run.taught.basic && honest) { target = honest; word = say(honest, "Argue back"); }
     else if (fin && !run.taught.fin) { target = fin; word = say(fin, "Big one"); }
     else if (ex.kind === "yesyes" && !run.taught.no && honest) { target = honest; word = say(honest, "Not yes"); }
-    else if (ex.kind === "survey" && !run.taught.survey && honest) { target = honest; word = keys ? "Press 6" : "This"; }
+    else if (ex.kind === "survey" && !run.taught.survey && honest) { target = honest; word = keys ? "This: 6" : "This"; }
     else if (teach[ex.kind] && !run.taught[ex.kind] && honest) { target = honest; word = say(honest, teach[ex.kind]); }
     if (!target) return;
     var r = chipRect(target);
@@ -1728,6 +1827,55 @@
     ctx.lineWidth = 2;
     ctx.stroke();
     A.text(ctx, word, tx + tw / 2, ty + th / 2 + px * 0.36, px, T.paper, "center");
+  }
+
+  // The bar and the battery decide the round, so each gets the pointer once a
+  // visit, the first time it moves: a dashed ring round it and a word just
+  // under it (the bar's label is over it). One at a time: it goes when the
+  // next replies come up, and the replies' ring waits until then.
+  // (drawArrow waits on tag from when it's set, so nothing flickers in between.)
+  var told = {}, tag = null, TAG_LEN = 2.2;
+  function tell(what, word) {
+    if (told[what] || CLIP) return;
+    told[what] = true;
+    // after the -17% or -12% has had its moment, so the two don't share the spot
+    tag = { what: what, word: word, born: clock + 0.7 };
+  }
+  function drawTag() {
+    if (!tag) return;
+    var st = shell.state();
+    var age = clock - tag.born;
+    if (age < 0) return;
+    var next = ex && ex.state === "open" && ex.t > 0.15 && age > 1.2;
+    if (age > TAG_LEN || next || (st !== "playing" && st !== "paused") || sg.phase === "track") { tag = null; return; }
+    var r;
+    if (tag.what === "bar") r = { x: Lay.bar.x, y: Lay.bar.y, w: Lay.bar.w, h: Lay.bar.h };
+    else {
+      var box = root.getBoundingClientRect(), e = hudEls.wrap.getBoundingClientRect();
+      r = { x: e.left - box.left, y: e.top - box.top, w: e.width, h: e.height };
+    }
+    var p = 6;
+    A.rr(ctx, r.x - p, r.y - p, r.w + p * 2, r.h + p * 2, 8);
+    ctx.strokeStyle = T.paper;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([7, 5]);
+    ctx.lineDashOffset = calm ? 0 : -clock * 20;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    var px = 12;
+    ctx.font = A.font(px);
+    var tw = ctx.measureText(tag.word.toUpperCase()).width + 14, th = px + 9;
+    // under the end of the bar that's clear of the streak pips; under the start of the battery
+    var tx = tag.what === "bar" ? r.x + r.w + p - tw - 8 : r.x - p + 6;
+    tx = clamp(tx, 4, W - tw - 4);
+    var ty = r.y + r.h + p + 3 + (calm ? 0 : Math.sin(clock * 6) * 1.5);
+    A.rr(ctx, tx, ty, tw, th, 4);
+    A.ink(ctx, T.ink, 2);
+    A.rr(ctx, tx, ty, tw, th, 4);
+    ctx.strokeStyle = T.paper;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    A.text(ctx, tag.word, tx + tw / 2, ty + th / 2 + px * 0.36, px, T.paper, "center");
   }
 
   // ---------------------------------------------------------------------------
@@ -1837,6 +1985,9 @@
     var st = shell.state();
     if (st !== "paused") clock += dt;
     if (st !== lastState) { lastState = st; measureHud(); }
+    // the tracking screen starts under the last second of the countdown, so
+    // the chat isn't far behind Go but the notice still has time to be read
+    if (st === "countdown" && sg && sg.phase === "track") sg.trackT = Math.min(sg.trackT + dt, 1);
     if (shell.state() === "countdown" && sg && !sg.briefed) {
       sg.briefed = true;
       // what's new this order, said once, before it starts (not while filming)
@@ -1866,9 +2017,11 @@
     drawChat();
     drawOrder();
     drawTray();
+    drawTag();
     drawArrow();
     drawFloaters();
     drawUnmask();
+    drawVerdict();
     // the scroll settles
     sg.scroll = calm ? 0 : sg.scroll * Math.exp(-dt * 16);
     if (sg.closing > 0) {
@@ -1923,8 +2076,8 @@
   }
 
   // ---------------------------------------------------------------------------
-  // HUD: the order and your phone's battery top left, the refund and the
-  // time top right
+  // HUD: the order and your phone's battery top left, the refund top right.
+  // No clock in play: the time only counts for the bonus, and the results say it.
   // ---------------------------------------------------------------------------
   function buildHud() {
     shell.hud.innerHTML =
@@ -1933,26 +2086,23 @@
         '<p class="kit-stat sth-battery"><small>Battery</small><span class="sth-cell" aria-hidden="true"><span class="sth-fill" data-fill></span></span><span data-batt>100%</span></p>' +
       '</div>' +
       '<div class="kit-hud-tr">' +
-        '<p class="kit-stat kit-stat-big" data-refund>£0.00</p>' +
-        '<p class="kit-stat" data-minor><small>Time</small><span data-time>0:00</span></p>' +
+        '<p class="kit-stat kit-stat-big"><span data-refund>£0.00</span><small>refunded</small></p>' +
       '</div>';
     hudEls = {
       stage: shell.hud.querySelector("[data-stage]"),
       fill: shell.hud.querySelector("[data-fill]"),
       batt: shell.hud.querySelector("[data-batt]"),
       wrap: shell.hud.querySelector(".sth-battery"),
-      refund: shell.hud.querySelector("[data-refund]"),
-      time: shell.hud.querySelector("[data-time]")
+      refund: shell.hud.querySelector("[data-refund]")
     };
   }
 
   function paintHud() {
     if (!hudEls || !run) return;
     var b = Math.ceil(run.battery);
-    var v = { stage: String(run.stage + 1), refund: money(run.refund), time: mmss(run.time), batt: String(b) };
+    var v = { stage: String(run.stage + 1), refund: money(run.refund), batt: String(b) };
     if (v.stage !== hudWas.stage) hudEls.stage.textContent = v.stage;
     if (v.refund !== hudWas.refund) hudEls.refund.textContent = v.refund;
-    if (v.time !== hudWas.time) hudEls.time.textContent = v.time;
     if (v.batt !== hudWas.batt) {
       hudEls.batt.textContent = b + "%";
       hudEls.fill.style.width = b + "%";
@@ -1974,7 +2124,25 @@
     shell.callout(text, { sound: o.sound });
   }
 
+  // What the bot can say, by voice, for the recordings to load
+  var VOICE_DIR = ((document.currentScript && document.currentScript.src) || "/games/speak-to-a-human/speak-to-a-human.js").replace(/speak-to-a-human\.js(\?.*)?$/, "voice/");
+  var CAST = (function () {
+    var S = L.SPECIAL, both = ["Thank you. That really helps me.", "I'll take that as a yes.", "No answer is five stars. Thank you.",
+      "No problem. The offer has been noted.", "Glad that's sorted.", "Fine. Refund approved.", "Lovely. Your 50p is on its way.",
+      "Take your time. I'm not going anywhere.", "Before you go, a quick survey.", S.number.wrong, S.number.wrongHedge, S.frustrated.along, S.frustrated.after, S.yesyes.along];
+    function ends(set) { var out = []; set.forEach(function (l) { out.push(l[0], l[5]); }); return out; }
+    var bot = [L.OPEN].concat(ends(L.GENERAL), L.HEAL, [S.yesyes.bot, S.number.bot, S.frustrated.bot], S.voucher.bot.slice(0, 2), S.still.bot, S.fin.reply, both);
+    L.STAGES.forEach(function (st) { bot = bot.concat(st.along, ends(st.lines)); });
+    var dave = [L.DAVE_OPEN].concat(ends(L.DAVE), L.DAVE_COMPLAINT[2], L.DAVE_HEAL, [S.yesyes.dave, S.number.dave, S.frustrated.dave, S.voucher.bot[2], S.still.dave, S.fin.daveReply, "Thanks for chatting with Dave."], both);
+    return { bot: bot, dave: dave };
+  })();
+
+  // The bot reads its messages out (DESIGN.md, section 9): Assistant in its
+  // soft scripted voice, and Dave in his. Not every line has a recording;
+  // the rest keep their blips.
+  N.sound.cast(VOICE_DIR, CAST);
   function botVoice(text) {
+    if (shell.sound.speak(isDave() ? "dave" : "bot", text, { vol: 0.85 })) return;
     var n = Math.min(6, text.split(" ").length);
     var base = isDave() ? 440 : 640;
     for (var i = 0; i < n; i++) {
@@ -2041,8 +2209,8 @@
     note: "Four orders. One help chat. It's never rude, and it never helps.",
     pitch: "Your food never came. The help chat is a bot. Get past it.",
     hints: {
-      keys: "1 to 4, or the arrows and Enter, to pick a reply. Or click. P to pause.",
-      touch: "Read it, then tap the reply that doesn't let it off."
+      keys: "Pick the reply that argues back: 1 to 4, or click. P to pause.",
+      touch: "Tap the reply that argues back. Get a human."
     },
     againLabel: "Complain again",
     daily: true,

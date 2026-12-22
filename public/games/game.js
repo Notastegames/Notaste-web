@@ -14,7 +14,7 @@
     { slug: "thonglets",     title: "Thonglets",     accent: "#9a7bc4", stamp: "Classified",     pitch: "Tiny creatures in thongs who think you're their god. You are not a good one.", status: "Playable now. Seven stages and a Judgement Day." },
     { slug: "heavy-traffic", title: "Heavy Traffic", accent: "#4f9e9a", stamp: "Not approved",   pitch: "Kart racing. Large drivers, tiny cars. Physics has given up.", status: "Playable now. Three laps and a button marked Gas." },
     { slug: "slop-cannon",   title: "Slop Cannon",   accent: "#b3bf2a", stamp: "Pending review", pitch: "Fire endless AI slop into a feed. Nobody is checking.", status: "Playable now. Three stages and a final push." },
-    { slug: "reply-all",     title: "Reply All",     accent: "#4fa3e0", stamp: "Not sent",       pitch: "Someone has replied all to the whole company. Now everyone is replying all to say stop replying all.", status: "Playable now. Four stages, nine to five." },
+    { slug: "reply-all",     title: "Reply All",     accent: "#4fa3e0", stamp: "Not sent",       pitch: "Someone replied all to the company. Everyone is replying all to say stop replying all.", status: "Playable now. Four stages, nine to five." },
     { slug: "unexpected-item", title: "Unexpected Item", accent: "#4e9a55", stamp: "Approval needed", pitch: "Scan your own shopping. The machine thinks you're stealing it.", status: "Playable now. Three shops and Christmas Eve." },
     { slug: "terms-and-conditions", title: "Terms and Conditions", accent: "#f2b48c", stamp: "Unread", pitch: "Read the terms. Strike out the bad bits. Accept anyway. There is no other button.", status: "Playable now. Four apps and one button." },
     { slug: "just-the-recipe", title: "Just the Recipe", accent: "#c2643a", stamp: "Rejected", pitch: "Scroll down to the recipe. The page has other ideas.", status: "Playable now. Three courses, one life story." },
@@ -28,6 +28,31 @@
 
   var current = document.body.getAttribute("data-game");
   var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // ---------- Next game ----------
+  // The results screen (the kit) offers one other game to go straight to: the
+  // next along the homepage grid (newest first, back round to the top), passing
+  // over any this browser has finished a round of, so a run of Nexts goes
+  // through them all. Once every one has been played it's just the next along.
+  function played(slug) {
+    try {
+      return ["played", "best", "daily"].some(function (key) {
+        return localStorage.getItem("notaste." + slug + "." + key) != null;
+      });
+    } catch (e) { return false; }
+  }
+  window.NotasteNext = function () {
+    var order = GAMES.slice().reverse();
+    var at = -1;
+    order.forEach(function (game, i) { if (game.slug === current) at = i; });
+    var after = order.slice(at + 1).concat(order.slice(0, at + 1)).filter(function (game) {
+      return game.slug !== current;
+    });
+    if (!after.length) return null;
+    var fresh = after.filter(function (game) { return !played(game.slug); });
+    var game = fresh[0] || after[0];
+    return { slug: game.slug, title: game.title, accent: game.accent, href: "/games/" + game.slug + "/" };
+  };
 
   var year = document.getElementById("year");
   if (year) year.textContent = String(new Date().getFullYear());
@@ -110,6 +135,10 @@
       li.appendChild(a);
       moreList.appendChild(li);
     });
+    // shown on a phone, where only the first four are (game.css)
+    var all = el("a", "btn btn--light more-all", "See all " + (GAMES.length - (current ? 1 : 0)) + " games");
+    all.href = "/#games";
+    moreList.parentNode.insertBefore(all, moreList.nextSibling);
   }
 
   // ---------- Share ----------

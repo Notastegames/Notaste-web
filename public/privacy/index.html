@@ -36,8 +36,15 @@
       </a>
       <nav class="top-nav" aria-label="Main">
         <a href="/#games">Games</a>
+        <div class="nav-hs">
+          <a class="nav-hs-btn" href="/hot-seat/" aria-expanded="false">Hot Seat</a>
+          <ul class="nav-hs-menu">
+            <li><a href="/hot-seat/">All scenes</a></li>
+            <li><a href="/hot-seat/wrong-side-of-the-tracks/"><small>Newest</small>Wrong Side of the Tracks</a></li>
+            <li><a href="/hot-seat/method/">How we test</a></li>
+          </ul>
+        </div>
         <a href="/#about">About</a>
-        <a href="/#follow">Follow</a>
       </nav>
     </div>
   </header>
@@ -51,10 +58,12 @@
       <h2>What we keep</h2>
       <p>Your best scores, your result in today's run, and whether you've muted the sound. They're kept in your browser's local storage, on your device. They're never sent to us.</p>
       <p>Whether you've already sat through the Notaste intro this visit, so it's shorter the second time. That one forgets itself when you close the tab.</p>
+      <p>In The Hot Seat, which AIs you've guessed and whether you were right, and a note that you've already answered each round, so a replay isn't counted twice. Also kept on your device, and never sent to us.</p>
       <p>To wipe the lot, clear this site's data in your browser settings. Your scores will be gone. We won't notice.</p>
 
       <h2>What we count</h2>
       <p>How many times each page is opened, and how many rounds of each game are started and finished, per day. Just those numbers. Nothing in them says who you are: no IP address, no browser details, no cookie. They're kept with Cloudflare, which hosts the site.</p>
+      <p>In The Hot Seat we also count the answers: which lever players pull, and what they guess each AI chose. Every answer just adds 1 to a running total, with nothing to say whose it was. The game shows those totals back once at least 20 people have answered, so you can see how everyone else did.</p>
 
       <h2>What we don't</h2>
       <ul>
@@ -72,7 +81,7 @@
       <h2>If this changes</h2>
       <p>If we ever add adverts or anything else that collects data, this page changes first, and it will say so plainly.</p>
 
-      <p class="doc-small">Last updated 8 October 2026.</p>
+      <p class="doc-small">Last updated 23 October 2026.</p>
     </div>
   </main>
 
@@ -82,9 +91,10 @@
       <div>
         <p>Notaste Games makes satire. Anything in our games that looks familiar is being made fun of, not described.</p>
         <p>Something broken? Tell <a href="mailto:speaktoahuman@notastegames.com?subject=Something%20broken">speaktoahuman@notastegames.com</a>. A human reads it.</p>
-        <p>&copy; 2026 Notaste Games. <a href="/privacy/" aria-current="page">Privacy</a></p>
+        <p>&copy; 2026 Notaste Games. <a href="/#games">Games</a> &middot; <a href="/#about">About</a> &middot; <a href="/privacy/" aria-current="page">Privacy</a></p>
       </div>
     </div>
   </footer>
+  <script src="/nav.js" defer></script>
 </body>
 </html>
