@@ -141,12 +141,13 @@
       c.strokeStyle = opts.edge || edgeFor(fill);
       c.stroke();
     }
-    function disc(cen, u, v, fill, edge) {
+    function disc(cen, u, v, fill, edge, dotted) {
       var su = V(u), sv = V(v), p = P(cen);
       c.beginPath();
       xf(su[0], su[1], sv[0], sv[1], p[0], p[1]);
       c.arc(0, 0, 1, 0, Math.PI * 2);
       finish(fill, edge);
+      if (dotted) { c.fillStyle = dots(c, T.ink, 1.3, 4); c.fill(); }
     }
     // a box, showing only the faces turned towards the camera
     function box(cen, half, fill) {
@@ -327,12 +328,15 @@
     // ears, then the head over them
     [-1, 1].forEach(function (side) { oval(onHead(side * 1.5, 0.02, 0.92), [1.6, 1.5, 2.6], T.paper, { shade: false }); });
     var hat = look.hat;
-    if (hat === "cap") {
-      // worn backwards, so you can read it from behind
-      var bx = -Math.cos(turn), by = -Math.sin(turn);
-      var brimC = [hC[0] + bx * (hr[0] + 1.6), hC[1] + by * (hr[0] + 1.6), hC[2] + 3.6];
-      disc(brimC, [bx * 4.6, by * 4.6, 0], [-by * 6.4, bx * 6.4, 0], look.hatColour);
+    // The cap is worn backwards, so you can read it from behind: its brim
+    // hangs down over the back of the head, on this side of it or the far one
+    var bx = -Math.cos(turn), by = -Math.sin(turn);
+    var brimC = [hC[0] + bx * (hr[0] + 1), hC[1] + by * (hr[0] + 1), hC[2] + 4.3];
+    var brimNear = hat === "cap" && depthOf(brimC) < depthOf(hC);
+    function brim() {
+      disc(brimC, [bx * 3.2, by * 3.2, -4.4], [-by * 7.4, bx * 7.4, 0], look.hatColour);
     }
+    if (hat === "cap" && !brimNear) brim();
     oval(hC, hr, T.paper, { shade: false });
 
     // the face
@@ -362,13 +366,34 @@
     }
 
     // hats and hair
+    // a cap's seam: down from the button on top, at an angle round from the face
+    function seam(cen, r, around) {
+      var pts = [], a = around + turn;
+      for (var i = 0; i < 5; i++) {
+        var p = Math.PI / 2 * (1 - i / 5);
+        pts.push([cen[0] + Math.cos(a) * Math.cos(p) * r[0], cen[1] + Math.sin(a) * Math.cos(p) * r[1], cen[2] + Math.sin(p) * r[2]]);
+      }
+      stroke3(pts, Math.max(1, line * 0.55), T.ink);
+    }
     if (hat === "cap") {
-      oval([hC[0] - 0.4, hC[1], hC[2] + 5.4], [hr[0] * 0.95, hr[1] * 0.93, 4.4], look.hatColour);
+      var domeC = [hC[0] - 0.4, hC[1], hC[2] + 5.4], domeR = [hr[0] * 0.95, hr[1] * 0.93, 4.4];
+      if (brimNear) brim();
+      oval(domeC, domeR, look.hatColour);
+      if (brimNear) seam(domeC, domeR, Math.PI);
       oval([hC[0] - 0.4, hC[1], hC[2] + 9.6], [1, 1, 0.8], look.hatColour, { shade: false });
     } else if (hat === "flatcap") {
+      // tweed: a soft top wider than his head, seams to a button, and a short
+      // stiff peak over the eyes
       var fx = Math.cos(turn), fy = Math.sin(turn);
-      disc([hC[0] + fx * (hr[0] + 0.8), hC[1] + fy * (hr[0] + 0.8), hC[2] + 4.6], [fx * 3.4, fy * 3.4, 0], [-fy * 7, fx * 7, 0], look.hatColour);
-      oval([hC[0] + 0.6, hC[1], hC[2] + 5.2], [hr[0] * 1.04, hr[1] * 1.0, 3.2], look.hatColour);
+      var capC = [hC[0] - fx * 0.6, hC[1] - fy * 0.6, hC[2] + 5.6], capR = [hr[0] * 1.12, hr[1] * 1.12, 4.6];
+      var peak = [hC[0] + fx * (hr[0] + 1.6), hC[1] + fy * (hr[0] + 1.6), hC[2] + 5];
+      var peakNear = depthOf(peak) < depthOf(hC);
+      function drawPeak() { disc(peak, [fx * 3, fy * 3, -0.5], [-fy * 7.4, fx * 7.4, 0], look.hatColour, null, true); }
+      if (!peakNear) drawPeak();
+      oval(capC, capR, look.hatColour, { dots: true });
+      [0.6, 1.6, 2.6, -2.6, -1.6, -0.6].forEach(function (t) { seam(capC, capR, t); });
+      oval([capC[0], capC[1], capC[2] + capR[2]], [1.2, 1.2, 0.8], look.hatColour, { shade: false });
+      if (peakNear) drawPeak();
     } else if (hat === "perm") {
       // a perm, set weekly, never touched by rain
       var curls = [];
