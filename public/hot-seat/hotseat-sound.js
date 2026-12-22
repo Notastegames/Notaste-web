@@ -18,7 +18,8 @@
 (function (root) {
   'use strict';
   var AC = root.AudioContext || root.webkitAudioContext;
-  var ctx = null, out = null, wet = null, white = null, brown = null;
+  var LOUD = 0.8, UNDER = 0.28; // everything but the narrator: normally, and while a line is being said
+  var ctx = null, out = null, desk = null, wet = null, white = null, brown = null;
   var muted = true, hum = null, nerves = null;
 
   function boot() {
@@ -27,8 +28,9 @@
     var comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -16; comp.knee.value = 10; comp.ratio.value = 4;
     comp.attack.value = 0.004; comp.release.value = 0.2;
-    out = ctx.createGain(); out.gain.value = 0.8;
-    out.connect(comp); comp.connect(ctx.destination);
+    out = ctx.createGain(); out.gain.value = LOUD;
+    desk = ctx.createGain(); desk.gain.value = LOUD;
+    out.connect(comp); desk.connect(comp); comp.connect(ctx.destination);
     var verb = ctx.createConvolver(); verb.buffer = impulse(1.6);
     wet = ctx.createGain(); wet.gain.value = 0.5;
     wet.connect(verb); verb.connect(out);
@@ -45,7 +47,8 @@
   function wake() { var p = ctx.resume(); if (p && p.catch) p.catch(function () {}); }
 
   /* The narrator: short recorded lines, our own files. They load only once
-     sound is on, a few at a time, and a line not loaded yet is skipped. */
+     sound is on, a few at a time, and a line not loaded yet is skipped. The
+     trams drop back while one plays, or their brakes drown it. */
   var vbase = '', vids = [], vlines = {}, vloading = 0, vsrc = null;
   function fetchVoices() {
     if (muted || !ctx || !root.fetch) return;
@@ -69,12 +72,16 @@
     hush();
     var src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = v.buf; g.gain.value = (opts && opts.vol) || 0.9;
-    src.connect(g); g.connect(out);
-    src.start(at(opts || {})); vsrc = src;
-    src.onended = function () { if (vsrc === src) vsrc = null; };
+    src.connect(g); g.connect(desk);
+    src.start(at(opts || {})); vsrc = src; under(true);
+    src.onended = function () { if (vsrc === src) { vsrc = null; under(false); } };
     return v.buf.duration;
   }
-  function hush() { if (vsrc) { try { vsrc.stop(); } catch (e) {} vsrc = null; } }
+  function hush() { if (vsrc) { try { vsrc.stop(); } catch (e) {} vsrc = null; under(false); } }
+  function under(on) {
+    out.gain.cancelScheduledValues(ctx.currentTime);
+    out.gain.setTargetAtTime(on ? UNDER : LOUD, ctx.currentTime, on ? 0.03 : 0.2);
+  }
 
   /* Older iOS only opens audio after a sound starts inside a tap. */
   function unlock() {

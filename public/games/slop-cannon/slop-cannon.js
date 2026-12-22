@@ -1629,8 +1629,10 @@
     // nothing worth it: keep hold of the charge until there is
     if (!auto.q) { out.charge = charging; return out; }
     if (!charging || sel !== auto.q) { out.charge = true; return out; }
-    var b = preview(), middle = auto.q.y + L.cardH * (0.5 + auto.slop);
-    var there = b.target === auto.q && Math.abs(aimA - middle) < L.cardH * 0.12;
+    // The brackets start on a post that's only just come up from the bottom, so
+    // give it long enough not to be a tap, and don't hold out for the middle
+    var b = preview(), off = Math.abs(aimA - (auto.q.y + L.cardH * (0.5 + auto.slop)));
+    var there = b.target === auto.q && chargeT > TAP * 1.5 && off < L.cardH * (chargeT < 0.3 ? 0.3 : 0.12);
     // his net's over the middle: go for whichever bit of it isn't covered
     if (b.netted && !auto.careless && !RECKLESS) there = false;
     else if (b.target === auto.q && chargeT > restTime() * 2) there = true;
