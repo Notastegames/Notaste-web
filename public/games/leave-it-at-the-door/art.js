@@ -53,7 +53,7 @@
   }
   function rr(x, y, w, h, r) {
     var p = new Path2D();
-    if (p.roundRect) p.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2));
+    if (p.roundRect) p.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2)));
     else p.rect(x, y, w, h);
     return p;
   }
@@ -121,25 +121,62 @@
     c.fillText(s, px, py);
     c.restore();
   }
-  function measure(c, str, size, font, upper) {
-    var k = scaleOf(c);
-    c.save();
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.font = (size * k).toFixed(2) + "px " + (font || T.display);
-    var w = c.measureText(upper === false ? str : String(str).toUpperCase()).width / k;
-    c.restore();
-    return w;
+  // The same words come up every frame, so each width is measured once. A font
+  // that arrives late empties the lot, since they were measured without it.
+  var widths = {}, kept = 0;
+  function forget() { widths = {}; kept = 0; }
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", forget);
+  function measure(c, str, size, font, upper, weight) {
+    var k = scaleOf(c), f = (weight ? weight + " " : "") + (size * k).toFixed(2) + "px " + (font || T.display);
+    var s = upper === false ? String(str) : String(str).toUpperCase(), key = f + "|" + s;
+    if (widths[key] === undefined) {
+      if (kept > 2000) forget();
+      kept++;
+      c.save();
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.font = f;
+      widths[key] = c.measureText(s).width;
+      c.restore();
+    }
+    return widths[key] / k;
   }
   // Break a line of words to fit a width, at a size. Returns the lines.
-  function wrap(c, str, size, width, font, upper) {
+  function wrap(c, str, size, width, font, upper, weight) {
     var words = String(str).split(" "), lines = [], cur = "";
     words.forEach(function (w) {
       var tryLine = cur ? cur + " " + w : w;
-      if (cur && measure(c, tryLine, size, font, upper) > width) { lines.push(cur); cur = w; }
+      if (cur && measure(c, tryLine, size, font, upper, weight) > width) { lines.push(cur); cur = w; }
       else cur = tryLine;
     });
     if (cur) lines.push(cur);
     return lines;
+  }
+  function widest(c, lines, size, font, upper, weight) {
+    return lines.reduce(function (w, l) { return Math.max(w, measure(c, l, size, font, upper, weight)); }, 0);
+  }
+  // As few lines as wrap() makes, evened out, so no word is left on its own
+  function balance(c, str, size, width, font, upper, weight) {
+    var best = wrap(c, str, size, width, font, upper, weight);
+    if (best.length < 2) return best;
+    for (var w = width * 0.96; w > width * 0.4; w -= width * 0.04) {
+      var t = wrap(c, str, size, w, font, upper, weight);
+      if (t.length > best.length || widest(c, t, size, font, upper, weight) > width) break;
+      best = t;
+    }
+    return best;
+  }
+  // A customer's note: broken at the ends of its sentences where they fit in
+  // `most` lines, since the last one is usually what to do; else evened out
+  function noteLines(c, str, size, width, most) {
+    var parts = String(str).match(/[^.]+[.]+[\u201d"]?/g) || [str], lines = [], cur = "";
+    parts.forEach(function (p) {
+      p = p.trim();
+      if (cur && measure(c, cur + " " + p, size) <= width) { cur += " " + p; return; }
+      if (cur) lines.push(cur);
+      cur = p;
+    });
+    if (cur) lines.push(cur);
+    return lines.length <= most && widest(c, lines, size) <= width ? lines : balance(c, str, size, width);
   }
 
   // ---------------------------------------------------------------------------
@@ -195,37 +232,41 @@
     solid(c, ell(x - f * r * 0.74, y - r * 0.42, r * 0.36, r * 0.5, -0.5 * f), fill || T.paper, w == null ? r * 0.2 : w * 0.8);
   }
 
-  // A speech bubble: paper, an ink outline, display capitals, a tail to the
-  // speaker at (tx, ty). Units: whatever the transform is. Returns its box.
+  // A speech bubble: paper, an ink outline, display capitals, and a tail to the
+  // speaker at (tx, ty), out of whichever side faces them. One outline, tail
+  // and all. Units: whatever the transform is. Returns its box.
   function bubble(c, x, y, lines, size, tx, ty, o) {
     o = o || {};
     var pad = size * 0.55, lh = size * 1.08;
-    var w = 0;
-    lines.forEach(function (l) { w = Math.max(w, measure(c, l, size)); });
-    w += pad * 2;
+    var w = widest(c, lines, size) + pad * 2;
     var h = lines.length * lh + pad * 1.3;
     var bx = x - w / 2, by = y - h / 2;
-    var p = rr(bx, by, w, h, size * 0.5);
-    var lw = o.lw || size * 0.16;
-    if (tx != null) {
-      var mx = Math.max(bx + size, Math.min(bx + w - size, tx));
-      var down = ty > y;
-      var ey = down ? by + h - lw : by + lw;
-      var tail = poly([[mx - size * 0.45, ey], [tx, ty], [mx + size * 0.45, ey]]);
-      solid(c, tail, o.fill || T.paper, lw);
-    }
-    solid(c, p, o.fill || T.paper, lw);
-    if (tx != null) {
-      var mx2 = Math.max(bx + size, Math.min(bx + w - size, tx));
-      c.fillStyle = o.fill || T.paper;
-      var yy = ty > y ? by + h - lw * 1.6 : by - lw * 0.4;
-      c.fillRect(mx2 - size * 0.42, yy, size * 0.84, lw * 2);
-    }
-    if (o.rule) { c.fillStyle = o.rule; c.fillRect(bx + lw, by + lw, w - lw * 2, size * 0.18); }
+    solid(c, bubblePath(bx, by, w, h, Math.min(size * 0.5, h * 0.35), tx, ty, size * 0.42), o.fill || T.paper, o.lw || size * 0.16);
     lines.forEach(function (l, i) {
       text(c, l, x, by + pad * 0.75 + lh * (i + 0.5) + size * 0.05, size, { colour: o.ink || T.ink });
     });
     return { x: bx, y: by, w: w, h: h };
+  }
+  function bubblePath(x, y, w, h, r, tx, ty, t) {
+    var p = new Path2D(), x1 = x + w, y1 = y + h, side = null;
+    if (tx != null) {
+      // how far out they are on each side: the furthest one gets the tail
+      var out = { l: x - tx, r: tx - x1, u: y - ty, d: ty - y1 };
+      Object.keys(out).forEach(function (k) { if (out[k] > 0 && (!side || out[k] > out[side])) side = k; });
+    }
+    t = Math.min(t, (side === "l" || side === "r" ? h : w) / 2 - r);
+    var mx = Math.max(x + r + t, Math.min(x1 - r - t, tx)), my = Math.max(y + r + t, Math.min(y1 - r - t, ty));
+    p.moveTo(x + r, y);
+    if (side === "u") { p.lineTo(mx - t, y); p.lineTo(tx, ty); p.lineTo(mx + t, y); }
+    p.lineTo(x1 - r, y); p.arcTo(x1, y, x1, y + r, r);
+    if (side === "r") { p.lineTo(x1, my - t); p.lineTo(tx, ty); p.lineTo(x1, my + t); }
+    p.lineTo(x1, y1 - r); p.arcTo(x1, y1, x1 - r, y1, r);
+    if (side === "d") { p.lineTo(mx + t, y1); p.lineTo(tx, ty); p.lineTo(mx - t, y1); }
+    p.lineTo(x + r, y1); p.arcTo(x, y1, x, y1 - r, r);
+    if (side === "l") { p.lineTo(x, my + t); p.lineTo(tx, ty); p.lineTo(x, my - t); }
+    p.lineTo(x, y + r); p.arcTo(x, y, x + r, y, r);
+    p.closePath();
+    return p;
   }
 
   // The pointer: a bobbing arrow pointing down at (x, y) with a word on it;
@@ -826,23 +867,27 @@
 
   // ---------------------------------------------------------------------------
   // Pins over the stops. kind: pick (cyan), door (paper), late (red), here
-  // (cyan, ringed). Returns the box, for taps.
+  // (cyan, ringed). dx and dy stand it aside or higher when another pin has its
+  // place; the tail stays on its door. Returns the box, for taps.
   // ---------------------------------------------------------------------------
+  function pinSize(c, label, size, icon) {
+    return { w: measure(c, label, size) + size * 0.9 + (icon ? size * 1.1 : 0), h: size * 1.45, up: size * 0.75 };
+  }
   function pin(c, x, y, label, kind, size, o) {
     o = o || {};
     var fill = kind === "late" ? T.red : kind === "door" ? T.paper : T.accent;
     var txt = kind === "late" ? T.paper : T.ink;
-    var w = measure(c, label, size) + size * 0.9 + (o.icon ? size * 1.1 : 0);
-    var h = size * 1.45;
-    var by = y - h - size * 0.75;
-    var bx = x - w / 2;
-    var tail = poly([[x - size * 0.42, by + h - 0.1], [x, y], [x + size * 0.42, by + h - 0.1]]);
+    var z = pinSize(c, label, size, o.icon), w = z.w, h = z.h;
+    var by = y - h - z.up - (o.dy || 0);
+    var bx = x - w / 2 + (o.dx || 0);
+    var mx = Math.max(bx + size * 0.7, Math.min(bx + w - size * 0.7, x));
+    var tail = poly([[mx - size * 0.42, by + h - 0.1], [x, y], [mx + size * 0.42, by + h - 0.1]]);
     var lw = Math.max(size * 0.13, 0.2);
     solid(c, tail, fill, lw);
     var p = rr(bx, by, w, h, size * 0.3);
     solid(c, p, fill, lw);
     c.fillStyle = fill;
-    c.fillRect(x - size * 0.38, by + h - lw * 1.4, size * 0.76, lw * 1.8);
+    c.fillRect(mx - size * 0.38, by + h - lw * 1.4, size * 0.76, lw * 1.8);
     if (o.icon) {
       icon(c, o.icon, bx + size * 0.85, by + h / 2, size * 0.42);
     }
@@ -876,7 +921,7 @@
     var lw = R * 0.1;
     // shoulders
     var sh = ell(x, y + R * 1.55, R * 1.35, R * 0.9);
-    var top = look === "scarf" ? T.red : look === "gown" || look === "curlers" ? T.accent : T.paper;
+    var top = o.top || (look === "scarf" ? T.red : look === "gown" || look === "curlers" ? T.accent : T.paper);
     solid(c, sh, top, lw);
     if (top === T.paper) shade(c, sh, box(x + R * 0.3, y, R * 1.2, R * 3), R * 0.16, T.ink);
     if (look === "scarf") {
@@ -975,8 +1020,11 @@
       solid(c, box(x + w * 0.28, y + h * 0.58, w * 0.44, h * 0.07), T.ink, 0);
       solid(c, ell(x + w * 0.83, y + h * 0.58, w * 0.05, w * 0.05), T.paper, 1.4);
       if (no != null) {
-        solid(c, rr(x + w * 0.3, y + h * 0.2, w * 0.4, h * 0.17, 3), T.paper, 1.5);
-        text(c, String(no), x + w / 2, y + h * 0.29, Math.min(h * 0.12, w * 0.2), { colour: T.ink });
+        // its number, on a plate that's never too small to read
+        var ns = Math.max(12.5, Math.min(h * 0.14, w * 0.25));
+        var pw = Math.max(w * 0.4, measure(c, no, ns) + ns * 0.7), ph = Math.max(h * 0.17, ns * 1.4);
+        solid(c, rr(x + w / 2 - pw / 2, y + h * 0.285 - ph / 2, pw, ph, 3), T.paper, 1.5);
+        text(c, String(no), x + w / 2, y + h * 0.29, ns, { colour: T.ink });
       }
     }
     solid(c, box(x - w * 0.14, y + h, w * 1.28, h * 0.06), T.paper, 2);
@@ -1043,7 +1091,7 @@
     else if (pose === "shout") arm([L0, [x - R * 1.9, shY - R * 0.4], [x - R * 1.6, hy - R * 1.0]], false);
     else arm([L0, [x - R * 2.0, shY + R * 1.3], [x - R * 1.25, hipY - R * 0.15]], false);
     // the head and the one thing each (the baby goes on the hip, not the sling)
-    person(c, x, hy, R, look === "baby" ? "curlers" : look, { shout: o.shout || 0, brows: o.brows, look: o.look || 0, smile: o.smile });
+    person(c, x, hy, R, look === "baby" ? "curlers" : look, { shout: o.shout || 0, brows: o.brows, look: o.look || 0, smile: o.smile, top: top });
     if (baby) {
       // on the hip: the body, the arm round it, then the head over the arm
       var bx = x - R * 1.5, by = hipY - R * 1.05;
@@ -1068,8 +1116,9 @@
 
   window.LeaveArt = {
     init: init, dots: dots, ink: ink, rr: rr, box: box, ell: ell, poly: poly, solid: solid, shade: shade, line: line,
-    text: text, measure: measure, wrap: wrap, face: face, mitten: mitten, bubble: bubble, arrow: arrow, brackets: brackets,
-    bakeTown: bakeTown, car: car, rider: rider, logo: logo, pin: pin, person: person, LOOKS: LOOKS, icon: icon,
+    text: text, measure: measure, wrap: wrap, widest: widest, balance: balance, noteLines: noteLines,
+    face: face, mitten: mitten, bubble: bubble, arrow: arrow, brackets: brackets,
+    bakeTown: bakeTown, car: car, rider: rider, logo: logo, pin: pin, pinSize: pinSize, person: person, LOOKS: LOOKS, icon: icon,
     frontDoor: frontDoor, doorbell: doorbell, tree: tree, puddle: puddle, helmet: helmet,
     letterbox: letterbox, resident: resident
   };

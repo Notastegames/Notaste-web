@@ -20,12 +20,20 @@
 //
 // THE DOORS. At every door the customer's note says what to do, and the
 // doorstep offers three choices: Ring, Knock or Shout, in the note's own
-// words ("Bell's broken. Knock."), three gate codes ("Gate code 2741"),
-// three doors for the photo ("Leave it at the door. We're 14B"). Match the
-// note: pick the one it asks for. One rule, everywhere. A wrong pick is
-// answered (nobody comes, or the baby does) and says what the note said.
-// Some flats are round the back through the bins, and the app's pin is at
-// the front.
+// words ("Bell's broken. Knock."), three gate codes ("Gate code 1234. Don't
+// tell anyone."), three doors for the photo ("Leave it at 14B. 14 will eat
+// it."). Match the note: pick the one it asks for. One rule, everywhere. A
+// wrong pick is answered (nobody comes, or the baby does) and says what the
+// note said. Some flats are round the back through the bins, and the app's
+// pin is at the front.
+//
+// THE STREET (PEOPLE, NOTES). The same eighteen people order all shift. Each
+// has a name, a look and a pitch of their own, a line about the app for when
+// you're on time and one for when you aren't, and two or three notes, each
+// with its own answer at the door. Notes and lines come off shuffled piles,
+// so nothing comes round again until the rest have been. There are no
+// recordings: they talk in blips, one a syllable. Every line that wants a
+// voice is in NOTES (say), PEOPLE, WAKE and LINES.
 //
 // TEACHING IT IN THE FIRST SECONDS. The first notice says the goal, the move
 // and the cost. Lunch starts with one order at a time until the first is
@@ -45,8 +53,16 @@
 // At a door, 1 to 3 pick a choice, or the arrows and Space. A
 // click or a tap on the map rides there along the streets (on a pin, to
 // that stop); a tap on an order on the phone rides to its next stop; a
-// swipe steers like a key. At a door, tap or click the choice. Nothing
-// needs both hands.
+// swipe steers like a key. At a door, tap or click the choice. Once the
+// door's open, riding off or a tap puts the card away. Nothing needs both
+// hands.
+//
+// THE SCREEN (layout, doorBox). The town, and the phone beside it or under
+// it. Words in the town are never under 12.5 pixels; the phone and the door
+// card have a scale of their own, so on an iPad or a laptop gone full screen
+// they grow together. No pin covers another. Stamps land on the town's top
+// edge, or at a door on the card, never on the note; news that isn't about
+// the door waits until the card has gone.
 //
 // RATING. Starts at 4.70. On time nudges it up, late takes it down by how
 // late, a woken baby, soggy food or a wrong photo take a bit, an order five
@@ -58,12 +74,14 @@
 // THE STAGES. Lunch (bell, knock and gate codes), Rain (late turns skid,
 // puddles soak the food, photos at the door), Friday night (one-way
 // streets, car doors, round the back), the Cup final (everyone orders at
-// once and again at every goal; the high street is a precinct). Between
-// them the app offers three things, each with a cost.
+// once and again at every goal; the high street is a precinct). Say where to
+// go in the rain and the way there goes round a puddle if it's not far.
+// Between stages the app offers three things, each with a cost.
 //
 // TODAY'S RUN. Each stage deals its orders (pickups, doors, notes, pay,
 // fees, when they come) and its car doors from its own seeded stream,
-// drawn from shell.random at the start; promised times follow your riding.
+// drawn from shell.random at the start, and the notes are shuffled from the
+// first; promised times follow your riding.
 //
 // THE AUTOPILOT (?autopilot, ?clip) picks the stop with the least time to
 // spare, rides there along the streets, reads the note and picks with a
@@ -96,68 +114,138 @@
       brief: "Get each order to its door before the app's time runs out. At the door, match the note: pick what it asks for. Late or wrong costs rating, and under 4.40 you're deactivated." },
     { key: "rain", name: "Rain", start: 15 * 60, len: 40, gap: [4.3, 5.3], types: { bell: 2, knock: 2, shout: 1, code: 2, photo: 3 },
       k: 1.65, slack: 5, shrink: 0.45, batch: 0.22, prep: [1.5, 3.2], rain: true,
-      brief: "Rain. Press your turn before the junction or you'll skid past it. Puddles soak the food. The app has added a 10p weather bonus for you, and a rain fee for them." },
-    { key: "friday", name: "Friday night", start: 19 * 60, len: 40, gap: [4.4, 5.3], types: { bell: 2, knock: 2, shout: 1, code: 2, photo: 2, back: 3 },
+      brief: "Puddles soak the food. You'll ride round one if it's not far. The app has added a 10p weather bonus for you, and a rain fee for them.",
+      steer: "Turn early or you'll skid past the junction. Puddles soak the food: go round them. The app has added a 10p weather bonus for you, and a rain fee for them." },
+    { key: "friday", name: "Friday night", short: "Friday", start: 19 * 60, len: 40, gap: [4.4, 5.3], types: { bell: 2, knock: 2, shout: 1, code: 2, photo: 2, back: 3 },
       k: 1.6, slack: 4, shrink: 0.55, batch: 0.3, prep: [1.4, 3.0], oneway: true, cars: true,
-      brief: "Friday night. One-way streets: go the wrong way and you push. Parked cars open their doors: when the light comes on, wait. Some flats are round the back. The app's pin isn't." },
-    { key: "final", name: "Cup final", start: 20 * 60, len: 40, gap: [5.0, 6.0], types: { bell: 2, knock: 2, shout: 1, code: 2, photo: 2, back: 2 },
+      brief: "One-way streets: go the wrong way and you push. Parked cars open their doors: when the light comes on, wait. Some flats are round the back. The app's pin isn't." },
+    { key: "final", name: "Cup final", short: "Final", start: 20 * 60, len: 40, gap: [5.0, 6.0], types: { bell: 2, knock: 2, shout: 1, code: 2, photo: 2, back: 2 },
       k: 1.55, slack: 4, shrink: 0.6, batch: 0.35, prep: [1.3, 2.8], oneway: true, cars: true, precinct: true, goals: 2,
-      brief: "Cup final. Everyone orders at once, and again at every goal. The high street is a precinct: walk your bike through it." }
+      brief: "Everyone orders at once, and again at every goal. The high street is a precinct: walk your bike through it." }
   ];
 
   // ---------------------------------------------------------------------------
   // Copy
   // ---------------------------------------------------------------------------
-  var NAMES = ["Dawn", "Gary", "Priya", "Tom", "Shaz", "Kev", "Jo", "Linda", "Mo", "Bex", "Dev", "Pat", "Ellie", "Sunil", "Marge", "Craig", "Aisha", "Den"];
-  // Every note names what it wants in the choices' own words: ring, knock
-  // or shout (the choices are what you do, so the note and the pick match)
+  // The street. Whoever orders is somebody: always the same name, look and
+  // voice (hz: their blips), with one line about the app when you're on time
+  // and one when you aren't. A fan wears the scarf on cup final night.
+  var PEOPLE = {
+    Dawn:  { look: "curlers", hz: 330, app: "On the app you were a little car.", late: "It said you were outside. Twice." },
+    Bex:   { look: "baby", hz: 370, app: "It's asked me to rate you four times.", late: "The baby's had hers. And mine." },
+    Priya: { look: "headset", hz: 350, app: "It says you're here. It's right, for once.", late: "It said twelve minutes. Twelve what." },
+    Gary:  { look: "cap", hz: 165, app: "The app had you down as a bus.", late: "The app had you in the canal.", fan: true },
+    Linda: { look: "perm", hz: 300, app: "It asked how you were. I said punctual.", late: "The paint dried first." },
+    Marge: { look: "curlers", hz: 270, app: "It wanted a photo of your face. I said no.", late: "The map had you going round the park." },
+    Kev:   { look: "beanie", hz: 180, app: "All those fees. You must be loaded.", late: "Cold. Not your fault. Still cold.", fan: true },
+    Jo:    { look: "bun", hz: 340, app: "No contact, it said. So, hello.", late: "The app said sorry. It didn't sound it." },
+    Mo:    { look: "specs", hz: 175, app: "The app said ten past. It's ten past.", late: "I've been to work and back." },
+    Den:   { look: "tache", hz: 140, app: "I'd tip you. It takes it off you.", late: "It's been two minutes away for an hour.", fan: true },
+    Sunil: { look: "tache", hz: 190, app: "You're a real person. The app never said.", late: "The app's blaming you. I'm not." },
+    Shaz:  { look: "perm", hz: 320, app: "Ta. The app said you'd been.", late: "It's given me ten per cent off. Off what.", fan: true },
+    Tom:   { look: "beanie", hz: 200, app: "I watched you on the map. Lovely corners.", late: "Next door's came. They ordered after me." },
+    Ellie: { look: "bun", hz: 380, app: "You're top rider, it says. So's everyone.", late: "It sent you everywhere but here." },
+    Aisha: { look: "specs", hz: 310, app: "Eight quid in fees. You get two.", late: "Twelve minutes, it said. I can count." },
+    Pat:   { look: "perm", hz: 285, app: "Rate the handover, it says. It's a bag.", late: "I've had toast. And a nap." },
+    Dev:   { look: "headset", hz: 210, app: "Nine notifications. You still beat them.", late: "It says you're still in the shop." },
+    Craig: { look: "cap", hz: 155, app: "It says you're a four. Out of what.", late: "It kept updating the time. Not my tea.", fan: true }
+  };
+  // The notes. Every one names what it wants in the choices' own words, ring,
+  // knock or shout (the choices are what you do, so the note and the pick
+  // match), and has its own answer at the door (say) and, for each wrong pick,
+  // what came of it. At a "knock" door, wake is who comes if you ring or shout.
   var NOTES = {
-    bell: ["Ring the bell. I'm upstairs.", "Ring the bell. Loudly.", "Bell works. Ring it.", "Ring the bell. Ignore the dog."],
-    knock: ["Don't ring. Baby asleep. Knock.", "Bell's broken. Knock.", "Don't ring the bell. Knock.", "Knock. The dog goes mad at the bell.", "Don't ring. Night shift. Knock."],
-    shout: ["Bell's broken. Don't knock, the dog. Shout through the letterbox.", "Shout through the letterbox. I'm in the bath.", "Don't ring, don't knock. Shout through the letterbox."],
-    code: ["Gate code {code}.", "Code for the gate is {code}.", "Buzz in. Code {code}."],
-    photo: ["Leave it at the door. We're {no}.", "Leave it at the door. Photo please. {no}, not next door."],
-    back: ["{flat}. Round the back through the bins. {bk}", "{flat}. Round the back, past the bins. {bk}"]
+    bell: [
+      { by: "Dawn", t: "Ring the bell. I'm upstairs.", say: "The app said you were outside.", Knock: "You knock. They're upstairs.", Shout: "You shout. They're upstairs." },
+      { by: "Marge", t: "Ring the bell. Loudly.", say: "Pardon.", Knock: "You knock. Quietly.", Shout: "You shout. Next door shouts back." },
+      { by: "Craig", t: "Bell works. Ring it.", say: "See. Works.", Knock: "You knock. The bell was fine.", Shout: "You shout. The bell was fine." },
+      { by: "Gary", t: "Ring the bell. Ignore the dog.", say: "You looked at the dog.", Knock: "You knock. The dog barks.", Shout: "You shout. The dog joins in." },
+      { by: "Linda", t: "Don't knock. The paint's wet. Ring.", say: "You didn't touch it, did you.", Knock: "You knock. Now your hand's blue.", Shout: "You shout. The paint's still wet." },
+      { by: "Pat", t: "Don't shout. We've got neighbours. Ring.", say: "They've all had a look at you now.", Knock: "You knock. The neighbours hear it first.", Shout: "You shout. Every curtain moves." },
+      { by: "Sunil", t: "Ring the bell. It plays a tune.", say: "There's another verse.", Knock: "You knock. It isn't a tune.", Shout: "You shout. It isn't a tune." },
+      { by: "Dev", t: "Ring the bell. It's also a camera.", say: "You came out well.", Knock: "You knock. The camera sees everything.", Shout: "You shout at a camera." }
+    ],
+    knock: [
+      { by: "Bex", t: "Don't ring. Baby asleep. Knock.", say: "Still asleep. Don't breathe.", wake: "baby" },
+      { by: "Kev", t: "Bell's broken. Knock.", say: "It's been broken since March.", Ring: "Nothing. The bell's broken.", Shout: "You shout. Nobody comes." },
+      { by: "Jo", t: "Don't ring the bell. Knock.", say: "I don't like the bell.", wake: "said" },
+      { by: "Shaz", t: "Knock. The dog goes mad at the bell.", say: "Not a bark. Thank you.", wake: "dog" },
+      { by: "Mo", t: "Don't ring. Night shift. Knock.", say: "Is it tomorrow.", wake: "sleep" },
+      { by: "Tom", t: "Knock. That bell's next door's.", say: "They get everything, next door.", Ring: "You ring. Next door comes out.", Shout: "You shout. Next door tuts." },
+      { by: "Ellie", t: "Knock. Not like the police.", say: "That was like the police.", Ring: "You ring. Nobody comes.", Shout: "You shout. Now it's like the police." },
+      { by: "Priya", t: "Don't shout. I'm on a call. Knock.", say: "I'm on mute. Go on.", wake: "call" }
+    ],
+    shout: [
+      { by: "Gary", t: "Bell's broken. Don't knock, the dog. Shout through the letterbox.", say: "Everyone knows what I'm having now.", Ring: "Nothing. The bell's broken.", Knock: "You knock. The dog goes off." },
+      { by: "Craig", t: "Shout through the letterbox. I'm in the bath.", say: "I was in the bath.", Ring: "You ring. They're in the bath.", Knock: "You knock. They're in the bath." },
+      { by: "Jo", t: "Don't ring, don't knock. Shout through the letterbox.", say: "Good shout.", Ring: "You ring. Nobody comes.", Knock: "You knock. Nobody comes." },
+      { by: "Marge", t: "Shout through the letterbox. I'll know who it is.", say: "I didn't know who it was.", Ring: "You ring. It could be anyone.", Knock: "You knock. It could be anyone." },
+      { by: "Aisha", t: "The bell makes the cat sick. Shout.", say: "She was sick anyway.", Ring: "You ring. The cat's sick.", Knock: "You knock. The cat leaves." },
+      { by: "Kev", t: "Don't knock. The door's only leaning. Shout.", say: "Mind the door.", Ring: "You ring. The door moves.", Knock: "You knock. The door nearly goes." }
+    ],
+    code: [
+      { by: "Dev", code: "1234", t: "Gate code 1234. Don't tell anyone.", say: "We keep getting burgled." },
+      { by: "Tom", code: "4321", t: "Gate code 4321. We changed it.", say: "You can't be too careful." },
+      { by: "Sunil", code: "5050", t: "Buzz in. 5050. It works half the time.", say: "That was the good half." },
+      { by: "Ellie", code: "2580", t: "Code 2580. Straight down the middle.", say: "Everyone gets that one." },
+      { by: "Den", code: "1966", t: "Gate code 1966. We don't talk about since.", say: "What a year." },
+      { by: "Pat", code: "8008", t: "Code 8008. My son chose it.", say: "He's forty." },
+      { by: "Aisha", code: "3142", t: "Gate code 3142. It goes on after that.", say: "I teach maths." },
+      { by: "Shaz", code: "2468", t: "Code 2468. Who do we appreciate.", say: "Not the app." },
+      { by: "Mo", code: "1984", t: "Buzz in. 1984. It knows you're here.", say: "It's watching you leave as well." }
+    ],
+    photo: [
+      { by: "Priya", t: "Leave it at the door. We're {no}." },
+      { by: "Dawn", t: "Leave it at the door. Photo please. {no}, not next door." },
+      { by: "Tom", t: "Leave it at {no}. {other} will eat it." },
+      { by: "Ellie", t: "Leave it outside {no}. I'm not dressed." },
+      { by: "Linda", t: "Leave it at {no}. Get the door in. It's new." },
+      { by: "Jo", t: "Leave it at {no} and go. I'll wait." }
+    ],
+    back: [
+      { by: "Kev", bk: "Knock", t: "Round the back, through the bins. Knock.", say: "Sorry about the bins." },
+      { by: "Marge", bk: "Ring", t: "Round the back, past the bins. Ring.", say: "The app thinks this is a hedge." },
+      { by: "Den", bk: "Knock", t: "The front's just for show. Round the back. Knock.", say: "Nobody's used that door in years." },
+      { by: "Craig", bk: "Shout", t: "Round the back. Shout up. Third floor.", say: "That's a lot of stairs." },
+      { by: "Bex", bk: "Ring", t: "Round the back. Follow the smell. Ring.", say: "It's the bins. It isn't us." },
+      { by: "Shaz", bk: "Knock", t: "Round the back. Mind the trampoline. Knock.", say: "You found the trampoline." }
+    ]
   };
-  // what ringing or shouting at a "knock" door does, note by note (in NOTES.knock's order)
-  var KNOCK_WAKE = ["baby", null, "said", "dog", "sleep"];
-  var BACK_BK = { Ring: "Ring.", Knock: "Knock." };
-  // A wrong pick gets an answer to what you did, and says what the note said;
-  // a list goes note by note, in NOTES' order
-  var MISS = {
-    bell: {
-      Knock: ["You knock. They're upstairs. The note said ring.", "You knock. Quietly. The note said ring.",
-              "You knock. The bell was fine. The note said ring.", "You knock. The dog barks. The note said ring."],
-      Shout: ["You shout. They're upstairs. The note said ring.", "You shout. Next door shouts back. The note said ring.",
-              "You shout. The bell was fine. The note said ring.", "You shout. The dog joins in. The note said ring."]
-    },
-    shout: {
-      Ring: ["Nothing. The bell's broken. The note said shout.", "You ring. They're in the bath. The note said shout.", "You ring. Nobody comes. The note said shout."],
-      Knock: ["You knock. The dog goes off. The note said shout.", "You knock. They're in the bath. The note said shout.", "You knock. Nobody comes. The note said shout."]
-    },
-    knock: { Ring: "Nothing. The bell's broken. The note said knock.", Shout: "You shout. Nobody comes. The note said knock." },
-    back: { Ring: "You ring. Nobody comes. The note said knock.", Knock: "You knock. Nobody comes. The note said ring.", Shout: "You shout. Nobody comes. The note said {bk}." },
-    photo: "That's next door. The customer has a photo of next door."
-  };
+  // A stage starts this far into each shuffled pile of notes, so a note doesn't
+  // come back until the rest have been
+  var NOTE_STEP = { bell: 2, knock: 2, shout: 2, code: 2, photo: 2, back: 3 };
+  var ANSWER = { bell: "Ring", knock: "Knock", shout: "Shout" };
+  // Nobody comes, whichever you tried, where the note doesn't say why
+  var NOBODY = { Ring: "You ring. Nobody comes.", Knock: "You knock. Nobody comes.", Shout: "You shout. Nobody comes." };
+  var NEXT_DOOR = "That's next door. The customer has a photo of next door.";
   // Ringing or shouting where the note said knock: they come to the door,
   // they aren't pleased, and they say what the note said
   var WAKE = {
     baby: { word: "Baby: awake", lines: ["That's the baby up. It said knock.", "The note said knock. The note."] },
     dog: { word: "Dog: awake", lines: ["That's the dog off. It said knock.", "It said knock. The dog read it too."] },
     sleep: { word: "Woken", lines: ["I'm on nights. It said knock.", "That was my sleep. It said knock."] },
+    call: { word: "Call: joined", lines: ["Nine people heard that. It said knock.", "You're in the meeting now. It said knock."] },
     said: { word: "Note: ignored", lines: ["Knock, it said. It's on the note.", "I said knock. I wrote it down."] }
   };
   var LINES = {
-    onTime: ["The app said you were outside.", "Ta. The app said you'd been.", "It says here you're a {r}. You look like a {r2}.", "The app said ten past. It's ten past.", "Thanks. Sorry about the stairs.", "On the app you were a little car."],
-    late: ["The app said twelve minutes.", "The app had you in the canal.", "It said you were outside. Twice.", "Cold. Not your fault. Still cold.", "The map had you going round the park."],
-    soggy: ["Why is it wet.", "It's soup now. It wasn't soup."],
-    gate: ["That's not the code, you lemon.", "Wrong code. Try the right one."],
-    trap: ["The app always sends them to the front.", "Round the back, love. The app never knows."],
-    final: ["Did you see that goal.", "Quick. It's extra time."]
+    soggy: ["Why is it wet.", "It's soup now. It wasn't soup.", "I paid a rain fee. This is the rain.", "It's had a wash."],
+    gate: ["That's not the code, you lemon.", "Wrong code. Try the right one.", "Close. Close isn't open."],
+    trap: ["The app always sends them to the front.", "Round the back, love. The app never knows.", "Nobody lives at the front."],
+    final: ["Did you see that goal.", "Quick. It's extra time.", "What's the score. Don't tell me.", "We're all shouting. Not at you."]
+  };
+  // The app: on its banner, and what it says about the photo
+  var APP = {
+    outside: ["We've told {name} you're outside.", "{name} is watching you on the map. Wave.", "We've told {name} two minutes.", "We've shown {name} a little car."],
+    good: ["Great job. Your pay is unchanged.", "New badge: Reliable. It can't be exchanged for money.", "That was quick. It's now the minimum.",
+           "You're your own boss. Next order: accepted.", "Top rider on {street}. You're the only rider on {street}.", "Stay hydrated. Don't stop to do it.",
+           "We value your feedback. It's switched off."],
+    photo: ["Photo sent. They've seen it.", "Photo on file. You're in it.", "Photo sent. They've zoomed in.", "Photo sent. It's a nice door."],
+    photoLate: ["Photo sent. They're typing.", "Photo sent. They've seen the time."],
+    photoWet: ["Photo sent. You can see the puddle."]
   };
   var CHOICES = [
     { key: "ebike", label: "Rent an e-bike", detail: "A fifth faster everywhere. £5 a stage, from your pay.", cost: 500, every: true },
-    { key: "mudguards", label: "Mudguards", detail: "Puddles don't soak the food. £4.", cost: 400, from: 0 },
+    { key: "mudguards", label: "Mudguards", detail: "Puddles don't soak the food. £4.", cost: 400 },
     { key: "all", label: "Accept all orders", detail: "A third more orders, 15p more each. You weren't asked before either.", cost: 0 },
     { key: "bag", label: "Bigger bag", detail: "Carry four, not three. A tenth slower: it catches the wind.", cost: 0 },
     { key: "mount", label: "Phone mount", detail: "The way to your next stop is drawn on the map. £3.", cost: 300 },
@@ -165,9 +253,14 @@
     { key: "plus", label: "Rider Plus", detail: "Pay to be offered pickups nearer to you. £6 a stage.", cost: 600, every: true },
     { key: "meal", label: "Meal deal", detail: "You stop being hungry. Nothing else changes. £3.50.", cost: 350 }
   ];
+  // Between rushes, under what they paid and what you made: the fees each rush
+  // adds (in assign), and what you got of them
+  var SHARES = ["The app calls this a partnership.",
+                "The rain fee was £1.50 an order. Your share was 10p.",
+                "Friday cost them £1.99 an order. You got a thank you."];
   var RESULT_LINES = {
-    approved: "Rated {r}. The app has offered you more hours at the same rate.",
-    pending: "Shift complete. The app is deciding whether you were efficient enough to keep.",
+    approved: "The app has offered you more hours at the same rate.",
+    pending: "The app is deciding whether you were efficient enough to keep.",
     notApproved: ["Deactivated on Friday night. The app thanks you for your flexibility.", "Deactivated during the cup final. Nobody noticed. They were watching the cup final."],
     rejected: ["Deactivated at lunch. An automated email will explain. It won't.", "Deactivated in the rain. The weather bonus has been kept."]
   };
@@ -182,11 +275,24 @@
   var rider, route, orders, deals, dealAt, nextTag, nextDealT, lastDealT, pulledTold;
   var rating, earned, spent, fees, delivered, onTime, lateCount, cancelled, babies;
   var stageStats, owned, toasts, mapBubbles, fx, doorstep, taught, hints, prev, hudEls, briefed, ended, goalsAt, toldOutside;
+  var steers = false;   // whether you've steered yourself this shift, or only said where to go
+  var piles = {}, noteAt = {}, heard = {};   // the notes, how far into each pile, and what's been said at a door
   var pointerDown = null, autoT = 0, autoDoorT = 0, autoWrong = false;
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function money(p) { return (p < 0 ? "-£" : "£") + (Math.abs(p) / 100).toFixed(2); }
   function pick(list, r) { return list[Math.floor((r || Math.random)() * list.length)]; }
+  function shuffled(list, r) {
+    var a = list.slice();
+    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor((r || Math.random)() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  // Lines come off shuffled piles, so nobody says one again until the rest have been said
+  var decks = {};
+  function draw(key, list) {
+    if (!decks[key] || !decks[key].length) decks[key] = shuffled(list);
+    return decks[key].pop();
+  }
   function hhmm(min) { min = Math.floor(min); var h = Math.floor(min / 60) % 24, m = min % 60; return h + ":" + (m < 10 ? "0" : "") + m; }
   function now() { return stage.start + clock; }
   function opp(d) { return { L: "R", R: "L", U: "D", D: "U" }[d]; }
@@ -204,7 +310,14 @@
     // every stage's own stream, drawn now, so a choice never changes what a later stage deals
     var seeds = [0, 1, 2, 3].map(function () { return Math.floor(sh.random() * 4294967296); });
     STAGES.forEach(function (st, i) { st.seed = seeds[i]; });
+    // the notes, shuffled once for the shift. The first door gets the plainest there is.
+    var r = N.seeded(seeds[0] ^ 0x3c6ef372);
+    Object.keys(NOTES).forEach(function (k) { piles[k] = shuffled(NOTES[k], r); });
+    piles.bell.splice(piles.bell.indexOf(NOTES.bell[0]), 1);
+    piles.bell.unshift(NOTES.bell[0]);
+    heard = {};
     ended = false;
+    steers = false;
     if (!hudEls) buildHud();
     startStage();
   }
@@ -216,7 +329,8 @@
     carRng = N.seeded(stage.seed ^ 0x5bd1e995);
     TW.setStage({ puddles: !!stage.rain, oneway: !!stage.oneway, cars: !!stage.cars, precinct: !!stage.precinct });
     TW.edges.forEach(function (e) { e.cars.forEach(function (c, i) { c.wait = 1.5 + carRng() * 4 + i * 0.6; c.state = "parked"; c.t = 0; c.col = Math.floor(carRng() * 2); }); });
-    TW.plan({ precinct: owned.bell ? 1.5 : 2.2 });
+    dry = false;
+    TW.plan({ precinct: owned.bell ? 1.5 : 2.2, puddle: 0 });
     var start = TW.placeAt(73, TW.YS[2] - 6, false);
     rider = { e: start.e, s: start.s, dir: 0, facing: "D", v: 0, q: null, qLate: false, busy: null, last: null, lastS: 0,
               pedal: 0, stun: 0, wobble: 0, push: false, resumeDir: 0, resumeT: 0, skidT: 0, splashT: 0, idleT: 0 };
@@ -227,6 +341,7 @@
     mapBubbles = [];
     fx = [];
     doorstep = null;
+    held = null;
     prev = {};
     briefed = false;
     toldOutside = false;
@@ -260,16 +375,16 @@
     // a queue of orders, each with the gap before the next; a rider with
     // nothing on gets the next one early (faster riders get more orders)
     deals = [];
+    noteAt = {};
     var gapK = owned.all ? 0.75 : 1;
-    for (var i = 0; i < 40; i++) deals.push({ gap: (stage.gap[0] + rng() * (stage.gap[1] - stage.gap[0])) * gapK, d: makeDeal() });
-    // the shift's first door has the plainest note there is ("Ring the bell.
-    // I'm upstairs."), so the pointer's first lesson is the rule, not the reading
-    if (stageIdx === 0) { deals[0].d.type = "bell"; deals[0].d.note = 0; }
     // goals in the cup final: two bursts
     goalsAt = [];
     if (stage.goals) {
       [12 + rng() * 5, 25 + rng() * 5].forEach(function (g) { goalsAt.push({ t: g, ds: [makeDeal(), makeDeal()], done: false }); });
     }
+    // the shift's first door has the plainest note there is ("Ring the bell.
+    // I'm upstairs."), so the pointer's first lesson is the rule, not the reading
+    for (var i = 0; i < 40; i++) deals.push({ gap: (stage.gap[0] + rng() * (stage.gap[1] - stage.gap[0])) * gapK, d: makeDeal(stageIdx === 0 && i === 0 ? "bell" : null) });
     dealAt = 0;
     nextDealT = 0.8;
     lastDealT = -99;
@@ -296,24 +411,25 @@
       g.ds.forEach(function (d, i) { deal({ d: d, goal: i === 0 }); });
     });
   }
-  function makeDeal() {
+  function makeDeal(only) {
     var r = rng;
     var rests = TW.restaurants;
     var rA = r() < 0.36 ? rests[4] : rests[Math.floor(r() * 4)];
     var rB = r() < 0.36 ? rests[4] : rests[Math.floor(r() * 4)];
-    var type = weighted(stage.types, r);
-    var hs = r(), hs2 = r();
-    var d = {
-      restA: rA, restB: rB, type: type, houseR: hs, houseR2: hs2,
+    var type = only || weighted(stage.types, r);
+    return {
+      restA: rA, restB: rB, type: type, houseR: r(),
       brand: rA.dark || rB.dark ? pick(TW.DARK_BRANDS, r) : null,
-      name: pick(NAMES, r), note: Math.floor(r() * 10), look: Math.floor(r() * A.LOOKS.length),
+      note: nextNote(type),
       pay: 180 + Math.floor(r() * 90), fee: 249 + Math.floor(r() * 4) * 50, service: 160 + Math.floor(r() * 120),
       small: r() < 0.3 ? 150 : 0, prep: stage.prep[0] + r() * (stage.prep[1] - stage.prep[0]),
       shrinkAt: 0.25 + r() * 0.35, shrinkBy: 1 + Math.floor(r() * 3), shrink: r() < stage.shrink,
-      code: [r(), r(), r(), r()].map(function (x) { return Math.floor(x * 10); }), perm: r(), bk: r() < 0.5 ? "Ring" : "Knock",
-      first: r(), tip: r(), opt: r(), batch: r()
+      perm: r(), first: r(), tip: r(), opt: r(), batch: r()
     };
-    return d;
+  }
+  function nextNote(type) {
+    if (noteAt[type] == null) noteAt[type] = stageIdx * NOTE_STEP[type];
+    return piles[type][noteAt[type]++ % piles[type].length];
   }
 
   function stopOf(o) { return o.state === "assigned" ? o.rest.stop : (o.type === "back" && o.frontTried ? o.house.back : o.house.front); }
@@ -341,67 +457,66 @@
     });
     if (!pool.length) return null;
     var house = pool[Math.floor(deal.houseR * pool.length)];
-    var type = deal.type;
+    var type = deal.type, card = deal.note;
+    // nobody has two orders out at once: the next note along goes in instead
+    if (orders.some(function (q) { return q.name === card.by; })) {
+      card = piles[type].filter(function (n) { return !orders.some(function (q) { return q.name === n.by; }); })[0] || card;
+    }
+    var who = PEOPLE[card.by];
     var o = {
       id: nextTag++, rest: rest, house: house, type: type, state: "assigned", batched: !!batched,
-      brand: rest.dark ? deal.brand || pick(TW.DARK_BRANDS) : rest.name, name: deal.name, look: A.LOOKS[deal.look],
+      brand: rest.dark ? deal.brand || pick(TW.DARK_BRANDS) : rest.name,
+      card: card, name: card.by, wake: card.wake, look: stageIdx === 3 && who.fan ? "scarf" : who.look,
       pay: deal.pay + (owned.all ? 15 : 0) + (stage.rain ? 10 : 0),
       fees: deal.fee + deal.service + deal.small + (stage.rain ? 150 : 0) + (stageIdx === 2 ? 199 : 0) + (stageIdx === 3 ? 299 : 0),
       assignedAt: clock, readyAt: clock + (batched ? 1.0 : deal.prep * (rest.dark ? 0.75 : 1)),
       soggy: false, frontTried: false, deal: deal
     };
     // the note, and the doorstep's three choices
-    o.noteNo = deal.note % NOTES[type].length;
-    var tmpl = NOTES[type][o.noteNo];
-    if (type === "knock") o.wake = KNOCK_WAKE[o.noteNo];
-    if (type === "bell" || type === "knock" || type === "shout") {
-      o.options = rotate(["Ring", "Knock", "Shout"], Math.floor(deal.opt * 3));
-      o.answer = type === "bell" ? "Ring" : type === "knock" ? "Knock" : "Shout";
-    } else if (type === "back") {
-      o.options = rotate(["Ring", "Knock", "Shout"], Math.floor(deal.opt * 3));
-      o.answer = deal.bk;
-      tmpl = tmpl.replace("{flat}", flatName(house)).replace("{bk}", BACK_BK[deal.bk]);
-    } else if (type === "code") {
-      var c = deal.code.slice();
-      if (c[0] === c[1]) c[1] = (c[1] + 3) % 10;
-      if (c[2] === c[3]) c[3] = (c[3] + 7) % 10;
-      var real = c.join("");
-      var swapA = [c[1], c[0], c[2], c[3]].join(""), swapB = [c[0], c[1], c[3], c[2]].join(""), swapC = [c[0], c[2], c[1], c[3]].join("");
-      var opts = [real, swapA, swapB, swapC].filter(function (v, i, a) { return a.indexOf(v) === i; }).slice(0, 3);
-      o.options = rotate(opts, Math.floor(deal.perm * opts.length));
-      o.answer = real;
-      tmpl = tmpl.replace("{code}", real);
+    o.note = card.t;
+    o.answer = ANSWER[type] || card.bk || card.code;
+    if (type === "code") {
+      o.options = rotate([card.code].concat(nearMisses(card.code, deal.opt)), Math.floor(deal.perm * 3));
     } else if (type === "photo") {
-      var base = house.no;
-      var nums = [String(base), base + "A", base + "B"];
-      o.options = nums;
-      o.answer = nums[1 + Math.floor(deal.perm * 2)];
-      tmpl = tmpl.replace("{no}", o.answer);
+      // three doors in a row; a house's own is the A or the B, a flat's is on its door
+      var flat = house.kind === "flat", n = flat ? house.flatNo + 1 : house.no;
+      o.options = flat ? [n + "A", n + "B", n + "C"] : [String(n), n + "A", n + "B"];
+      o.answer = flat ? doorNo(house) : o.options[1 + Math.floor(deal.perm * 2)];
+      var other = o.options.filter(function (x) { return x !== o.answer; })[Math.floor(deal.opt * 2)];
+      o.note = o.note.replace("{no}", o.answer).replace("{other}", other);
+    } else {
+      o.options = rotate(["Ring", "Knock", "Shout"], Math.floor(deal.opt * 3));
     }
-    o.note = tmpl;
-    // a baby on the note means a baby on the hip; no baby, no baby
-    if (/[Bb]aby/.test(tmpl)) o.look = "baby";
-    else if (o.look === "baby") o.look = "curlers";
     // the promise: how long a decent ride would take, times the app's optimism
     var est = travel(riderPlace(), rest.stop) + Math.max(0, o.readyAt - clock) * 0.6 + travel(rest.stop, realStop(Object.assign({}, o, { state: "bag" }))) + 1.5;
     var queued = orders.filter(function (q) { return q.state === "assigned" || q.state === "bag"; }).length;
     o.due = now() + Math.round(est * stage.k + stage.slack + queued * 2);
     o.promised = o.due;
     o.shrinkAt = clock + (o.due - now()) * deal.shrinkAt;
-    o.willShrink = deal.shrink;
+    o.willShrink = deal.shrink && !intro();   // not while the first door is being taught
     orders.push(o);
     return o;
   }
   function rotate(a, n) { return a.slice(n).concat(a.slice(0, n)); }
-  function flatName(hs) { return "Flat " + (hs.flatNo + 1) + (hs.block === "court" ? "B" : "A"); }
-  function where(hs) { return hs.kind === "flat" ? flatName(hs) + ", " + hs.street : hs.no + " " + hs.street; }
+  // Two codes you could take for it: two of its digits the wrong way round
+  function nearMisses(code, r) {
+    var out = [];
+    ["1023", "0132", "0213"].forEach(function (order) {
+      var v = order.split("").map(function (i) { return code.charAt(+i); }).join("");
+      if (v !== code && out.indexOf(v) < 0) out.push(v);
+    });
+    return rotate(out, Math.floor(r * out.length)).slice(0, 2);
+  }
+  // What's on the door: a house's number, or a flat's
+  function doorNo(hs) { return hs.kind === "flat" ? (hs.flatNo + 1) + (hs.block === "court" ? "B" : "A") : String(hs.no); }
+  function where(hs) { return (hs.kind === "flat" ? "Flat " + doorNo(hs) + ", " : hs.no + " ") + hs.street; }
 
   function deal(d) {
     var o = assign(d.d);
     if (!o) return;
     sfx("ping");
     if (d.goal) {
-      shell.callout("Goal", { tilt: -4 });
+      stamp("Goal", { tilt: -4 });
       sfx("crowd");
       banner("Goal. Everyone has ordered chips.");
     } else {
@@ -440,10 +555,24 @@
     var b = L.banner, d = doorBox();
     return b.y < d.y + d.h && b.y + b.h > d.y;
   }
-  function say(x, y, line, who) {
+  function say(x, y, line, who, secs) {
     mapBubbles = mapBubbles.filter(function (b) { return b.who !== who; });
-    mapBubbles.push({ x: x, y: y, text: line, t: 0, who: who || "x" });
+    mapBubbles.push({ x: x, y: y, text: line, t: 0, who: who || "x", secs: secs || 2.4 });
   }
+  // How long a line takes to read, the once
+  function readTime(text) { return 0.8 + text.length * 0.05; }
+  // Out loud: a blip a syllable, at their own pitch, with a bit of a tune.
+  // Returns how long it takes.
+  var SYLLABLE = 0.085;
+  function talk(hz, text, delay) {
+    var n = syllables(text);
+    for (var i = 0; i < n; i++) {
+      var f = hz * (1 + 0.12 * Math.sin(i * 1.7 + text.length) - (i === n - 1 ? 0.14 : 0));
+      shell.sound.tone(f, SYLLABLE * 0.8, { type: hz < 240 ? "sawtooth" : "square", vol: hz < 240 ? 0.034 : 0.026, delay: (delay || 0) + i * SYLLABLE });
+    }
+    return n * SYLLABLE;
+  }
+  function syllables(text) { return Math.min(14, (text.match(/[aeiouy]+/gi) || []).length); }
 
   // ---------------------------------------------------------------------------
   // Riding: along the streets, junction to junction
@@ -484,7 +613,7 @@
 
   function queue(d, fromRoute) {
     if (!d) return;
-    if (!fromRoute) route = null;
+    if (!fromRoute) { route = null; steers = true; }
     if (rider.busy) {
       // a press away from a pickup that's still being made: leave it
       if (rider.busy.kind === "rest") leaveStop();
@@ -593,9 +722,9 @@
   }
   function bestDirHere() {
     var e = TW.edges[rider.e], t = route.to;
-    var costA = rider.s + TW.costFrom(e.a, t), costB = (e.len - rider.s) + TW.costFrom(e.b, t);
+    var costA = TW.stretch(e, rider.s, 0) + TW.costFrom(e.a, t), costB = TW.stretch(e, rider.s, e.len) + TW.costFrom(e.b, t);
     if (t.e === rider.e) {
-      var direct = Math.abs(t.s - rider.s);
+      var direct = TW.stretch(e, rider.s, t.s);
       if (direct <= Math.min(costA, costB)) return t.s >= rider.s ? 1 : -1;
     }
     if (rider.s < 0.01) costA = Infinity; else if (rider.s > e.len - 0.01) costB = Infinity;
@@ -606,13 +735,8 @@
     var t = route.to, adj = TW.nodes[node].adj, best = null, bestC = Infinity;
     Object.keys(adj).forEach(function (d) {
       var e = TW.edges[adj[d]];
-      var fwd = e.a === node;
-      var other = fwd ? e.b : e.a;
-      var c;
-      if (e.id === t.e) {
-        var s = fwd ? t.s : e.len - t.s;
-        c = s * TW.edgeCost(e, fwd) / e.len;
-      } else c = TW.edgeCost(e, fwd) + TW.costFrom(other, t);
+      var fwd = e.a === node, from = fwd ? 0 : e.len;
+      var c = e.id === t.e ? TW.stretch(e, from, t.s) : TW.stretch(e, from, e.len - from) + TW.costFrom(fwd ? e.b : e.a, t);
       if (c < bestC - 0.001) { bestC = c; best = d; }
     });
     return best;
@@ -626,7 +750,8 @@
     if (rider.stun > 0) { rider.stun -= dt; rider.wobble = Math.sin(rider.stun * 30) * 0.2 * (shell.reduceMotion ? 0 : 1); return; }
     rider.wobble = 0;
     if (rider.busy) return;
-    if (rider.resumeT > 0) {
+    // steering yourself, you ride on by yourself, once you can see where
+    if (rider.resumeT > 0 && !doorstep) {
       rider.resumeT -= dt;
       if (rider.resumeT <= 0 && rider.dir === 0 && rider.resumeDir && !route) {
         var e0 = TW.edges[rider.e];
@@ -697,6 +822,14 @@
     }
   }
 
+  // With dry food in the bag, the way you're taken goes round a puddle when
+  // that's not far; steering yourself, you go where you like
+  var DETOUR = 23, dry = false;   // a block
+  function keepDry() {
+    var want = !!stage.rain && !owned.mudguards && orders.some(function (o) { return o.state === "bag" && !o.soggy; });
+    if (want !== dry) { dry = want; TW.plan({ puddle: dry ? DETOUR : 0 }); }
+  }
+
   function doored(cr) {
     rider.stun = 0.9;
     rider.v = 0;
@@ -706,6 +839,7 @@
     if (!shell.reduceMotion) shake(0.25);
     var p = TW.point(TW.edges[rider.e], cr.s);
     say(p.x, p.y, "Sorry, didn't see you.", "car");
+    talk(225, "Sorry, didn't see you.", 0.25);
   }
   function splash() {
     if (rider.splashT > 0) return;
@@ -719,12 +853,29 @@
     if (any) rare("soggy", "Soggy");
   }
 
-  // Callouts that aren't news every time: once in a while
+  // Stamps. In town they land on its top edge. At a door they land on the card,
+  // never on the note: on the door that didn't open, or on the paper under what
+  // they say. News that isn't about the door waits until you've done with it.
+  var held = null, HOLD = 4;
+  function stamp(text, o) {
+    o = o || {};
+    if (doorstep && !o.on) { held = { text: text, o: o, t: 0 }; return; }
+    var b = o.on, big = L && L.big > 1.15;
+    if (b) shell.placeCallouts({ top: b.y + b.h / 2 - (big ? 25 : 20), left: b.x, right: W - b.x - b.w });
+    else placeStamps();
+    shell.callout(text, { tilt: o.tilt != null ? o.tilt : (Math.random() - 0.5) * 8, sound: o.sound });
+  }
+  // the town's top edge, clear of the phone's numbers and of the banner
+  function placeStamps() {
+    var col = L.mode === "col";
+    shell.placeCallouts({ top: L.mapY + 4, left: col ? L.mapX : 0, right: col ? W - L.panel.x : 0 });
+  }
+  // Stamps that aren't news every time: once in a while
   var rareAt = {};
-  function rare(key, text, gap) {
+  function rare(key, text, gap, on) {
     if (rareAt[key] != null && clock - rareAt[key] < (gap || 6) && rareAt.stage === stageIdx) return;
     rareAt[key] = clock; rareAt.stage = stageIdx;
-    shell.callout(text, { tilt: (Math.random() - 0.5) * 8 });
+    stamp(text, { on: on });
   }
 
   // ---------------------------------------------------------------------------
@@ -753,8 +904,10 @@
       // the app's pin is at the front. The note isn't.
       o.frontTried = true;
       rider.busy = { kind: "trap", stop: st, t: 0 };
-      say(st.x, st.y - 3, pick(LINES.trap), "door");
+      var line = draw("trap", LINES.trap);
+      say(st.x, st.y - 3, line, "door", readTime(line));
       sfx("nope");
+      talk(PEOPLE[o.name].hz, line, 0.3);
       toast("The app's pin is at the front. The note says round the back.");
       return;
     }
@@ -811,11 +964,13 @@
   // ---------------------------------------------------------------------------
   // The doorstep: the note at the top, the choices under it. Match the note:
   // pick the one it asks for (tap or click it, 1 to 3, or the arrows and
-  // Space). A wrong pick is crossed out and answered; a right one opens the door.
+  // Space). A wrong pick is crossed out and answered; a right one opens the
+  // door, and once they've come to it you can ride off, or tap the card, and
+  // it gets out of the way. What they were saying carries on at their door.
   // ---------------------------------------------------------------------------
   function startDoor(o, st) {
     doorstep = { o: o, st: st, opts: o.options, focus: 0, marks: {}, arrowed: false,
-                 t: 0, done: false, doneT: 0, wrongs: 0, line: null, miss: null, shout: false, awake: false };
+                 t: 0, done: false, doneT: 0, until: DONE_T, opened: false, wrongs: 0, line: null, miss: null, shout: false, awake: false, at: null };
     // the pointer rings the right one on the first door, and after a mistake (three times a round)
     doorstep.ring = !taught.match || (hintNext && !N.flags.clip);
     hintNext = false;
@@ -823,8 +978,13 @@
     sfx("brake");
   }
   var hintNext = false;
-  var DONE_T = 2.3;    // how long the opened door stays up (the pick's tick is the first half second)
-  var TICK_T = 0.45;
+  var DONE_T = 2.4;    // how long the opened door stays up (the pick's tick is the first half second)
+  var TICK_T = 0.45, FADE_T = 0.25;
+  // Done with: once the door's been seen open, the card goes
+  function dismiss() {
+    var d = doorstep;
+    if (d && d.done) d.until = Math.min(d.until, Math.max(d.doneT, TICK_T + 0.45) + FADE_T);
+  }
   function updateDoor(dt) {
     var d = doorstep;
     if (!d) { finishStop(); return; }
@@ -862,26 +1022,42 @@
       d.awake = o.wake === "baby";
       if (d.awake) babies++;
       rate(-0.05);
-      deliver(o, "woke");
+      if (!ended) deliver(o, "woke");
       return;
     }
     if (o.type === "code") {
       sfx("buzzWrong");
-      d.miss = "Buzz. “" + pick(LINES.gate) + "”";
-      rare("gate", "Gate: shut", 2);
+      var gate = draw("gate", LINES.gate);
+      d.miss = "Buzz. “" + gate + "”";
+      talk(PEOPLE[o.name].hz, gate, 0.4);
+      rare("gate", "Gate: shut", 2, onDoor(i));
       return;
     }
     if (o.type === "photo") {
       sfx("shutter");
       rate(-0.04);
-      d.miss = MISS.photo;
-      rare("photo", "Wrong door", 2);
+      if (ended) return;
+      d.miss = NEXT_DOOR;
+      rare("photo", "Wrong door", 2, onDoor(i));
       return;
     }
     sfx(shown === "Ring" ? "bell" : shown === "Knock" ? "knock" : "shout");
-    var miss = MISS[o.type][shown];
-    d.miss = (typeof miss === "string" ? miss : miss[o.noteNo]).replace("{bk}", o.answer === "Ring" ? "ring" : "knock");
-    rare("noanswer", "No answer", 2);
+    d.miss = (o.card[shown] || NOBODY[shown]) + " The note said " + o.answer.toLowerCase() + ".";
+    rare("noanswer", "No answer", 2, onDoor(i));
+  }
+  // Where a stamp goes on the card, in the screen's own pixels: on the door
+  // that didn't open (for a photo, the one you took), or, once they've come
+  // to it, on the paper under what they say
+  function onCard(r) {
+    var at = doorstep && doorstep.at;
+    return at ? { x: at.x + r.x * at.k, y: at.y + r.y * at.k, w: r.w * at.k, h: r.h * at.k } : null;
+  }
+  function onDoor(i) {
+    var lay = doorstep.at && doorstep.at.lay;
+    if (!lay) return null;
+    if (lay.door) return onCard({ x: lay.door.x - 6, y: lay.door.y, w: lay.door.w + 12, h: lay.door.h * 0.85 });
+    var t = lay.tiles[i];
+    return onCard({ x: t.x - 10, y: t.y + t.h * 0.62, w: t.w + 20, h: t.h * 0.36 });
   }
   // On keys the choice the arrows are on only lights once you've used them,
   // so a lit one never reads as the answer; Space before then lights it
@@ -920,11 +1096,9 @@
     finishStop();
     o.state = "done";
     var late = Math.max(0, Math.ceil(now() - o.due));
-    var lines = late > 0 ? LINES.late : stageIdx === 3 && o.deal.tip < 0.4 ? LINES.final : LINES.onTime;
-    var line = pick(lines).replace("{r2}", Math.max(1, rating - 0.3).toFixed(1)).replace("{r}", rating.toFixed(1));
-    if (how === "woke") line = pick(WAKE[o.wake].lines);
-    else if (o.soggy) line = pick(LINES.soggy);
-    d.line = line;
+    if (o.type === "photo") d.says = draw(o.soggy ? "photoWet" : late > 0 ? "photoLate" : "photo", o.soggy ? APP.photoWet : late > 0 ? APP.photoLate : APP.photo);
+    else d.line = how === "woke" ? draw("wake-" + o.wake, WAKE[o.wake].lines) : o.soggy ? draw("soggy", LINES.soggy) : late > 0 ? PEOPLE[o.name].late :
+      stageIdx === 3 && o.deal.tip < 0.4 ? draw("final", LINES.final) : onTimeLine(o);
     d.shout = late > 0 || how === "woke" || o.soggy;
     var r0 = rating;
     delivered++; stageStats.delivered++;
@@ -942,31 +1116,58 @@
     if (how === "ok") taught.match = true;
     // what it did, said on the doorstep where you're looking (the woken
     // already cost rating before this, so count from before the pick)
-    var before = how === "woke" ? r0 + 0.05 : r0;
-    var good = how !== "woke" && !late && !o.soggy;
-    d.result = { ok: good, text: (how === "woke" ? WAKE[o.wake].word : late > 0 ? late + " min late" : o.soggy ? "Soggy" : "On time") +
-                 ". Rating " + (rating >= before ? "up" : "down") + " to " + rating.toFixed(2) };
+    var before = how === "woke" ? r0 + 0.05 : r0, up = rating >= before;
+    d.result = { ok: up, text: (how === "woke" ? WAKE[o.wake].word : late > 0 ? late + " min late" : o.soggy ? "On time, but soggy" : "On time") +
+                 ". Rating " + (up ? "up" : "down") + " to " + rating.toFixed(2) };
     tell("rating", "Deactivated under 4.40");
-    // the stamp
-    var word = how === "woke" ? WAKE[o.wake].word : o.type === "photo" ? "Left at door" : o.soggy ? "Soggy" : late > 0 ? "Late" : o.type === "code" ? "Gate: open" : "Delivered";
-    shell.callout(word, { tilt: (Math.random() - 0.5) * 9, sound: false });
-    sfx(late > 0 || how === "woke" ? "low" : "coin");
+    // the stamp, for when the door's open
+    d.word = how === "woke" ? WAKE[o.wake].word : o.type === "photo" ? "Left at door" : o.soggy ? "Soggy" : late > 0 ? "Late" : o.type === "code" ? "Gate: open" : "Delivered";
+    d.good = late <= 0 && how !== "woke";
+    if (ended) return;
     // the app has something to say about it
     var tip = o.deal.tip;
-    if (tip < 0.22) banner(o.name + " tipped 0p. Say thanks.");
-    else if (tip < 0.32) { banner(o.name + " tipped £1. Your pay has been adjusted by -£1. Tip included."); }
+    if (tip < 0.16) banner(o.name + " tipped 0p. Say thanks.");
+    else if (tip < 0.26) banner(o.name + " tipped £1. Your pay has been adjusted by -£1. Tip included.");
     else if (late > 0) toast("You were " + late + " minute" + (late > 1 ? "s" : "") + " late. The customer has been told it was you.");
-    else if (tip < 0.5) toast("Delivered. The customer paid " + money(o.fees) + " in fees. You earned " + money(o.pay) + ".");
-    else if (tip < 0.62) banner("Great job. Your pay is unchanged.");
+    else if (d.good && tip < 0.52) banner(draw("good", APP.good).split("{street}").join(o.house.street));
+    else toast("Delivered. The customer paid " + money(o.fees) + " in fees. You earned " + money(o.pay) + ".");
     paintHud();
+  }
+  // On time: their note's own answer, or their line about the app, whichever
+  // you haven't heard this shift. The first door says what the game's about.
+  function onTimeLine(o) {
+    var a = o.card.say, b = PEOPLE[o.name].app, ha = heard[a] || 0, hb = heard[b] || 0;
+    var line = !taught.door || ha < hb || (ha === hb && o.deal.tip < 0.6) ? a : b;
+    heard[line] = (heard[line] || 0) + 1;
+    return line;
+  }
+  // The door opens: they come to it and say their line, and the stamp lands
+  function openDoor(d) {
+    d.opened = true;
+    sfx(d.good ? "coin" : "low");
+    if (d.line) d.talk = talk(PEOPLE[d.o.name].hz, d.line, 0.15);
+    var lay = d.at && d.at.lay;
+    if (d.word && !ended) stamp(d.word, { tilt: (Math.random() - 0.5) * 9, sound: false, on: lay ? onCard(lay.paper) : null });
+  }
+  // The card goes, and whatever they've still got to say they say from the door
+  function shutDoor(d) {
+    doorstep = null;
+    shell.placeCallouts({ top: -200 });   // its stamp goes with it
+    var left = d.line ? readTime(d.line) - (d.doneT - TICK_T) : 0;
+    if (left > 0.5 && !ended) say(d.st.x, d.st.y - (d.st.side === "N" ? 3 : 0), d.line, "door", Math.max(1, left));
   }
 
   function deactivate() {
     if (ended) return;
     ended = true;
     paintHud();
-    banner("Your account is under review. This decision was made automatically.");
-    shell.callout("Account: under review", { tilt: -5 });
+    // the app says so now, over whatever it was going to say, with the town in view
+    var said = "Your account is under review. This decision was made automatically.";
+    toast(said);
+    banners = []; bannerNow = { text: said, t: 0 };
+    doorstep = null;
+    held = null;
+    stamp("Account: under review", { tilt: -5, on: { x: L.mapX, y: L.mapY + 20 * L.S, w: 100 * L.S, h: 40 * L.S } });
     sfx("low");
     endRound(false);
   }
@@ -1007,10 +1208,11 @@
       }
       if (o.state === "bag" && !toldOutside && clock - o.pickedAt > 1.2 && clock - o.pickedAt < 2) {
         toldOutside = true;
-        banner("We've told " + o.name + " you're outside.");
+        banner(APP.outside[stageIdx].replace("{name}", o.name));
       }
     });
     if (ended) return;
+    keepDry();
     updateStop(dt);
     moveRider(dt);
     if (rider.splashT > 0) rider.splashT -= dt;
@@ -1032,13 +1234,22 @@
     toasts.forEach(function (t) { t.t += dt; });
     animateBanner(dt);
     mapBubbles.forEach(function (b) { b.t += dt; });
-    mapBubbles = mapBubbles.filter(function (b) { return b.t < 2.4; });
+    mapBubbles = mapBubbles.filter(function (b) { return b.t < b.secs; });
     fx.forEach(function (f) { f.t += dt; });
     fx = fx.filter(function (f) { return f.t < 0.9; });
     if (shakeT > 0) shakeT -= dt;
-    if (doorstep && doorstep.done) {
-      doorstep.doneT += dt;
-      if (doorstep.doneT > DONE_T) doorstep = null;
+    var d = doorstep;
+    if (d && d.done) {
+      d.doneT += dt;
+      if (!d.opened && d.doneT > TICK_T) openDoor(d);
+      // you've set off: the town's what you need to see
+      if ((rider.dir || route) && !N.flags.autopilot) dismiss();
+      if (d.doneT > d.until) shutDoor(d);
+    }
+    if (held) {
+      held.t += dt;
+      if (held.t > HOLD) held = null;
+      else if (!doorstep) { var h = held; held = null; stamp(h.text, h.o); }
     }
   }
 
@@ -1060,8 +1271,10 @@
     // else, ride to the highlighted order. 1 to 4: at a door, pick that
     // choice; anywhere else, ride to that order on the phone.
     if (input.action && !prev.action) {
+      var f = focusOrder();
       if (atDoor) press();
-      else { var f = focusOrder(); if (f && !(doorstep && doorstep.o === f)) routeToOrder(f); }
+      else if (f && !(doorstep && doorstep.o === f)) routeToOrder(f);
+      else dismiss();
     }
     prev.action = input.action;
     ["o1", "o2", "o3", "o4"].forEach(function (k, i) {
@@ -1090,22 +1303,15 @@
     if (stageIdx >= STAGES.length - 1) { endRound(true); return; }
     var share = stageStats.delivered ? stageStats.onTime / stageStats.delivered : 0;
     var stamp = !stageStats.delivered ? "Rejected" : share >= 0.85 && rating >= stageStats.rating0 ? "Approved" : share >= 0.6 ? "Pending review" : "Not approved";
-    var lines = [
-      "Customers paid " + money(stageStats.fees) + " in fees. You made " + money(stageStats.earned) + ". The app calls this a partnership.",
-      "The app made " + money(stageStats.fees) + ". You made " + money(stageStats.earned) + ". It thanks you for your flexibility.",
-      "Customers paid " + money(stageStats.fees) + " in fees. You made " + money(stageStats.earned) + ". Some of that was weather."
-    ];
     var offer = offers();
     var nextName = STAGES[stageIdx + 1].name.toLowerCase();
     shell.interlude({
       stamp: stamp,
       heading: stage.name + ": they paid " + money(stageStats.fees) + ". You made " + money(stageStats.earned) + ".",
-      line: lines[stageIdx % lines.length],
-      stats: [
-        { label: "On time", value: stageStats.onTime + " of " + stageStats.delivered },
-        { label: "Earned", value: money(stageStats.earned) },
-        { label: "Rating", value: rating.toFixed(2) }
-      ],
+      line: SHARES[stageIdx],
+      stats: [{ label: "On time", value: stageStats.onTime + " of " + stageStats.delivered }]
+        .concat(stageIdx ? [{ label: "Earned so far", value: money(earned) }] : [])
+        .concat([{ label: "Rating", value: rating.toFixed(2) }]),
       ask: "Before " + (stageIdx === 2 ? "the " : "") + nextName + ", the app suggests:",
       choices: offer.map(function (c) { return { label: c.label, detail: c.detail }; })
     }).then(function (i) {
@@ -1123,6 +1329,7 @@
       if (owned[c.key]) return false;
       if (c.from != null && stageIdx < c.from) return false;
       if (c.key === "bell" && stageIdx !== 2) return false;
+      if (c.key === "mudguards" && stageIdx !== 0) return false;   // the rain's been
       return true;
     });
     var out = [];
@@ -1139,7 +1346,7 @@
     var rung, line;
     var r2 = rating.toFixed(2);
     if (complete) {
-      if (+r2 >= APPROVE.rating && delivered >= APPROVE.delivered) { rung = 1; line = RESULT_LINES.approved.replace("{r}", r2); }
+      if (+r2 >= APPROVE.rating && delivered >= APPROVE.delivered) { rung = 1; line = RESULT_LINES.approved; }
       else {
         rung = 2;
         line = RESULT_LINES.pending;
@@ -1150,7 +1357,7 @@
     else { rung = 4; line = RESULT_LINES.rejected[stageIdx]; }
     var stamp = ["Approved", "Pending review", "Not approved", "Rejected"][rung - 1];
     // the best is what you took home: the app's upgrades came out of it
-    if (spent > 0) line += " Upgrades cost you " + money(spent) + ", out of your pay and out of your best.";
+    if (spent > 0) line += " You also paid the app " + money(spent) + " to work here. It's already been taken.";
     var rec = shell.record(earned);
     var stats = [
       { label: "Delivered", value: String(delivered) + (lateCount ? " (" + lateCount + " late)" : "") },
@@ -1290,7 +1497,7 @@
   }
   function paintHud() {
     if (!hudEls || !stage) return;
-    hudEls.stage.textContent = stage.name;
+    hudEls.stage.textContent = W < 440 && stage.short || stage.name;
     hudEls.done.textContent = String(delivered);
     hudEls.rating.textContent = rating.toFixed(2);
     hudEls.rating.style.color = rating < 4.65 ? T.red : "";
@@ -1301,7 +1508,11 @@
   // ---------------------------------------------------------------------------
   function layout() {
     var top = W < 440 ? 46 : 52, pad = 8;
-    var o = { top: top, bannerH: 46 };
+    // words grow with the screen: 1 on a phone and in the page, up to a third
+    // bigger on one read at arm's length (an iPad filling its window, a laptop
+    // gone full screen)
+    var big = clamp(Math.min(W / 620, H / 560), 1, 1.35);
+    var o = { top: top, big: big, bannerH: Math.round(46 * big) };
     // a column beside the town on a wide screen, the phone under it on a tall one
     var colW = clamp(W * 0.3, 200, 224);
     var sCol = Math.min((W - colW - pad * 3) / 100, (H - top - pad) / 80);
@@ -1311,8 +1522,10 @@
       // the banner goes in the black above the town when there's room for it;
       // a town a tenth smaller at most makes the room (an iPad on its side)
       var need = o.bannerH + 6, sRoom = (H - top - pad - need) / 80;
-      if (H - top - pad - 80 * sCol < need && sRoom >= sCol * 0.9) sCol = sRoom;
+      if (H - top - pad - 80 * sCol < need && sRoom >= sCol * 0.88) sCol = sRoom;
       o.S = sCol;
+      // the phone takes what width the town leaves, as far as its words need
+      colW = clamp(W - 100 * sCol - pad * 3, colW, 240 * big);
       var used = 100 * sCol + colW + pad;
       var x0 = Math.max(pad, (W - used) / 2);
       var free = H - top - pad - 80 * sCol;
@@ -1320,19 +1533,25 @@
       o.mapX = x0;
       o.mapY = top + (o.bannerIn ? Math.max(need, free / 2 + o.bannerH / 2) : free / 2);
       if (o.mapY + 80 * sCol > H - pad) o.mapY = H - pad - 80 * sCol;
-      o.panel = { x: x0 + 100 * sCol + pad, y: top, w: colW, h: H - top - pad };
+      o.panel = { x: x0 + 100 * sCol + pad, y: top, w: colW, h: H - top - pad, k: big };
       // with no room, it goes over the town's bottom edge, clear of the pins
       // (they stand up from their street) and the top street's pointer
       o.banner = o.bannerIn ? { x: o.mapX + 6, y: o.mapY - o.bannerH - 4, w: 100 * sCol - 12, h: o.bannerH } :
         { x: o.mapX + 10, y: o.mapY + 80 * sCol - o.bannerH - 6, w: 100 * sCol - 20, h: o.bannerH };
     } else {
+      // the top street's pins stand clear of the pause button's reach (43 down)
+      top = Math.max(top, 43 + 12.5 * 2.2 - (TW.YS[0] + TW.RW * 0.2) * sBot);
+      sBot = Math.min(sBot, (H - top - 96 - pad * 2) / 80);
       o.mode = "bot"; o.S = sBot;
       o.mapX = (W - 100 * sBot) / 2; o.mapY = top;
       var under = H - top - 80 * sBot - pad * 2;
       // a tall phone has room for the banner between the town and the phone
       o.bannerIn = under >= 96 + o.bannerH + 6;
       var py = top + 80 * sBot + pad + (o.bannerIn ? o.bannerH + 6 : 0);
-      o.panel = { x: pad, y: py, w: W - pad * 2, h: H - py - pad };
+      o.panel = { x: pad, y: py, w: W - pad * 2, h: H - py - pad, k: 1 };
+      // an upright iPad: the note beside the orders, and all of it bigger, with
+      // three orders still in view
+      if (W >= 640) o.panel.k = clamp(o.panel.h / 278, 1, big);
       o.banner = o.bannerIn ? { x: pad, y: top + 80 * sBot + pad, w: W - pad * 2, h: o.bannerH } :
         { x: o.mapX + 8, y: o.mapY + 80 * sBot - o.bannerH - 4, w: 100 * sBot - 16, h: o.bannerH };
     }
@@ -1346,16 +1565,16 @@
     L = layout();
     townKey = "";
     if (shell) {
-      // stamps land on the town's top edge, clear of the phone's numbers and
-      // of the banner (never at the top of the town)
-      var right = L.mode === "col" ? W - L.panel.x : 0;
-      shell.placeCallouts({ top: L.mapY + 4, left: L.mode === "col" ? L.mapX : 0, right: right });
-      // the stage's notice goes over the phone, not the town
-      if (L.mode === "col") {
-        root.style.setProperty("--leave-brief-x", Math.round(L.panel.x + L.panel.w / 2) + "px");
-        root.style.setProperty("--leave-brief-w", Math.round(L.panel.w - 8) + "px");
+      placeStamps();
+      // the stage's notice goes over the phone, not the town; on an upright
+      // iPad over its orders, so the customer's note can be read beside it
+      var P = L.panel, wide = panelWide(P);
+      if (L.mode === "col" || wide) {
+        var bw = wide ? P.w / 2 - 6 * P.k : P.w - 8;
+        root.style.setProperty("--leave-brief-x", Math.round(P.x + P.w - 4 - bw / 2) + "px");
+        root.style.setProperty("--leave-brief-w", Math.round(bw) + "px");
         root.style.setProperty("--leave-brief-top", "auto");
-        root.style.setProperty("--leave-brief-bottom", Math.round(H - L.panel.y - L.panel.h + 4) + "px");
+        root.style.setProperty("--leave-brief-bottom", Math.round(H - P.y - P.h + 4) + "px");
       } else {
         ["x", "w", "top", "bottom"].forEach(function (k) { root.style.removeProperty("--leave-brief-" + k); });
       }
@@ -1384,7 +1603,7 @@
     if (!briefed && shell.state() === "countdown") {
       briefed = true;
       // a clip has no room for it: the countdown and the banner say it
-      if (!N.flags.clip) shell.brief({ title: stage.name + ", " + hhmm(stage.start), text: stage.brief, ms: 7000 });
+      if (!N.flags.clip) shell.brief({ title: stage.name + ", " + hhmm(stage.start), text: (steers || keyed()) && stage.steer || stage.brief, ms: 7000 });
     }
     hits = [];
     bake();
@@ -1448,21 +1667,24 @@
     if (rider.busy && rider.busy.kind === "rest") {
       var o = orders.filter(function (q) { return q.state === "assigned" && q.rest.stop.id === rider.busy.stop.id; })[0];
       if (o) {
-        // being prepared
+        // being prepared: a tag under you, with how far along it is
         var share = clamp((clock - o.assignedAt) / Math.max(0.1, o.readyAt - o.assignedAt), 0, 1);
-        var bw = 9, bx = p.x - bw / 2, by = p.y + 1.5;
-        A.solid(c, A.rr(bx, by, bw, 1.4, 0.4), T.ink, 0.25, T.paper);
+        var ts = Math.max(2.2, minSize()), bw = A.measure(c, "Being prepared", ts) + ts * 1.1, bh = ts * 2.05;
+        var bx = clamp(p.x - bw / 2, 0.3, 99.7 - bw), by = p.y + 1.6;
+        A.solid(c, A.rr(bx, by, bw, bh, ts * 0.3), T.ink, 0.3, T.paper);
+        A.text(c, "Being prepared", bx + bw / 2, by + ts * 0.78, ts, { colour: T.paper });
+        c.fillStyle = T.paper;
+        c.fillRect(bx + ts * 0.5, by + ts * 1.45, bw - ts, ts * 0.22);
         c.fillStyle = T.accent;
-        c.fillRect(bx + 0.3, by + 0.3, (bw - 0.6) * share, 0.8);
-        A.text(c, "Being prepared", p.x, by + 3.1, Math.max(2.2, minSize()), { colour: T.paper, stroke: 0.5, min: 12, dpr: DPR });
+        c.fillRect(bx + ts * 0.5, by + ts * 1.45, (bw - ts) * share, ts * 0.22);
       }
     }
     // bubbles on the map
     mapBubbles.forEach(function (b) {
       var size = Math.max(2.2, minSize());
-      var lines = A.wrap(c, b.text, size, 30);
-      var bx = clamp(b.x, 16, 84), by = clamp(b.y - 9, 6, 70);
-      A.bubble(c, bx, by, lines, size, b.x, b.y - 2);
+      var lines = A.balance(c, b.text, size, Math.max(30, size * 11));
+      var hw = A.widest(c, lines, size) / 2 + size;
+      A.bubble(c, clamp(b.x, hw, 100 - hw), clamp(b.y - 9, 6, 70), lines, size, b.x, b.y - 2);
     });
     if (stage.rain) drawRain(c, t);
     // the pointer, for the one thing to do first
@@ -1550,8 +1772,10 @@
   }
 
   function minutesLeft(o) { return Math.ceil(o.due - now()); }
+  // The order the phone's on: the one at this door until it opens, then where
+  // you're going, then what's due first
   function focusOrder() {
-    if (doorstep) return doorstep.o;
+    if (doorstep && !doorstep.opened) return doorstep.o;
     if (route && route.stop != null) {
       var f = orders.filter(function (o) { return (o.state === "assigned" || o.state === "bag") && stopOf(o).id === route.stop; })[0];
       if (f) return f;
@@ -1566,30 +1790,39 @@
     return best;
   }
 
+  // A pin on every stop, and none of them over another: the ones that were
+  // there first keep their place, and a new one stands aside or a little higher
   function drawPins(c) {
     var size = Math.max(2.3, minSize());
-    var byStop = {};
+    var byStop = {}, taken = [];
     orders.forEach(function (o) {
       if (o.state !== "assigned" && o.state !== "bag") return;
       var st = o.state === "assigned" ? o.rest.stop : o.house.front;
       if (o.state === "bag" && o.type === "back" && o.frontTried) st = o.house.back;
       (byStop[st.id] = byStop[st.id] || { st: st, list: [] }).list.push(o);
     });
-    var keys = Object.keys(byStop).sort(function (a, b) { return byStop[a].st.y - byStop[b].st.y; });
-    keys.forEach(function (k) {
-      var g = byStop[k], st = g.st;
-      var o = g.list.reduce(function (a, b) { return a.due <= b.due ? a : b; });
-      var mins = minutesLeft(o);
-      var late = mins <= 0;
-      var pick = o.state === "assigned";
-      var label = late ? "Late" : mins + " min";
-      if (g.list.length > 1) label += " x" + g.list.length;
-      var kind = late ? "late" : pick ? "pick" : "door";
-      var ring = route && route.stop === st.id;
-      var prog = null;
-      if (pick) prog = clamp((clock - o.assignedAt) / Math.max(0.1, o.readyAt - o.assignedAt), 0, 1);
-      var px = st.x, py = st.y + (st.side === "S" ? -TW.RW : st.side === "N" ? TW.RW * 0.2 : 0);
-      var bx = A.pin(c, px, py, label, kind, size, { icon: pick ? "bag" : null, ring: ring, progress: prog });
+    var pins = Object.keys(byStop).map(function (k) { return byStop[k]; });
+    pins.sort(function (a, b) { return a.list[0].id - b.list[0].id; }).forEach(function (g) {
+      var st = g.st, o = g.list.reduce(function (a, b) { return a.due <= b.due ? a : b; });
+      var mins = minutesLeft(o), pick = o.state === "assigned";
+      g.o = o;
+      g.label = (mins <= 0 ? "Late" : mins + " min") + (g.list.length > 1 ? " x" + g.list.length : "");
+      g.kind = mins <= 0 ? "late" : pick ? "pick" : "door";
+      g.x = st.x; g.y = st.y + (st.side === "S" ? -TW.RW : st.side === "N" ? TW.RW * 0.2 : 0);
+      var z = A.pinSize(c, g.label, size, pick), at = null;
+      [[0, 0], [0.55, 0], [-0.55, 0], [0, 1.1], [0.55, 1.1], [-0.55, 1.1], [0, 2.2]].some(function (m) {
+        var b = { x: g.x - z.w / 2 + m[0] * z.w, y: g.y - z.h - z.up - m[1] * z.h, w: z.w, h: z.h, dx: m[0] * z.w, dy: m[1] * z.h };
+        var free = !taken.some(function (t) { return b.x < t.x + t.w + 0.3 && b.x + b.w + 0.3 > t.x && b.y < t.y + t.h + 0.3 && b.y + b.h + 0.3 > t.y; });
+        if (free && (!m[0] && !m[1] || b.x > 0 && b.x + b.w < 100)) at = b;
+        return at;
+      });
+      g.at = at || { x: g.x - z.w / 2, y: g.y - z.h - z.up, w: z.w, h: z.h, dx: 0, dy: 0 };
+      taken.push(g.at);
+    });
+    pins.sort(function (a, b) { return a.y - b.y; }).forEach(function (g) {
+      var o = g.o, st = g.st, prog = null;
+      if (g.kind === "pick" || o.state === "assigned") prog = clamp((clock - o.assignedAt) / Math.max(0.1, o.readyAt - o.assignedAt), 0, 1);
+      var bx = A.pin(c, g.x, g.y, g.label, g.kind, size, { icon: o.state === "assigned" ? "bag" : null, ring: route && route.stop === st.id, progress: prog, dx: g.at.dx, dy: g.at.dy });
       if (o.shrunk > 0 && Math.floor(o.shrunk * 6) % 2 === 0) {
         A.ink(c, 0.4, T.red);
         c.strokeRect(bx.x - 0.5, bx.y - 0.5, bx.w + 1, bx.h - size * 0.75 + 1);
@@ -1604,7 +1837,7 @@
 
   function drawPointer(c, t) {
     if (N.flags.clip || doorstep) return;
-    var size = Math.max(2.6, 13 / L.S);
+    var size = Math.max(2.8, 15.6 / L.S);   // its word is four fifths of that
     var target = null, word = "";
     // on keys the word keeps its rule and adds the key: "Pick up: 1"
     function say(o, w) { return keyed() ? w + ": " + (listed().indexOf(o) + 1) : w; }
@@ -1628,15 +1861,27 @@
   function coarse() { return shell.input.mode === "touch"; }
   function keyed() { return shell.input.mode === "keys" || shell.input.mode === "pad"; }
 
+  // Something to tap, drawn at whatever scale: its box in the screen's own pixels
+  function tappable(c, x, y, w, h, fn) {
+    var m = c.getTransform(), k = m.a / DPR;
+    hits.push({ x: m.e / DPR + x * k, y: m.f / DPR + y * k, w: w * k, h: h * k, fn: fn });
+  }
+
   // ---------------------------------------------------------------------------
   // The phone: the app, the two numbers, the orders, the note. On a short
-  // phone: the app, the two numbers and the note in one line.
+  // phone: the app, the two numbers and the note in one line. Drawn at its own
+  // scale (panel.k), so all of it grows together on a big screen.
   // ---------------------------------------------------------------------------
+  var NOTE_MIN = 84;   // a note with room to breathe; less, and it's the note alone
+  function panelWide(P) { return P.w / P.k >= 560; }
   function drawPanel(c, quiet) {
-    var P = L.panel;
+    var P = L.panel, k = P.k;
     A.solid(c, A.rr(P.x, P.y, P.w, P.h, 14), T.ink, 2, T.paper);
     if (quiet) return;
-    var x = P.x + 8, y = P.y + 8, w = P.w - 16, bottom = P.y + P.h - 8;
+    c.save();
+    c.translate(P.x, P.y);
+    c.scale(k, k);
+    var x = 8, y = 8, w = P.w / k - 16, bottom = P.h / k - 8;
     // header: the app
     A.solid(c, A.rr(x, y, w, 24, 6), T.accent, 0);
     A.logo(c, x + 13, y + 12, 7.5);
@@ -1651,12 +1896,16 @@
       A.text(c, money(m[1]), mx, y + 26, 21, { align: "left", colour: m[2] });
     });
     y += 44;
-    var left = bottom - y;
-    var focus = focusOrder();
-    if (left < 120) {
+    drawOrders(c, x, y, w, bottom);
+    c.restore();
+  }
+  function drawOrders(c, x, y, w, bottom) {
+    var left = bottom - y, focus = focusOrder();
+    if (left < 8) return;
+    if (left < 110) {
       // short: the note, in one line
       var one = focus ? (focus.state === "assigned" ? "Pick up: " + focus.brand : "“" + focus.note + "”") : "Looking for orders near you.";
-      var ls = A.wrap(c, one, 13, w);
+      var ls = A.wrap(c, one, 13, w - 12);
       var shown = ls[0] + (ls.length > 1 ? "..." : "");
       A.solid(c, A.rr(x, y, w, Math.min(left, 26), 5), T.paper, 0);
       A.text(c, shown, x + 6, y + Math.min(left, 26) / 2 + 1, 13, { align: "left", colour: T.ink });
@@ -1666,10 +1915,16 @@
       }
       return;
     }
+    if (panelWide(L.panel)) {
+      // room across: the note on the left, the orders on the right
+      var nw = w / 2 - 6;
+      drawNote(c, { x: x, y: y, w: nw, h: left }, focus);
+      x += nw + 12; w -= nw + 12;
+    }
     // the latest notification, where there's plenty of room
     if (left >= 360 && toasts[0]) {
       var tt = toasts[0];
-      var tl = A.wrap(c, tt.text, 12.5, w - 26, T.body, false).slice(0, 3);
+      var tl = A.balance(c, tt.text, 12.5, w - 26, T.body, false).slice(0, 3);
       var nh = tl.length * 15 + 10;
       A.solid(c, A.rr(x, y, w, nh, 6), T.ink, 1.2, T.paper);
       A.solid(c, A.ell(x + 10, y + 11, 3.5, 3.5), tt.t < 3 ? T.accent : T.ink, 1, T.paper);
@@ -1677,68 +1932,80 @@
       y += nh + 8;
       left = bottom - y;
     }
-    // the orders, soonest first, with the key that rides to each
-    var list = listed();
-    var rowH = coarse() ? 58 : 42;
-    var room = Math.max(1, Math.floor((left - 104 - 8 - 18) / rowH));
-    var rowsUsed = Math.max(1, Math.min(room, 4, list.length));
-    // the note takes what the rows leave, up to a point
-    var noteH = Math.min(250, left - 18 - rowsUsed * rowH - 8);
-    if (noteH < 104) noteH = 0;   // no room for the note: the rows win
-    A.text(c, "Your orders, " + bagCount() + "/" + bagSize() + " in the bag", x, y + 6, 12, { align: "left", colour: T.paper, upper: false, font: T.body, max: w });
+    // the orders, soonest first, with the key that rides to each; the note
+    // takes what they leave, up to a point
+    var wide = panelWide(L.panel);
+    var list = listed(), rowH = coarse() ? Math.max(48, 58 / L.panel.k) : 42;
+    var room = Math.min(4, wide ? Math.floor((left - 16) / rowH) : Math.max(1, Math.floor((left - 26 - NOTE_MIN) / rowH)));
+    var rows = Math.min(room, list.length), more = list.length - rows;
+    A.text(c, "Your orders, " + bagCount() + "/" + bagSize() + " in the bag", x, y + 6, 12, { align: "left", colour: T.paper, upper: false, font: T.body, max: w - (more ? 52 : 0) });
+    if (more) A.text(c, "+" + more + " more", x + w, y + 6, 12, { align: "right", colour: T.accent, upper: false, font: T.body });
     y += 16;
-    list.slice(0, Math.min(room, 4)).forEach(function (o, i) {
-      var ry = y + i * rowH, rh = rowH - 4;
-      var sel = route && route.stop === realStop(o).id || route && route.stop === stopOf(o).id;
-      var lateBy = now() - o.due;
-      var row = A.rr(x, ry, w, rh, 6);
-      A.solid(c, row, T.ink, sel ? 2.4 : 1.2, sel ? T.accent : T.paper);
-      if (o === focus && !sel) { A.ink(c, 1.2, T.accent); c.setLineDash([4, 3]); c.stroke(row); c.setLineDash([]); }
-      // its number: in the bag, a cyan key; to collect, a paper one
-      var kx = x + 6, ky = ry + rh / 2 - 10;
-      A.solid(c, A.rr(kx, ky, 20, 20, 4), o.state === "bag" ? T.accent : T.paper, 1.2);
-      A.text(c, String(i + 1), kx + 10, ky + 11, 14, { colour: T.ink });
-      var mins = Math.ceil(o.due - now());
-      var name = o.state === "assigned" ? o.brand : where(o.house);
-      var midY = ry + rh / 2;
-      A.text(c, name, x + 33, midY - 7, 13, { align: "left", colour: T.paper, max: w - 33 - 58 });
-      var sub = o.state === "assigned" ? (o.readyAt <= clock ? "Ready" : "Being prepared") + (o.batched ? ". Batched" : "") :
-        "In the bag" + (o.soggy ? ". Soggy" : "");
-      A.text(c, sub, x + 33, midY + 8, 12, { align: "left", colour: T.accent, font: T.body, upper: false, max: w - 33 - 58 });
-      A.text(c, lateBy > 0 ? "Late " + Math.ceil(lateBy) : mins + " min", x + w - 8, midY - 7, 15, { align: "right", colour: lateBy > 0 || o.shrunk > 0 ? T.red : T.paper });
-      A.text(c, money(o.pay), x + w - 8, midY + 8, 12, { align: "right", colour: T.paper, font: T.body });
-      hits.push({ x: x, y: ry, w: w, h: rh, fn: function () { routeToOrder(o); } });
-    });
-    var shownN = Math.min(room, 4, list.length);
-    if (list.length > shownN && shownN > 0) A.text(c, "+" + (list.length - shownN) + " more", x + w - 8, y + shownN * rowH + 4, 12, { align: "right", colour: T.paper, font: T.body, upper: false });
+    list.slice(0, rows).forEach(function (o, i) { drawRow(c, o, i, x, y + i * rowH, w, rowH - 4, o === focus); });
     if (!list.length) A.text(c, "Looking for orders near you.", x, y + 14, 12.5, { align: "left", colour: T.paper, font: T.body, upper: false });
-    if (noteH) drawNote(c, { x: x, y: bottom - noteH, w: w, h: noteH }, focus);
+    if (wide) return;
+    var noteH = Math.min(250, bottom - y - Math.max(1, rows) * rowH - 4);
+    if (noteH >= 38) drawNote(c, { x: x, y: bottom - noteH, w: w, h: noteH }, focus);
+  }
+  function drawRow(c, o, i, x, y, w, h, focused) {
+    var sel = route && (route.stop === realStop(o).id || route.stop === stopOf(o).id);
+    var lateBy = now() - o.due;
+    var row = A.rr(x, y, w, h, 6);
+    A.solid(c, row, T.ink, sel ? 2.4 : 1.2, sel ? T.accent : T.paper);
+    if (focused && !sel) { A.ink(c, 1.2, T.accent); c.setLineDash([4, 3]); c.stroke(row); c.setLineDash([]); }
+    // its number: in the bag, a cyan key; to collect, a paper one
+    var kx = x + 6, ky = y + h / 2 - 10, midY = y + h / 2;
+    A.solid(c, A.rr(kx, ky, 20, 20, 4), o.state === "bag" ? T.accent : T.paper, 1.2);
+    A.text(c, String(i + 1), kx + 10, ky + 11, 14, { colour: T.ink });
+    A.text(c, o.state === "assigned" ? o.brand : where(o.house), x + 33, midY - 7, 13, { align: "left", colour: T.paper, max: w - 33 - 58 });
+    var sub = o.state === "bag" ? (o.soggy ? "Soggy" : "In the bag") : o.readyAt <= clock ? "Ready" : o.batched ? "Batched" : "Being prepared";
+    A.text(c, sub, x + 33, midY + 8, 12, { align: "left", colour: T.accent, font: T.body, upper: false, max: w - 33 - 50 });
+    A.text(c, lateBy > 0 ? "Late " + Math.ceil(lateBy) : minutesLeft(o) + " min", x + w - 8, midY - 7, 15, { align: "right", colour: lateBy > 0 || o.shrunk > 0 ? T.red : T.paper });
+    A.text(c, money(o.pay), x + w - 8, midY + 8, 12, { align: "right", colour: T.paper, font: T.body });
+    tappable(c, x, y, w, h, function () { routeToOrder(o); });
   }
 
+  // The note for the next stop, as big as its card allows, and never cut
+  // short: who it's from, where to and when give way to it
   function drawNote(c, b, o) {
-    var card = A.rr(b.x, b.y, b.w, b.h, 8);
-    A.solid(c, card, T.paper, 2);
+    A.solid(c, A.rr(b.x, b.y, b.w, b.h, 8), T.paper, 2);
+    c.fillStyle = T.accent;
+    c.fillRect(b.x + 1, b.y + 1, b.w - 2, b.h < NOTE_MIN ? 4 : 6);
+    b = aboveNotice(c, b);
+    if (b.h < 30) return;
     if (!o) {
-      A.text(c, "No notes yet.", b.x + b.w / 2, b.y + b.h / 2, 14, { colour: T.ink });
+      A.text(c, delivered ? "No notes." : "No notes yet.", b.x + 10, b.y + Math.min(22, b.h / 2 + 2), 13, { align: "left", colour: T.ink });
       return;
     }
-    c.fillStyle = T.accent;
-    c.fillRect(b.x + 1, b.y + 1, b.w - 2, 6);
-    var head = o.state === "assigned" ? "Pick up: " + o.brand : "Note from " + o.name;
-    A.text(c, head, b.x + 10, b.y + 20, 13, { align: "left", colour: T.ink, max: b.w - 20 });
-    A.text(c, "To " + where(o.house), b.x + 10, b.y + 36, 12, { align: "left", colour: T.ink, font: T.body, upper: false, max: b.w - 20 });
-    // as big as the card allows: the note is the thing to read
-    var size = 15, lines = A.wrap(c, "“" + o.note + "”", size, b.w - 20);
-    for (var sz = 24; sz > 15; sz -= 1) {
-      var tryL = A.wrap(c, "“" + o.note + "”", sz, b.w - 20);
-      if (tryL.length * (sz + 2) <= b.h - 52 - 22) { size = sz; lines = tryL; break; }
-    }
-    var fit = Math.max(1, Math.floor((b.h - 52 - 22) / (size + 2)));
-    lines.slice(0, fit).forEach(function (l, i) { A.text(c, l, b.x + 10, b.y + 56 + i * (size + 2), size, { align: "left", colour: T.ink }); });
+    var said = "“" + o.note + "”", fit = null;
+    [[1, 1, 1], [1, 1, 0], [1, 0, 0], [0, 0, 0]].some(function (p, n) {
+      var top = (b.h < 50 ? 7 : 9) + p[0] * 17 + p[1] * 16, room = b.h - top - (p[2] ? 24 : b.h < 50 ? 3 : 5);
+      for (var sz = 26; sz >= (n === 3 ? 12.5 : 16); sz -= 0.5) {
+        var ls = A.noteLines(c, said, sz, b.w - 20, 4);
+        if (ls.length * sz * 1.1 <= room && A.widest(c, ls, sz) <= b.w - 20) { fit = { p: p, top: top, size: sz, lines: ls }; return true; }
+      }
+      return false;
+    });
+    fit = fit || { p: [0, 0, 0], top: 7, size: 12.5, lines: A.balance(c, said, 12.5, b.w - 20) };
+    if (fit.p[0]) A.text(c, o.state === "assigned" ? "Pick up: " + o.brand : "Note from " + o.name, b.x + 10, b.y + 20, 13, { align: "left", colour: T.ink, max: b.w - 20 });
+    if (fit.p[1]) A.text(c, "To " + where(o.house), b.x + 10, b.y + 36, 12, { align: "left", colour: T.ink, font: T.body, upper: false, max: b.w - 20 });
+    fit.lines.forEach(function (l, i) { A.text(c, l, b.x + 10, b.y + fit.top + fit.size * (0.62 + i * 1.1), fit.size, { align: "left", colour: T.ink }); });
+    if (!fit.p[2]) return;
     var mins = minutesLeft(o), cut = o.promised - o.due;
     var foot = o.state === "assigned" ? (o.readyAt <= clock ? "Ready to collect." : "Being prepared.") :
       (mins > 0 ? "Due in " + mins + " min." : "Late.") + (cut > 0 ? " The app took " + cut + " off." : "");
     A.text(c, foot, b.x + 10, b.y + b.h - 11, 12, { align: "left", colour: T.ink, font: T.body, upper: false, max: b.w - 20 });
+  }
+
+  // What a rush's notice leaves of the note's card, while it's up
+  var noticeEl = null;
+  function aboveNotice(c, b) {
+    noticeEl = noticeEl || root.querySelector(".kit-brief");
+    if (!noticeEl || !noticeEl.classList.contains("is-on")) return b;
+    var r = noticeEl.getBoundingClientRect(), box = root.getBoundingClientRect(), m = c.getTransform(), k = m.a / DPR;
+    var left = (r.left - box.left - m.e / DPR) / k, top = (r.top - box.top - m.f / DPR) / k;
+    if (left > b.x + b.w * 0.5 || top >= b.y + b.h) return b;
+    return { x: b.x, y: b.y, w: b.w, h: Math.max(0, top - b.y - 4) };
   }
 
   // ---------------------------------------------------------------------------
@@ -1756,9 +2023,9 @@
     c.fillStyle = T.accent;
     c.fillRect(b.x + 2, b.y + dy + 2, 8, b.h - 4);
     A.logo(c, b.x + 28, b.y + dy + b.h / 2, 10);
-    var size = 14.5;
-    var lines = A.wrap(c, bannerNow.text, size, b.w - 56, T.body, false).slice(0, 2);
-    var lh = 17;
+    var size = 14.5 * L.big;
+    var lines = A.balance(c, bannerNow.text, size, b.w - 60, T.body, false, 600).slice(0, 2);
+    var lh = 17 * L.big;
     lines.forEach(function (l, i) {
       A.text(c, l, b.x + 46, b.y + dy + b.h / 2 + (i - (lines.length - 1) / 2) * lh + 1, size, { align: "left", colour: T.paper, font: T.body, weight: 600, upper: false });
     });
@@ -1767,33 +2034,40 @@
 
   // ---------------------------------------------------------------------------
   // The doorstep: a card over the town (you've stopped, so the town can
-  // wait). The note at the top; the door and the choices under it, cycling;
-  // then the door opens and they come to it.
+  // wait). The note at the top, as big as it goes; the door and the choices
+  // under it; then the door opens and they come to it. The card has its own
+  // scale (doorBox().k), so all of it grows together on a big screen.
   // ---------------------------------------------------------------------------
   function doorBox() {
-    var mw = 100 * L.S, mh = 80 * L.S;
-    var w = Math.min(mw - 12, 470), h = Math.min(mh - 12, 340);
-    return { x: L.mapX + (mw - w) / 2, y: L.mapY + (mh - h) / 2, w: w, h: h };
+    var mw = 100 * L.S, mh = 80 * L.S, k = clamp(Math.min(mw / 480, mh / 352), 1, 1.5);
+    var w = Math.min(mw - 12, 470 * k), h = Math.min(mh - 12, 340 * k);
+    return { x: L.mapX + (mw - w) / 2, y: L.mapY + (mh - h) / 2, w: w, h: h, k: k };
   }
-  // Where everything on the doorstep card goes: the note, the door, the
-  // choices (one box each, for drawing, tapping and the pointer's ring) and,
-  // at the bottom, a strip that says what to do or what your pick did
+  // Where everything on the card goes, in the card's own units: the note, the
+  // door, the choices (one box each, for drawing, tapping and the pointer's
+  // ring) and, at the bottom, a strip that says what to do or what your pick did
   var STRIP = 32;
-  function doorLayout(c, d) {
-    var o = d.o, b = doorBox();
-    var size = b.w < 330 ? 16 : 19;
-    var lines = A.wrap(c, "“" + o.note + "”", size, b.w - 24).slice(0, 3);
-    var top = b.y + 42 + lines.length * (size + 2) + 2;
-    var area = { x: b.x + 10, y: top, w: b.w - 20, h: b.y + b.h - STRIP - top - 4 };
-    var lay = { b: b, size: size, lines: lines, area: area, tiles: [] };
+  function doorLayout(c, d, w, h) {
+    var o = d.o, said = "“" + o.note + "”", size, lines;
+    // the note's the thing to read: as big as leaves the door its room
+    var most = Math.max(42, Math.min(h * 0.29, h - STRIP - 154));
+    for (size = 25; size > 15; size -= 0.5) {
+      lines = A.noteLines(c, said, size, w - 24, 3);
+      if (lines.length <= 3 && lines.length * size * 1.12 <= most && A.widest(c, lines, size) <= w - 24) break;
+    }
+    var top = 33 + lines.length * size * 1.12 + 5;
+    var area = { x: 10, y: top, w: w - 20, h: Math.max(60, h - STRIP - top - 8) };
+    var lay = { w: w, h: h, size: size, lines: lines, area: area, tiles: [] };
+    // under what they say, when the door's open: where the stamp goes
+    lay.paper = { x: area.x + area.w * 0.42, y: area.y + area.h * 0.64, w: area.w * 0.58, h: area.h * 0.36 };
     var n = d.opts.length, i;
     if (o.type === "photo") {
       // three doors along the street, each one a choice
-      var gap = 14, dh = area.h - 6;
+      var gap = 14, dh = area.h - 14;
       var dw = Math.min(dh * 0.55, (area.w - gap * (n - 1)) / n * 0.8);
       var step = Math.min((area.w - dw) / (n - 1), dw + 40);
       var x0 = area.x + (area.w - (step * (n - 1) + dw)) / 2;
-      for (i = 0; i < n; i++) lay.tiles.push({ x: x0 + i * step, y: area.y + 4, w: dw, h: dh - 4 });
+      for (i = 0; i < n; i++) lay.tiles.push({ x: x0 + i * step, y: area.y + 2, w: dw, h: dh });
       return lay;
     }
     // the door (or the gate) on the left, the choices on the right
@@ -1811,36 +2085,37 @@
 
   function drawDoorstep(c) {
     var d = doorstep, o = d.o, b = doorBox();
-    var fade = d.done ? clamp((DONE_T - d.doneT) / 0.35, 0, 1) : 1;
+    var fade = d.done ? clamp((d.until - d.doneT) / FADE_T, 0, 1) : 1;
     if (fade <= 0) return;
-    var lay = doorLayout(c, d);
+    c.save();
+    c.translate(b.x, b.y);
+    c.scale(b.k, b.k);
     c.globalAlpha = fade;
-    var card = A.rr(b.x, b.y, b.w, b.h, 10);
-    A.solid(c, card, T.paper, 3);
+    var w = b.w / b.k, h = b.h / b.k, lay = doorLayout(c, d, w, h);
+    d.at = { x: b.x, y: b.y, k: b.k, lay: lay };
+    A.solid(c, A.rr(0, 0, w, h, 10), T.paper, 3);
     c.fillStyle = T.accent;
-    c.fillRect(b.x + 2, b.y + 2, b.w - 4, 7);
-    // the card swallows taps, so nothing rides off underneath it; each choice is its own button
-    if (!d.done) {
-      hits.push({ x: b.x, y: b.y, w: b.w, h: b.h, fn: function () {} });
-      lay.tiles.forEach(function (r, i) { hits.push({ x: r.x - 4, y: r.y - 4, w: r.w + 8, h: r.h + 8, fn: function () { choose(i); } }); });
-    }
+    c.fillRect(2, 2, w - 4, 7);
+    // the card swallows taps, so nothing rides off underneath it; each choice
+    // is its own button. Once the door's open, a tap puts the card away.
+    tappable(c, 0, 0, w, h, d.done ? dismiss : function () {});
+    if (!d.done) lay.tiles.forEach(function (r, i) { tappable(c, r.x - 4, r.y - 4, r.w + 8, r.h + 8, function () { choose(i); }); });
     // the note
-    var who = (o.type === "back" ? "Round the back. " : "") + "Note from " + o.name;
-    A.text(c, who, b.x + 12, b.y + 22, 12, { align: "left", colour: T.ink, font: T.body, upper: false, max: b.w - 24 });
-    lay.lines.forEach(function (l, i) { A.text(c, l, b.x + 12, b.y + 42 + i * (lay.size + 2), lay.size, { align: "left", colour: T.ink }); });
-    var opened = d.done && d.doneT > TICK_T;
-    if (opened) drawDoorDone(c, lay.area, d);
+    A.text(c, (o.type === "back" ? "Round the back: " : "Note from ") + o.name + ", " + where(o.house), 12, 21, 12.5, { align: "left", colour: T.ink, font: T.body, upper: false, max: w - 24 });
+    lay.lines.forEach(function (l, i) { A.text(c, l, 12, 33 + lay.size * (0.6 + i * 1.12), lay.size, { align: "left", colour: T.ink }); });
+    if (d.opened) drawDoorDone(c, lay, d);
     else {
       if (lay.door) {
         var dr = lay.door;
         if (o.type === "code") drawGate(c, dr.x, dr.y + 2, dr.w, dr.h - 4, false);
-        else A.frontDoor(c, dr.x + dr.w * 0.1, dr.y + dr.h * 0.04, dr.w * 0.8, dr.h * 0.86, o.type === "back" ? null : o.house.no, false, o.type === "back");
+        else A.frontDoor(c, dr.x + dr.w * 0.1, dr.y + dr.h * 0.04, dr.w * 0.8, dr.h * 0.86, o.type === "back" ? null : doorNo(o.house), false, o.type === "back");
       }
       lay.tiles.forEach(function (r, i) { drawChoice(c, r, d, i); });
     }
-    drawStrip(c, lay, d, opened);
+    drawStrip(c, lay, d);
     c.globalAlpha = 1;
     if (d.ring && !d.done && !N.flags.clip) drawMatchRing(c, lay, d);
+    c.restore();
   }
 
   // One choice: paper; green with a tick when it was right, red with a cross
@@ -1852,7 +2127,7 @@
     var inkOn = mark === false ? T.paper : T.ink;
     var cx = r.x + r.w / 2;
     if (o.type === "photo") {
-      A.frontDoor(c, r.x, r.y + 4, r.w, r.h - 4, opt, false, i % 2 === 1);
+      A.frontDoor(c, r.x, r.y + r.h * 0.05, r.w, r.h * 0.89, opt, false, i % 2 === 1);
       if (lit) A.brackets(c, r.x - 8, r.y - 4, r.w + 16, r.h + 8, 12, 3.5, T.ink);
       if (mark != null) {
         A.solid(c, A.ell(cx, r.y + r.h * 0.42, Math.min(r.w * 0.36, 26), Math.min(r.w * 0.36, 26)), fill, 2.5);
@@ -1862,7 +2137,7 @@
       A.solid(c, A.rr(r.x, r.y, r.w, r.h, 7), T.ink, 2.5);
       var screen = A.rr(r.x + 6, r.y + 6, r.w - 12, r.h - 12, 4);
       A.solid(c, screen, mark == null ? (lit ? T.paper : T.accent) : fill, 1.5);
-      var fs = Math.max(13, Math.min(26, (r.w - 18) / 3.2, r.h * 0.4));
+      var fs = Math.max(14, Math.min(38, (r.w - 18) / 2.25, r.h * 0.46));
       A.text(c, opt, cx, r.y + r.h / 2 + 1, fs, { colour: inkOn });
       if (mark != null) tickCross(c, mark, r.x + r.w - 15, r.y + 15, 6, inkOn);
       if (lit) A.brackets(c, r.x - 4, r.y - 4, r.w + 8, r.h + 8, 10, 3.5, T.red);
@@ -1876,7 +2151,7 @@
         [-1, 0, 1].forEach(function (k) { A.line(c, [[cx - sz * 0.36, cy + k * sz * 0.24], [cx - sz * 0.56, cy + k * sz * 0.3]], 2.2); });
       } else A.letterbox(c, cx, cy, sz, false);
       // what you do, in the note's own word
-      A.text(c, opt, cx, r.y + r.h - 12, r.w < 80 ? 14 : 17, { colour: inkOn, max: r.w - 6 });
+      A.text(c, opt, cx, r.y + r.h - 13, r.w < 80 ? 15 : 18.5, { colour: inkOn, max: r.w - 6 });
       if (mark != null) {
         A.solid(c, A.ell(r.x + r.w - 14, r.y + 14, 10, 10), mark ? T.right : T.red, 2);
         tickCross(c, mark, r.x + r.w - 14, r.y + 14, 5, mark ? T.ink : T.paper);
@@ -1884,7 +2159,11 @@
       if (lit) A.brackets(c, r.x - 4, r.y - 4, r.w + 8, r.h + 8, 10, 3.5, T.red);
     }
     if (keyed() && !d.done && o.type !== "photo") A.text(c, String(i + 1), r.x + 11, r.y + 13, 13, { colour: inkOn });
-    if (keyed() && !d.done && o.type === "photo") A.text(c, String(i + 1), cx, r.y + r.h + 1, 13, { colour: T.ink });
+    if (keyed() && !d.done && o.type === "photo") {
+      // on a tab on the door, clear of its number and of the strip under it
+      A.solid(c, A.rr(r.x + 4, r.y + r.h * 0.05 + 4, 18, 18, 4), T.paper, 1.5);
+      A.text(c, String(i + 1), r.x + 13, r.y + r.h * 0.05 + 14, 13, { colour: T.ink });
+    }
   }
   // a tick or a cross, so the colour is never the only signal
   function tickCross(c, ok, x, y, s, colour) {
@@ -1901,27 +2180,27 @@
   }
 
   // The bottom of the card: what your pick did, or how to pick
-  function drawStrip(c, lay, d, opened) {
-    var b = lay.b, y = b.y + b.h - STRIP / 2 - 4;
-    var res = opened ? d.result : null;
+  function drawStrip(c, lay, d) {
+    var y = lay.h - STRIP / 2 - 4, w = lay.w;
+    var res = d.opened ? d.result : null;
     var text = null, ok = null;
     if (res) { text = res.text; ok = res.ok; }
     else if (d.done) return;
     else if (d.miss) { text = d.miss; ok = false; }
     else if (d.ring && !N.flags.clip) return;   // the pointer's word sits here
     if (text == null) {
-      var hint = coarse() ? "Tap what the note asks for" : shell.input.mode === "mouse" ? "Click what the note asks for" :
-        "Match the note: 1 to " + d.opts.length + ", or the arrows and Space";
-      A.text(c, hint, b.x + b.w / 2, y, 12.5, { colour: T.ink, font: T.body, upper: false, max: b.w - 20 });
+      var hint = coarse() ? "Tap what the note asks for" :
+        "Match the note: click it, or press 1 to " + d.opts.length;
+      A.text(c, hint, w / 2, y, 13, { colour: T.ink, font: T.body, upper: false, max: w - 20 });
       return;
     }
     // a pill: green with a tick, or red with a cross, and the words beside it
-    var lines = A.wrap(c, text, 12.5, b.w - 64, T.body, false).slice(0, 2);
-    var lh = 14.5;
-    A.solid(c, A.ell(b.x + 22, y, 10, 10), ok ? T.right : T.red, 2);
-    tickCross(c, ok, b.x + 22, y, 5, ok ? T.ink : T.paper);
+    var size = 14, lines = A.balance(c, text, size, w - 52, T.body, false, 600);
+    if (lines.length > 1) { size = 13; lines = A.balance(c, text, size, w - 52, T.body, false, 600).slice(0, 2); }
+    A.solid(c, A.ell(22, y, 10, 10), ok ? T.right : T.red, 2);
+    tickCross(c, ok, 22, y, 5, ok ? T.ink : T.paper);
     lines.forEach(function (l, i) {
-      A.text(c, l, b.x + 40, y + (i - (lines.length - 1) / 2) * lh, 12.5, { align: "left", colour: T.ink, font: T.body, weight: 600, upper: false });
+      A.text(c, l, 40, y + (i - (lines.length - 1) / 2) * size * 1.15, size, { align: "left", colour: T.ink, font: T.body, weight: 600, upper: false });
     });
   }
 
@@ -1938,12 +2217,11 @@
     c.stroke(A.rr(r.x - p, r.y - p, r.w + p * 2, r.h + p * 2, 10));
     c.restore();
     if (d.miss) return;
-    var word = "Match the note" + (keyed() ? ": " + (i + 1) : ""), px = 13;
+    var word = "Match the note" + (keyed() ? ": " + (i + 1) : ""), px = 14;
     var tw = A.measure(c, word, px) + 16, th = px + 9;
-    var b = lay.b;
-    var tx = clamp(r.x + r.w / 2 - tw / 2, b.x + 6, b.x + b.w - tw - 6);
-    var ty = Math.max(r.y + r.h + p + 3, b.y + b.h - STRIP - 2) + (calm ? 0 : Math.sin(tNow * 6) * 1.5);
-    ty = Math.min(ty, b.y + b.h - th - 6);
+    var tx = clamp(r.x + r.w / 2 - tw / 2, 6, lay.w - tw - 6);
+    var ty = Math.max(r.y + r.h + p + 3, lay.h - STRIP - 2) + (calm ? 0 : Math.sin(tNow * 6) * 1.5);
+    ty = Math.min(ty, lay.h - th - 6);
     A.solid(c, A.rr(tx, ty, tw, th, 4), T.ink, 0);
     A.text(c, word, tx + tw / 2, ty + th / 2 + 1, px, { colour: T.paper });
   }
@@ -2002,47 +2280,69 @@
     A.line(c, [[x - 2, y + h * 0.3], [x + w * 0.95, y + h * 0.3]], 3);
     A.line(c, [[x - 2, y + h * 0.75], [x + w * 0.95, y + h * 0.75]], 3);
   }
-  function drawDoorDone(c, area, d) {
-    var o = d.o;
-    if (o.type === "photo") {
-      // the photo, on file
-      var ph = area.h - 4, pw = Math.min(ph * 0.8, area.w * 0.45);
-      var x = area.x + area.w * 0.3 - pw / 2, y = area.y + 2;
-      c.save();
-      c.translate(x + pw / 2, y + ph / 2);
-      c.rotate(-0.06);
-      A.solid(c, A.rr(-pw / 2, -ph / 2, pw, ph, 2), T.paper, 2.5);
-      A.solid(c, A.box(-pw / 2 + 6, -ph / 2 + 6, pw - 12, ph * 0.74), T.ink, 1.5);
-      A.frontDoor(c, -pw * 0.2, -ph / 2 + 12, pw * 0.4, ph * 0.6, o.answer, false, false);
-      A.icon(c, "bag", pw * 0.27, ph * 0.12, 9);
-      A.text(c, "On file", 0, ph / 2 - ph * 0.1, 13, { colour: T.ink });
-      c.restore();
-      if (d.line) {
-        var pl = A.wrap(c, "Photo sent. " + (d.shout ? "Customer is typing." : "Customer has seen it."), 13, area.w * 0.4);
-        A.text(c, pl[0], area.x + area.w * 0.62, area.y + area.h * 0.45, 13, { colour: T.ink, max: area.w * 0.4 });
-        if (pl[1]) A.text(c, pl[1], area.x + area.w * 0.62, area.y + area.h * 0.45 + 16, 13, { colour: T.ink, max: area.w * 0.4 });
-      }
-      return;
-    }
-    // the door opens and they come to it, all of them
+  // The door opens and they come to it, all of them, with a line in a bubble
+  function drawDoorDone(c, lay, d) {
+    var o = d.o, area = lay.area;
+    if (o.type === "photo") { drawPhoto(c, area, d); return; }
+    var gate = o.type === "code";
     var dh = area.h - 2, dw = Math.min(dh * 0.6, area.w * 0.36);
     var dx = area.x + 4, dy = area.y;
-    if (o.type === "code") {
+    var pose = d.shout ? "shout" : gate ? "wave" : d.awake ? "baby" : "hips";
+    var them = { x: dx + dw * (gate ? 0.9 : 0.6), y: dy + dh * (gate ? 1 : 0.96), h: dh * (gate ? 0.92 : 0.94) };
+    var how = { pose: pose, shout: mouth(d), awake: d.awake };
+    if (gate) {
       drawGate(c, dx, dy, dw, dh, true);
-      A.resident(c, dx + dw * 0.9, dy + dh, dh * 0.92, o.look, { pose: d.shout ? "shout" : "wave", shout: d.shout, awake: d.awake });
+      A.resident(c, them.x, them.y, them.h, o.look, how);
     } else {
       A.frontDoor(c, dx, dy + dh * 0.02, dw, dh * 0.94, null, true, o.type === "back");
       c.save();
       c.beginPath(); c.rect(dx - 6, dy - 30, dw * 2, dh + 30); c.clip();
-      A.resident(c, dx + dw * 0.6, dy + dh * 0.96, dh * 0.94, o.look, { pose: d.shout ? "shout" : d.awake ? "baby" : "hips", shout: d.shout, awake: d.awake });
+      A.resident(c, them.x, them.y, them.h, o.look, how);
       c.restore();
     }
-    if (d.line) {
-      var bw = area.w - dw - 30;
-      var bs = 15;
-      var lines = A.wrap(c, d.line, bs, bw - 20);
-      A.bubble(c, dx + dw + 22 + bw / 2, area.y + area.h * 0.32, lines.slice(0, 3), bs, dx + dw * 0.8, dy + dh * 0.2, { lw: 2.5 });
+    if (!d.line) return;
+    // beside their head, as big as two lines go, with the tail just short of
+    // them (and of whichever arm is up)
+    var R = them.h * 0.125;
+    var tx = them.x + R * (pose === "wave" ? 2.8 : pose === "shout" ? 1.75 : 1.35), ty = them.y - them.h + R * 1.6;
+    var x = Math.max(dx + dw + 22, tx + 14), w = area.x + area.w - 2 - x, size, lines;
+    for (size = 24; size > 13; size -= 0.5) {
+      lines = A.balance(c, d.line, size, w - size * 1.1);
+      if (lines.length <= (size > 16 ? 2 : 3) && A.widest(c, lines, size) <= w - size * 1.1) break;
     }
+    var bw = A.widest(c, lines, size) + size * 1.1, bh = lines.length * size * 1.08 + size * 0.72;
+    A.bubble(c, x + bw / 2, Math.max(area.y + bh / 2, ty), lines, size, tx, ty, { lw: 2.5 });
+  }
+  // Their mouth, a syllable at a time while they're talking
+  function mouth(d) {
+    var rest = d.shout ? 1 : 0, k = (d.doneT - TICK_T - 0.15) / SYLLABLE;
+    if (!d.line || shell.reduceMotion || k < 0 || k > syllables(d.line)) return rest;
+    return k % 1 < 0.55 ? (d.shout ? 1 : 0.7) : (d.shout ? 0.35 : 0);
+  }
+  // Left at the door: the photo, on file, and what the app says about it
+  function drawPhoto(c, area, d) {
+    var ph = area.h - 8, pw = Math.min(ph * 0.8, area.w * 0.42);
+    c.save();
+    c.translate(area.x + 10 + pw / 2, area.y + 4 + ph / 2);
+    c.rotate(-0.05);
+    A.solid(c, A.rr(-pw / 2, -ph / 2, pw, ph, 2), T.paper, 2.5);
+    A.solid(c, A.box(-pw / 2 + 6, -ph / 2 + 6, pw - 12, ph * 0.76), T.ink, 1.5);
+    A.frontDoor(c, -pw * 0.19, -ph / 2 + 6 + ph * 0.09, pw * 0.38, ph * 0.57, d.o.answer, false, false);
+    A.icon(c, "bag", pw * 0.3, ph * 0.12, 9);
+    A.text(c, "On file", 0, ph / 2 - ph * 0.085, 14, { colour: T.ink });
+    c.restore();
+    var x = area.x + pw + 32, w = area.x + area.w - 2 - x, y = area.y + 6, size;
+    var lines;
+    for (size = 18; size > 13; size -= 0.5) {
+      lines = A.balance(c, d.says, size, w - 24, T.body, false, 600);
+      // the stamp lands under it
+      if (lines.length <= 3 && 40 + lines.length * size * 1.2 <= area.h * 0.64 && A.widest(c, lines, size, T.body, false, 600) <= w - 24) break;
+    }
+    var h = 34 + lines.length * size * 1.2 + 6;
+    A.solid(c, A.rr(x, y, w, h, 8), T.ink, 0);
+    A.logo(c, x + 18, y + 18, 9);
+    A.text(c, "A Delivery App", x + 33, y + 19, 13, { align: "left", colour: T.accent, max: w - 40 });
+    lines.forEach(function (l, i) { A.text(c, l, x + 12, y + 34 + size * (0.6 + i * 1.2), size, { align: "left", colour: T.paper, font: T.body, weight: 600, upper: false }); });
   }
 
   // ---------------------------------------------------------------------------
@@ -2111,7 +2411,7 @@
     note: "One shift. Four rushes. The pay is the joke.",
     pitch: "Deliver the food. The app has promised it was already here.",
     hints: {
-      keys: "1 to 4 rides to an order. At the door, match the note: 1 to 3. P to pause.",
+      keys: "Click where to go, or press the order's number. At the door, match the note. P to pause.",
       touch: "Tap where to go. At the door, match the note: tap what it asks for."
     },
     againLabel: "Log on again",

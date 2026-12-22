@@ -253,15 +253,19 @@
 
   // ---------------------------------------------------------------------------
   // The way from anywhere to anywhere: shortest times between junctions,
-  // worked out once a stage (one-way streets and the precinct cost more).
+  // worked out when what a stretch costs changes (one-way streets and the
+  // precinct cost more; so does a puddle, with dry food in the bag).
   // ---------------------------------------------------------------------------
-  var dist = null, nextHop = null, costs = { against: 2.6, precinct: 2.2, lane: 1.15 };
-  function edgeCost(e, forward) {
-    var k = 1;
-    if (e.oneway && (e.oneway > 0) !== forward) k *= costs.against;
+  var dist = null, nextHop = null, costs = { against: 2.6, precinct: 2.2, lane: 1.15, puddle: 0 };
+  // What it costs to ride along a street from s0 to s1, in units of normal riding
+  function stretch(e, s0, s1) {
+    var k = 1, lo = Math.min(s0, s1), hi = Math.max(s0, s1);
+    if (e.oneway && (e.oneway > 0) !== (s1 > s0)) k *= costs.against;
     if (e.precinct) k *= costs.precinct;
     if (e.lane) k *= costs.lane;
-    return e.len * k;
+    var c = (hi - lo) * k;
+    if (costs.puddle) e.puddles.forEach(function (p) { if (p > lo && p < hi) c += costs.puddle; });
+    return c;
   }
   function plan(c) {
     if (c) for (var k in c) costs[k] = c[k];
@@ -269,25 +273,19 @@
     dist = []; nextHop = [];
     for (i = 0; i < n; i++) { dist[i] = []; nextHop[i] = []; for (j = 0; j < n; j++) { dist[i][j] = i === j ? 0 : Infinity; nextHop[i][j] = i === j ? i : -1; } }
     edges.forEach(function (e) {
-      dist[e.a][e.b] = edgeCost(e, true); nextHop[e.a][e.b] = e.b;
-      dist[e.b][e.a] = edgeCost(e, false); nextHop[e.b][e.a] = e.a;
+      dist[e.a][e.b] = stretch(e, 0, e.len); nextHop[e.a][e.b] = e.b;
+      dist[e.b][e.a] = stretch(e, e.len, 0); nextHop[e.b][e.a] = e.a;
     });
     for (m = 0; m < n; m++) for (i = 0; i < n; i++) for (j = 0; j < n; j++) {
       if (dist[i][m] + dist[m][j] < dist[i][j]) { dist[i][j] = dist[i][m] + dist[m][j]; nextHop[i][j] = nextHop[i][m]; }
     }
   }
-  // From a place {e, s} to a place: the cost and the junctions in between.
-  // Cost is in units of normal riding.
+  // From a place {e, s} to a place: the cost and the junctions in between
   function route(from, to) {
     var E = edges[from.e], F = edges[to.e];
-    var best = { cost: Infinity, path: [] };
-    if (from.e === to.e) {
-      var fwd = to.s >= from.s;
-      var c = Math.abs(to.s - from.s) * edgeCost(E, fwd) / E.len;
-      best = { cost: c, path: [] };
-    }
-    var outs = [[E.a, from.s * edgeCost(E, false) / E.len], [E.b, (E.len - from.s) * edgeCost(E, true) / E.len]];
-    var ins = [[F.a, to.s * edgeCost(F, true) / F.len], [F.b, (F.len - to.s) * edgeCost(F, false) / F.len]];
+    var best = { cost: from.e === to.e ? stretch(E, from.s, to.s) : Infinity, path: [] };
+    var outs = [[E.a, stretch(E, from.s, 0)], [E.b, stretch(E, from.s, E.len)]];
+    var ins = [[F.a, stretch(F, 0, to.s)], [F.b, stretch(F, F.len, to.s)]];
     outs.forEach(function (o) {
       ins.forEach(function (q) {
         var c = o[1] + dist[o[0]][q[0]] + q[1];
@@ -305,7 +303,7 @@
   // From junction n to a place {e, s}: the cost of the best way
   function costFrom(n, to) {
     var F = edges[to.e];
-    return Math.min(dist[n][F.a] + to.s * edgeCost(F, true) / F.len, dist[n][F.b] + (F.len - to.s) * edgeCost(F, false) / F.len);
+    return Math.min(dist[n][F.a] + stretch(F, 0, to.s), dist[n][F.b] + stretch(F, F.len, to.s));
   }
 
   // The nearest place on the streets to a point in the town
@@ -326,6 +324,6 @@
     nodes: nodes, edges: edges, stops: stops, houses: houses, blocks: blocks, restaurants: restaurants,
     DARK_BRANDS: DARK_BRANDS,
     point: point, placeAt: placeAt, edgeAt: edgeAt, nearest: nearest,
-    setStage: setStage, plan: plan, route: route, edgeCost: edgeCost, costFrom: costFrom
+    setStage: setStage, plan: plan, route: route, stretch: stretch, costFrom: costFrom
   };
 })();
