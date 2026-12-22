@@ -318,8 +318,8 @@
   }
 
   // A heading, a joke or a question, a sentence to a span, so kit.css can keep
-  // a sentence in one piece when the words need two lines ("Day 6 of 30. / You
-  // made it to bed.")
+  // a sentence in one piece when the words need two lines ("Four orders. One
+  // help chat. / It's never rude, and it never helps.")
   function setWords(box, text) {
     box.textContent = "";
     (String(text || "").match(/\S[^]*?(?:[.?][”"]?(?=\s)|$)/g) || []).forEach(function (sentence, i) {
@@ -676,7 +676,7 @@
       titlePanel.appendChild(b);
       return b;
     });
-    if (game.note) titlePanel.appendChild(el("p", "kit-note", game.note));
+    if (game.note) setWords(titlePanel.appendChild(el("p", "kit-note")), game.note);
     if (game.hints) {
       var hint = el("p", "kit-hint");
       if (game.hints.keys) hint.appendChild(el("span", "kit-hint-keys", game.hints.keys));

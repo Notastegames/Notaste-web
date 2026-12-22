@@ -409,20 +409,21 @@
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
 }
 
-/* Where words need another line, they break between their sentences first (each
-   is a span: setWords in kit.js), so a punchline stays in one piece. Inside one,
-   no word ends up on a line by itself. */
+/* Where words need another line, no word ends up on one by itself. A heading, a
+   joke or a question breaks between its sentences first (each is a span:
+   setWords in kit.js), so a punchline stays in one piece. */
 .kit-heading,
 .kit-line,
 .kit-ask,
 .kit-note,
 .kit-hint,
-.kit-choice-label { text-wrap: balance; }
-.kit-choice-detail,
+.kit-choice-label,
+.kit-choice-detail { text-wrap: balance; }
 .kit-brief-text { text-wrap: pretty; }
 .kit-heading span,
+.kit-line span,
 .kit-ask span,
-.kit-line span { display: inline-block; }
+.kit-note span { display: inline-block; }
 /* that can take a joke an extra line, which a short screen hasn't got */
 @container kit (max-height: 500px) {
   .kit-line span { display: inline; }
@@ -680,6 +681,7 @@
   .kit-title-name { font-size: 2rem; }
   .kit-start.btn { font-size: 1.35rem; padding: 0.65rem 1.3rem 0.55rem; }
   .kit-note { padding: 0.15rem 0.5rem; font-size: 0.8rem; line-height: 1.35; }
+  .kit-note span { display: inline; }
   .kit-hint { padding: 0.15rem 0.5rem; font-size: 0.75rem; line-height: 1.3; }
 }
 
