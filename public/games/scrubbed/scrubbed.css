@@ -34,10 +34,8 @@ body[data-game="scrubbed"] .scrubbed-fuel.is-low .kit-meter-label { color: var(-
   body[data-game="scrubbed"] .kit-callouts { inset: 15.5rem 0 auto; }
 }
 
-/* Between stages, "Stage 2 complete." stays on one line, and a tall phone
-   (the round goes full-window) has room for the joke and the numbers, which
-   the kit leaves out on narrow screens */
-body[data-game="scrubbed"] .kit-inter .kit-heading { max-width: none; }
+/* Between stages, a tall phone (the round goes full-window) has room for the
+   joke and the numbers, which the kit leaves out on narrow screens */
 @container kit (max-width: 440px) and (min-height: 600px) {
   body[data-game="scrubbed"] .kit-inter .kit-line { display: block; }
   body[data-game="scrubbed"] .kit-inter .kit-stats { display: flex; }
