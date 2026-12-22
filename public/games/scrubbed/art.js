@@ -93,8 +93,9 @@
   // ---------------------------------------------------------------------------
   // Heads. The house cut-out (DESIGN.md, section 7): white, round, as wide as
   // the shoulders, oval eyes with small pupils, furious eyebrows, a frown and
-  // a second chin. o: { mood: cross | shout | smug | grin | calm | worried,
-  // gaze -1 to 1, look: shades | hat | perm | cap | bun | specs | tache, lw }
+  // a second chin. o: { mood: cross | shout | smug | grin | wince | calm |
+  // worried, gaze -1 to 1, look: shades | hat | perm | cap | bun | specs |
+  // tache, lw, talk: how far open his mouth is, 0 to 1, while he's talking }
   // ---------------------------------------------------------------------------
   function head(c, x, y, r, o) {
     o = o || {};
@@ -181,18 +182,31 @@
 
     // mouth
     var mx = x + g * 1.1, my = y + r * 0.44;
+    var talk = o.talk, open = talk != null;
     if (mood === "shout") {
-      oval(c, mx, my, r * 0.25, r * 0.21, T.ink);
-      oval(c, mx, my + r * 0.1, r * 0.13, r * 0.07, T.red);
+      var gape = open ? 0.09 + talk * 0.17 : 0.21;
+      oval(c, mx, my, r * 0.25, r * gape, T.ink);
+      if (gape > 0.15) oval(c, mx, my + r * (gape - 0.11), r * 0.13, r * 0.07, T.red);
     } else if (mood === "grin") {
+      var drop = open ? 0.2 + talk * 0.4 : 0.36;
       c.beginPath();
       c.moveTo(mx - r * 0.32, my - r * 0.06);
       c.quadraticCurveTo(mx, my - r * 0.02, mx + r * 0.32, my - r * 0.06);
-      c.quadraticCurveTo(mx, my + r * 0.36, mx - r * 0.32, my - r * 0.06);
+      c.quadraticCurveTo(mx, my + r * drop, mx - r * 0.32, my - r * 0.06);
       c.closePath();
       c.fillStyle = T.ink; c.fill();
+      // the teeth, once it's open enough to show them
       c.fillStyle = T.paper;
-      c.fillRect(mx - r * 0.22, my - r * 0.04, r * 0.44, r * 0.08);
+      if (drop > 0.32) c.fillRect(mx - r * 0.22, my - r * 0.04, r * 0.44, r * 0.08);
+    } else if (mood === "smug" && open) {
+      // the smirk, opening on its own side
+      var sd = o.gaze >= 0 ? 1 : -1;
+      c.beginPath();
+      c.moveTo(mx - sd * r * 0.2, my + r * 0.03);
+      c.quadraticCurveTo(mx + sd * r * 0.06, my + r * 0.05, mx + sd * r * 0.3, my - r * 0.11);
+      c.quadraticCurveTo(mx + sd * r * 0.2, my + r * (0.12 + talk * 0.4), mx - sd * r * 0.2, my + r * 0.03);
+      c.closePath();
+      c.fillStyle = T.ink; c.fill(); ink(c, lw * 0.7); c.stroke();
     } else if (mood === "smug") {
       ink(c, lw * 0.95);
       var side = o.gaze >= 0 ? 1 : -1;
@@ -204,11 +218,12 @@
       ink(c, lw * 0.95);
       c.beginPath(); c.moveTo(mx - r * 0.16, my + r * 0.06); c.quadraticCurveTo(mx, my - r * 0.04, mx + r * 0.16, my + r * 0.06); c.stroke();
     } else if (mood === "wince") {
-      // teeth clenched: a wide paper grimace with the gaps drawn in
-      rrect(c, mx - r * 0.3, my - r * 0.09, r * 0.6, r * 0.2, r * 0.06);
+      // teeth clenched: a wide paper grimace with the gaps drawn in (he talks through it)
+      var lip = open ? (talk - 0.4) * 0.07 : 0;
+      rrect(c, mx - r * 0.3, my - r * (0.09 + lip), r * 0.6, r * (0.2 + lip * 2), r * 0.06);
       c.fillStyle = T.paper; c.fill(); ink(c, lw * 0.8); c.stroke();
       c.beginPath();
-      for (var tth = -1; tth <= 1; tth++) { c.moveTo(mx + tth * r * 0.12, my - r * 0.09); c.lineTo(mx + tth * r * 0.12, my + r * 0.11); }
+      for (var tth = -1; tth <= 1; tth++) { c.moveTo(mx + tth * r * 0.12, my - r * (0.09 + lip)); c.lineTo(mx + tth * r * 0.12, my + r * (0.11 + lip)); }
       c.moveTo(mx - r * 0.3, my + r * 0.01); c.lineTo(mx + r * 0.3, my + r * 0.01);
       ink(c, lw * 0.5); c.stroke();
     } else if (mood === "calm") {
@@ -376,7 +391,7 @@
   //      dir (-1 or 1: which way the barge is, for pointing), scene: sea |
   //      party | earth, fire (what's behind him is on fire), t, sway,
   //      noise (static instead of him), seed, bands (Mars: the signal
-  //      breaking up) }
+  //      breaking up), talk (how far open his mouth is, or null) }
   // ---------------------------------------------------------------------------
   function selfie(c, o) {
     var x = o.x, y = o.y, w = o.w, h = o.h, t = o.t || 0;
@@ -499,7 +514,7 @@
 
     // his head
     var mood = { film: "smug", wince: "wince", flee: "wince", cheer: "grin", point: "grin", shout: "shout" }[pose] || "smug";
-    head(c, cx, hy, Rh, { mood: mood, gaze: pose === "point" ? dir * 0.7 : square ? 0 : dir * 0.15, look: "shades", lw: lw, dot: Math.max(3, Rh * 0.13) });
+    head(c, cx, hy, Rh, { mood: mood, gaze: pose === "point" ? dir * 0.7 : square ? 0 : dir * 0.15, look: "shades", lw: lw, dot: Math.max(3, Rh * 0.13), talk: o.talk });
     if (pose === "wince" || pose === "flee") {
       // a bead of sweat
       var dx = cx + Rh * 0.95 * dir, dy = hy - Rh * 0.42;
