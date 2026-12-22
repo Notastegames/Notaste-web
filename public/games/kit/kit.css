@@ -424,9 +424,10 @@
 .kit-line span,
 .kit-ask span,
 .kit-note span { display: inline-block; }
-/* that can take a joke an extra line, which a short screen hasn't got */
+/* that can take a joke an extra line, which a short screen hasn't got: there it
+   runs on instead (kit.js adds is-run-on where that saves a line) */
 @container kit (max-height: 500px) {
-  .kit-line span { display: inline; }
+  .kit-line.is-run-on span { display: inline; }
 }
 
 .kit-heading {
@@ -681,7 +682,7 @@
   .kit-title-name { font-size: 2rem; }
   .kit-start.btn { font-size: 1.35rem; padding: 0.65rem 1.3rem 0.55rem; }
   .kit-note { padding: 0.15rem 0.5rem; font-size: 0.8rem; line-height: 1.35; }
-  .kit-note span { display: inline; }
+  .kit-note.is-run-on span { display: inline; }
   .kit-hint { padding: 0.15rem 0.5rem; font-size: 0.75rem; line-height: 1.3; }
 }
 
