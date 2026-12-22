@@ -25,8 +25,8 @@
 // them: left, left, right, left. Paste into a full box and the sheet stops
 // responding for a moment ("Not responding", a spinner) and the streak goes.
 // Every box scores 10, times a streak multiplier (x2 after 12 in a row,
-// x3 after 24, x4 after 36). Six rows (twelve boxes) make a sheet; every
-// sheet saved answers an email.
+// x3 after 24, x4 after 36). Six rows make a sheet; every sheet saved
+// answers an email.
 // The inbox fills on its own, faster each meeting. Ignore the work and it
 // piles up; when it's full, every new email gets mentioned in the meeting
 // ("Sam, did you see my email?"), and that costs reputation.
@@ -69,13 +69,21 @@
 // a meeting without missing anything and one comes back. Lose them all and
 // the host removes you from the meeting: the run is over.
 //
+// WHO'S TALKING
+// Every line is recorded, yours too, and one person talks at a time. What's
+// for you waits a moment for whoever's talking to finish (they look at you
+// while they wait), and an answer comes before anyone starts on anything
+// else. The chatter fills the gaps, and only starts a line that has time to
+// finish. Muted, they still take turns, in bubbles.
+//
 // THE STAGES (a notice, shell.brief, says what's new before Go, and comes
 // down before anything's said to you). Each meeting talks on its own clock,
 // whatever's said to you, every line dealt from a deck.
 //   1. The stand-up (09:00, 24s). Graham, Priya and Dave (frozen). Your name
 //      and questions only, with long windows. It's practice: nobody talks
-//      to you until you've filled three gaps, and what you miss is forgiven. Priya gives her update; Dave
-//      unfreezes at the end to ask if you can repeat that.
+//      to you until you've filled three gaps, and what you miss is forgiven.
+//      Priya gives her update; Dave unfreezes at the end to ask if you can
+//      repeat that.
 //   2. The team meeting (10:00, 30s). Six tiles, and the cat. People ask Pam
 //      things, and Pam says no. Now and then a locked "Do not edit" row: let
 //      it go by.
@@ -85,7 +93,8 @@
 //      their week, and when it gets to you, unmute. Rows Pam has done: leave
 //      them.
 //   4. This could have been an email (16:00, 34s). Graham reads the fridge
-//      email out, a line at a time. Everything is quicker, and he asks you to
+//      email out, a line at a time (running late, he skips the bits nobody
+//      would miss). Everything is quicker, and he asks you to
 //      share your screen: say yep, and for eight seconds everyone can see
 //      your spreadsheet, so a wrong box costs reputation ("Is that a #N/A?").
 //      Nothing else is asked of you while you're sharing. Then it overruns
@@ -109,8 +118,9 @@
 // the day.
 //
 // THE LADDER (results stamp)
-//   Approved        all four meetings, 4 or 5 reputation, at least 22,000
-//   Pending review  all four meetings
+//   Approved        all four meetings, 4 or 5 reputation, at least 19,000
+//                   (a good player gets there about one day in five)
+//   Pending review  all four meetings, and what Approved still needed
 //   Not approved    removed from the all-hands or the last meeting
 //   Rejected        removed from the team meeting (the stand-up is practice)
 //
@@ -159,7 +169,7 @@
   var CHASE_GAP = 6;            // at most one "did you see my email" this often
   var VOLUNTEER_GAP = 1.2;      // a second wrong nod this soon is the same nod
   var KEEN = 0.8;
-  var APPROVED = 22000;
+  var APPROVED = 19000, APPROVED_REP = 4;
   var PTS = { box: 10, sheet: 50, nod: 50, yep: 75, keen: 25, muted: 25, hidden: 100, camBack: 25, survive: 1000 };
   // The first thing anyone says to you, in seconds after Go: the notice is
   // up until just before its tell (the countdown is 2.35s of the notice's ms)
@@ -231,9 +241,15 @@
   ];
   // The meetings' own chatter: none of it is for you.
   // Someone else asked or named, with what they say back (null: nothing)
-  var PAM = [["Pam, any blockers?", "None."], ["Pam, shall we say Thursday?", "Friday."], ["Pam, can you own that?", "No."],
-             ["Pam, did you get that?", "Got it."], ["Pam, are you happy with that?", "Not really."],
-             ["Pam, could you take the minutes?", "I did them last time."]];
+  // Graham and Priya both ask Pam things, in their own way: Graham hands
+  // out work, Priya wants a meeting about it
+  var PAM = {
+    graham: [["Pam, any blockers?", "None."], ["Pam, can you own that?", "No."],
+             ["Pam, are you happy with that?", "Not really."], ["Pam, could you take the minutes?", "I did them last time."]],
+    priya: [["Pam, shall we say Thursday?", "Friday."], ["Pam, did you get that?", "Got it."],
+            ["Pam, can we sync after this?", "No."], ["Pam, did you see my deck?", "Mm."],
+            ["Pam, fancy a workshop on it?", "No."], ["Pam, how's the tracker going?", "Ongoing."]]
+  };
   var TEAM_OTHERS = [["Like Pam said.", "pam", null], ["Thanks, Priya.", "priya", null], ["Priya, happy with that?", "priya", "Fine."],
                      ["Over to Priya.", "priya", "Thanks."]];
   var UPDATES = {
@@ -254,6 +270,7 @@
   var EMAIL = ["Hi all.", "Just a quick reminder.", "The kitchen is not a storage area.", "Please label your milk.",
                "The fridge will be cleared on Friday.", "Anything left will be binned.", "This includes the yoghurts.",
                "Thanks in advance.", "Kind regards.", "Sent from my phone."];
+  var EMAIL_SPARE = ["Thanks in advance.", "Please label your milk.", "Kind regards.", "This includes the yoghurts.", "Just a quick reminder."];
   // each meeting's regulars, saying their one thing
   var CAMEOS = [
     [["dave", "Sorry. You cut out. Can you repeat that?"]],
@@ -263,19 +280,20 @@
   ];
   var STARTS = ["Let's give it a minute.", "Shall we start.", "Can everyone hear me?", "Right. Let me read this out."];
   var ENDS = ["Right, I'll let you all go.", "Let's take the rest offline.", "Exciting times. Bye.", "I'll send this round as an email."];
-  var ROUND_ASK = "Let's go round. One word on your week.";
+  var ROUND_ASK = "Let's go round. One word on your week.", ROUND_YOU = "Sam?";
+  var ROUND_SKIP = "Let's skip Sam.", ROUND_END = "Lovely. Thanks, all.";
   var ROUND_WORDS = ["Busy.", "Quiet.", "Long.", "Thursday.", "Meetings.", "Mixed.", "Hectic.", "Grand.", "Ongoing.", "Wet."];
   var SHARE_ASK = "Sam, can you share your screen?";
   var SHARE_LINES = ["Very colourful.", "Is that live?", "Love a spreadsheet.", "Can you make it bigger?"];
   var SHARE_OOPS = ["Is that a #N/A?", "Why's it doing that.", "That's not right.", "Can you zoom in."];
-  var SHARE_END = "Thanks, Sam. Stop sharing.";
+  var SHARE_END = "Thanks, Sam. Stop sharing.", SHARE_OWN = "I'll share it myself.";
   var SHARE_SAVED = ["Lovely. Thanks, Sam.", "Another one done.", "Very efficient."];
   var OVERRUN = "Just one more thing.";
   var OVERRUN_MORE = "The microwave is also not a storage area.";
 
   var MISS_NAME = ["Sam? Frozen.", "We've lost Sam.", "Earth to Sam.", "Sam's gone quiet.", "Sam? Never mind."];
   var MISS_ASK = ["Sam? You're on mute.", "Sam?", "Sam's not with us.", "Let's come back to Sam."];
-  var TAKE_AS_YES = "I'll take that as a yes.";
+  var TAKE_AS_YES = "I'll take that as a yes.", FORGIVEN = "Sorry, you broke up there.";
   var CAT_SEEN = ["Is that a cat.", "Hello, puss.", "Sam's cat has joined.", "Lovely. A cat's bum.", "The cat's on mute too."];
   var DISH = ["Is that a dishwasher.", "Someone's not on mute.", "Sam, you're not on mute.", "Sounds like a spin cycle."];
   var VOLUNTEER = ["Great. Sam's on it.", "Thanks, Sam. I'll send it over.", "Lovely. Action on Sam.", "Sam's volunteered.", "Sam will take the minutes."];
@@ -287,7 +305,8 @@
   // The spreadsheet
   // (Notaste Display has no equals sign, so no formulas: what's already in a box is words)
   var FILLED = ["Dave", "Ongoing", "Ask Graham", "Not mine", "See above", "Q4", "Pending", "Yes", "Nobody",
-                "Parked", "Maybe", "Tuesday", "Sorted", "As before", "Blue", "Who", "Ages ago", "Later", "Gaz", "£40"];
+                "Parked", "Maybe", "Tuesday", "Sorted", "As before", "Blue", "Who", "Ages ago", "Later", "Gaz", "£40",
+                "Ask Pam", "Why", "Also no", "Wrong tab", "2019", "Roughly", "Unclear", "Lunch", "Half", "Not Friday"];
   var SHEETS = ["Stand-up actions", "Q3 final v7", "Copy of budget (2)", "Tracker for the tracker", "Who's bringing what",
                 "Holiday rota", "Sheet1", "Untitled spreadsheet (4)", "Actions (old)", "Meeting notes FINAL", "Risks and issues",
                 "Lessons learned", "Desk moves", "Fridge rota", "Projects (live)", "Projects (dead)", "Notes for the notes"];
@@ -304,7 +323,7 @@
       apply: function (m) { run.rep = Math.min(REP_MAX, run.rep + 1); run.inbox = Math.min(INBOX_MAX, run.inbox + 3); } },
     { id: "headphones", label: "Headphones", detail: "Twice as long to mute again after you speak. Questions give you a bit less time.",
       apply: function (m) { m.grace *= 2; m.askWin *= 0.85; } },
-    { id: "monitor", label: "Second monitor", detail: "Two more rows of the sheet in view, and boxes score a fifth more. You get asked things more.",
+    { id: "monitor", label: "Second monitor", detail: "Two more rows of the sheet in view, and gaps score a fifth more. You get asked things more.",
       apply: function (m) { m.ahead += 2; m.boxPts *= 1.2; m.extraAsks += 1; } },
     { id: "door", label: "Close the door", detail: "The cat comes in half as often. The dishwasher's louder: half as long to mute again.", cat: true,
       apply: function (m) { m.catCount *= 0.5; m.grace *= 0.6; } },
@@ -321,8 +340,8 @@
   // The results' joke, by rung (the last rung by meeting)
   var RESULT_LINES = [
     "Nobody noticed you weren't listening. That's called a career.",
-    "You got through the day. A follow-up has been booked to discuss it.",
-    "You were removed from the call. Nobody has noticed yet.",
+    "A follow-up has been booked to discuss them.",
+    "Nobody has noticed yet.",
     ["A fifteen-minute stand-up. It's still going.", "Your actions have been reassigned to you."]
   ];
 
@@ -344,6 +363,7 @@
   var layoutAge = 99;
   var bg = null;
   var hum = { t: 0 };
+  var dim = 0;           // how dark the call's gone behind the screens over it
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function lerp(a, b, f) { return a + (b - a) * clamp(f, 0, 1); }
@@ -371,7 +391,7 @@
     run = {
       stage: FIRST, score: 0, rep: REP_MAX, inbox: INBOX_START, boxes: 0, sheets: 0, wrong: 0,
       nods: 0, yeps: 0, hidden: 0, missed: 0, volunteered: 0, streak: 0, bestStreak: 0,
-      taken: [], removed: false, removedAt: "", learned: {}, reshown: {}, metCat: FIRST >= 2,
+      mailbox: [], taken: [], removed: false, removedAt: "", learned: {}, reshown: {}, metCat: FIRST >= 2,
       mods: { grace: 1, askWin: 1, nameWin: 1, ahead: 0, boxPts: 1, extraAsks: 0, catCount: 1, catTime: 1, nodPts: 1,
               emailGap: 1, sheetPts: 1, forgive: 0, stall: 1, streakStep: 1 }
     };
@@ -445,7 +465,15 @@
 
     // the spreadsheet: which box is empty in each row, and what's in the other.
     // From the team meeting on, now and then a row that wants nothing: let it go by.
-    var rows = [], rr = N.seeded(base + 2);
+    // The words are dealt from a deck, and never one that's still in view.
+    var rows = [], rr = N.seeded(base + 2), words = deck(FILLED, rr), recent = [];
+    function word() {
+      var w = words();
+      while (recent.indexOf(w) >= 0) w = words();
+      recent.push(w);
+      if (recent.length > 8) recent.shift();
+      return w;
+    }
     var lastSide = 0, run2 = 0, nextSkip = 9 + Math.floor(rr() * 4);
     for (var n = 0; n < 700; n++) {
       if (st.twist && n === nextSkip) {
@@ -457,7 +485,7 @@
       if (side === lastSide) run2++; else run2 = 0;
       if (run2 >= 4) { side = 1 - side; run2 = 0; }   // never five the same way in a row
       lastSide = side;
-      rows.push({ empty: side, text: rpick(FILLED, rr), state: "todo" });
+      rows.push({ empty: side, text: word(), state: "todo" });
     }
     var names = shuffle(SHEETS.slice(), N.seeded(base + 3));
     // emails: when they arrive, who from, about what
@@ -475,8 +503,8 @@
       var folk = st.cast.filter(function (id) { return id !== "notes" && id !== "phone" && id !== "dave" && id !== st.host; });
       order = shuffle(folk, ro).slice(0, 5);
       order.splice(3, 0, "you");
-      var words = deck(ROUND_WORDS, ro);
-      order = order.map(function (id) { return { id: id, word: id === "you" ? YEP : words() }; });
+      var said = deck(ROUND_WORDS, ro);
+      order = order.map(function (id) { return { id: id, word: id === "you" ? YEP : said() }; });
     }
     return { beats: beats, chat: chat, rows: rows, names: names, mails: mails, round: order };
   }
@@ -529,16 +557,18 @@
       talk(main, host, rpick(UPDATES.host, rnd));
     } else if (st.id === "team") {
       // people ask Pam things, and Pam can say no
-      var pam = deck(PAM, rnd), tt = deck(TEAM_TALK, rnd), other = rpick(TEAM_OTHERS, rnd);
-      var asker = function () { return rnd() < 0.7 ? host : "priya"; };
-      var p1 = pam(), p2 = pam(), p3 = pam();
+      var decks = { graham: deck(PAM.graham, rnd), priya: deck(PAM.priya, rnd) };
+      var tt = deck(TEAM_TALK, rnd), other = rpick(TEAM_OTHERS, rnd);
+      var askPam = function (who) { var p = decks[who](); ask(main, who, p[0], "pam", p[1]); };
+      // the host asks two of the three, Priya the other
+      var who3 = shuffle([host, host, "priya"], rnd);
       talk(main, host, tt());
-      ask(main, asker(), p1[0], "pam", p1[1]);
+      askPam(who3[0]);
       talk(main, "linda", CAMEOS[1][0][1]);
-      ask(main, asker(), p2[0], "pam", p2[1]);
-      ask(main, other[1] === "priya" ? host : asker(), other[0], other[1], other[2]);
+      askPam(who3[1]);
+      ask(main, other[1] === "priya" ? host : rnd() < 0.7 ? host : "priya", other[0], other[1], other[2]);
       talk(main, "gaz", CAMEOS[1][1][1]);
-      ask(main, asker(), p3[0], "pam", p3[1]);
+      askPam(who3[2]);
       talk(main, rnd() < 0.5 ? "priya" : "linda", tt());
     } else if (st.id === "allhands") {
       // Rupert's vision, and questions to everyone
@@ -562,7 +592,7 @@
   // Spread each queue of chatter through the meeting, clear of the moments
   // something's said to you (and the look before) and the round. The email
   // is read at a steady pace, whatever else is going on.
-  var CHAT_GAP = 1.4;
+  var CHAT_GAP = 1.4, EARLY = 2;
   function planChatter(st, rnd, beats, end) {
     var from = T0S[run.stage] + 0.4, to = end - 0.6;
     var busy = [];
@@ -592,7 +622,7 @@
       var n = lines.length, last = -9;
       lines.forEach(function (l, i) {
         var tt;
-        if (email) tt = from + (st.time - 2.6 - from) * (i + 0.5) / n;
+        if (email) tt = lerp(2.6, st.time - 5, i / (n - 1));
         else tt = when(Math.max(0, room * (i + 0.5 + (rnd() - 0.5) * 0.5) / n));
         l.t = last = Math.max(tt, last + CHAT_GAP);
       });
@@ -613,16 +643,17 @@
       cam: { on: true, off: 0 },
       cat: null,
       stall: 0, wrongBox: -1, stamps: [], pops: [], bubbles: [], toasts: [], flights: [], fx: [], later: [],
-      speaking: {}, backUntil: {}, gaze: null, tiles: [], volunteerAt: -9, chaseAt: -99, closedAt: -9, camNodAt: -9,
+      speaking: {}, backUntil: {}, voiceUntil: 0, gaze: null, tiles: [], volunteerAt: -9, chaseAt: -99, closedAt: -9, camNodAt: -9,
       missed: 0, forgiven: 0, stageYeps: 0, stageNods: 0, stageVolunteered: 0, stageBoxes: 0, stageSheets: 0,
       agreed: [], said: {}, rowCache: {},
       briefed: false, hint: null, nod: 0, yepT: 0, flash: 0, seen: 0, lastPaste: 0, sheetFlash: 0,
-      verdict: null, pill: null, tag: null
+      verdict: null, pill: null, tag: null, answered: null
     };
     G.tiles = st.cast.map(function (id, i) {
       return { id: id, p: A.PEOPLE[id], i: i, dark: 0, tunnel: 0, tunnelT: 3 + i };
     });
     run.metCat = run.metCat || st.cats > 0;
+    fetchVoices(st);
     layout(true);
     paintHud();
   }
@@ -681,8 +712,8 @@
       var sy = midY + youH + 8;
       L.sheet = { x: m, y: sy, w: W - m * 2, h: bottom - sy };
       // the callouts land in the inbox column, under the count, where it's empty
-      var used = sideUsed();
-      L.lane = { x: L.side.x, y: L.side.y + used + 2, w: L.side.w, h: L.side.h - used - 2 };
+      var sm = sideMetrics(), cut = sm.roomy ? L.side.w * 0.6 : 0;
+      L.lane = { x: L.side.x + cut, y: L.side.y + sm.used + 2, w: L.side.w - cut, h: L.side.h - sm.used - 2 };
       if (L.lane.h < 26) L.lane = { x: L.sheet.x, y: L.sheet.y - 2, w: L.sheet.w, h: 26 };
     } else {
       // the callouts get a lane of their own between the call and the work
@@ -883,7 +914,11 @@
     if (pts) G.pops.push({ x: s.x + s.w - 34, y: s.y + g.tb + g.fb * 0.5 + 4, text: "+" + pts, t: 0 });
     // and an email answered: it flies out of the inbox
     if (run.inbox > 0) {
+      var box = mailbox();
       run.inbox--;
+      G.answered = { mail: box.pop(), t: 0 };
+      // the first one says what the sheet's for
+      tell("inbox", "Sheets answer emails", true);
       var ib = inboxSpot();
       G.flights.push({ x0: ib.x, y0: ib.y, x1: ib.x + 40, y1: L.call.y + L.call.h * 0.3, t: 0, dur: 0.5 });
       if (run.inbox === 0 && !G.zeroSaid) { G.zeroSaid = true; say("Inbox zero", 2, true); sfx.zero(); }
@@ -892,7 +927,7 @@
     if (G.share) {
       run.score += 100;
       var line = G.share.saved.shift();
-      if (line) speak(reactor(), line, 1.6, false, true);
+      if (line) speak(reactor(), line, 1.6, false, true, "aside");
     }
   }
 
@@ -951,8 +986,9 @@
     m.left = m.max;
     m.t = 0;
     sfx.unmute();
-    yep();
-    if (o && (o.kind === "ask" || o.kind === "round" || o.kind === "share")) { m.answered = true; handled(o, "yep"); return; }
+    var asked = o && o.kind !== "name";
+    yep(asked && G.time - o.opened <= KEEN);
+    if (asked) { m.answered = true; handled(o, "yep"); return; }
     m.answered = false;
     volunteer();
   }
@@ -980,11 +1016,11 @@
   }
 
   // Every yep goes on the record
-  function yep() {
-    G.yepT = 1.2;
+  function yep(keen) {
+    G.yepT = 0.7;
     run.yeps++;
     G.stageYeps++;
-    sfx.yep();
+    sfx.yep(keen);
     G.bubbles = G.bubbles.filter(function (b) { return b.who !== "you"; });
     G.bubbles.push({ who: "you", text: YEP, t: 0, life: 1.2 });
   }
@@ -1028,10 +1064,11 @@
     if (what === "paste") run.learned.paste = Math.min(run.learned.paste, 2);
     else run.learned[what] = false;
   }
-  // A meter's ring and its word: once a visit, a moment after whatever moved it
+  // A meter's ring and its word: once a visit, a moment after whatever moved it.
+  // idle: only if nothing else is going on (it'll come up again)
   var told = {};
-  function tell(what, word) {
-    if (told[what] || N.flags.clip || AUTOPILOT) return;
+  function tell(what, word, idle) {
+    if (told[what] || N.flags.clip || AUTOPILOT || (idle && (G.tag || G.open || G.phase !== "play"))) return;
     told[what] = true;
     G.tag = { what: what, word: word, t: G.time + 0.6 };
   }
@@ -1079,8 +1116,8 @@
     var line = o.kind === "name" ? pickFrom("missName", MISS_NAME) : pickFrom("missAsk", MISS_ASK);
     // a question you could have agreed to: they take silence as a yes
     if (o.agree) { line = TAKE_AS_YES; G.agreed.push(o.agree); }
-    if (o.kind === "round") line = "Let's skip Sam.";
-    if (o.kind === "share") line = "I'll share it myself.";
+    if (o.kind === "round") line = ROUND_SKIP;
+    if (o.kind === "share") line = SHARE_OWN;
     loseRep(o.kind, line, o.who);
     if (o.kind === "round") roundNext(0.6);
   }
@@ -1102,7 +1139,7 @@
     }
     if (run.mods.forgive && !G.forgiven && why !== "share") {
       G.forgiven = 1;
-      speak(who || info().host, "Sorry, you broke up there.", 1.8, false, true);
+      speak(who || info().host, FORGIVEN, 1.8, false, true);
       addStamp("Forgiven", 0.9);
       return;
     }
@@ -1125,6 +1162,8 @@
   // Beats: things people say, on a timetable
   // ---------------------------------------------------------------------------
   var PRE = 0.6;      // the tell: everyone turns to look at you this long before they say it
+  var WAIT_TURN = 2;            // what's for you waits this long, at most, for someone to finish a sentence
+  function endsAt() { return info().time + (info().overrun || 0); }
   function warming() { return run.stage === 0 && G.stageBoxes < WARM_GAPS && G.time < WARM_MAX; }
   function tickBeats() {
     for (var i = 0; i < G.beats.length; i++) {
@@ -1140,27 +1179,79 @@
       // the stand-up waits for you to get going on the sheet, and for the meeting's ring
       if (mine && run.stage === 0 && (warming() || G.tag)) busy = true;
       if (b.t > G.time) {
-        if (mine && !busy && b.t - G.time <= PRE && G.pre !== b) { G.pre = b; G.preAt = G.time; lookAtYou(PRE + 0.3); }
+        if (mine && !busy && b.t - G.time <= PRE && G.pre !== b) {
+          // put off, and now it's coming after all: the look again, in full
+          if (b.put) { b.put = false; b.t = G.time + PRE; }
+          G.pre = b;
+          G.preAt = G.time;
+          lookAtYou(PRE + 0.3);
+        }
         continue;
       }
+      // too late now: the meeting would be over before you could answer
+      if ((mine || b.kind === "round") && G.time > endsAt() - 1) { b.done = true; continue; }
       if (b.kind === "cat") busy = G.share || G.round || G.cat || (run.stage < 2 && G.open);
-      if (busy) { b.t = G.time + 0.3; continue; }
+      // the meeting's set pieces (Dave, the microwave) wait for the floor
+      if (b.kind === "talk" && (floorBusy() || replyDue())) busy = true;
+      if (busy) {
+        b.put = true;
+        b.held = 0;
+        b.t = G.time + 0.3;
+        if (G.pre === b) G.pre = null;
+        continue;
+      }
+      // and so does anyone talking to you, but not for long: they look at you
+      // until whoever's talking has finished their sentence
+      if ((mine || b.kind === "round" || b.kind === "overrun") && (floorBusy() || replyDue())) {
+        if (!b.held) b.held = G.time;
+        if (G.time - b.held < WAIT_TURN) {
+          b.t = G.time + 0.05;
+          if (mine) lookAtYou(0.4);
+          continue;
+        }
+      }
       b.done = true;
       fire(b);
     }
   }
 
   // The meeting's chatter: each queue in order, a breath between lines, and
-  // out of the way of anything that's for you (the email is read on regardless)
+  // out of the way of anything that's for you (the email is read on
+  // regardless). Whoever's waited longest goes first.
   function tickChatter() {
-    G.chat.forEach(function (q) {
+    function due(q) { return q.lines[q.i] ? q.lines[q.i].t : 1e9; }
+    G.chat.slice().sort(function (a, b) { return due(a) - due(b); }).forEach(function (q) {
       var b = q.lines[q.i];
-      if (!b || b.t > G.time || G.time - q.last < CHAT_GAP || !chatClear(b)) return;
+      if (b && b.kind === "email") { hurry(q); b = q.lines[q.i]; }
+      // when it's planned, or a bit before if it's gone quiet
+      if (!b || b.t - (q.i ? EARLY : 0) > G.time || G.time - q.last < CHAT_GAP) return;
+      if (!chatClear(b) || floorBusy() || nextUp()) return;
+      // don't start a line the next thing for you would have to cut off or
+      // wait for (the email's in more of a hurry, or it would never finish)
+      if (!fits(b.who, b.line, b.kind === "email" && G.time - b.t > 1 ? LATE : 0)) return;
       q.i++;
       q.last = G.time;
       fire(b);
     });
   }
+
+  // The email has to be finished before he thinks of one more thing. When
+  // there isn't time for the rest of it and everything still to be said to
+  // you, the lines nobody would miss are the first to go.
+  var TAKES = { name: 1.6, ask: 3.2, share: 3.6 };        // with your answer, and what they say to that
+  function hurry(q) {
+    if (!clipLen(info().host, EMAIL[0])) return;          // no recordings: it's never late
+    var over = G.time - info().time;
+    function takes(l) { return Math.max(CHAT_GAP, clipLen(l.who, l.line) + 0.3); }
+    for (var i = q.i; i < q.lines.length; i++) over += takes(q.lines[i]);
+    G.beats.forEach(function (b) { if (!b.done && b.t < info().time - 1) over += TAKES[b.kind] || 0; });
+    EMAIL_SPARE.forEach(function (line) {
+      for (var j = q.i; over > 0 && j < q.lines.length; j++) {
+        if (q.lines[j].line === line) over -= takes(q.lines.splice(j, 1)[0]);
+      }
+    });
+  }
+
   function chatClear(b) {
     if (G.open && G.open.who === b.who) return false;      // they're asking you something
     if (b.kind === "email") return true;
@@ -1169,11 +1260,22 @@
     return !(G.open && G.time - G.open.opened < 0.7);
   }
   function saidBack(who) { return (G.backUntil[who] || 0) > G.time; }
+  // someone's about to answer: nobody starts on anything else first
+  function replyDue() {
+    return G.later.some(function (l) { return l.t - G.time < 0.6 && !(G.open && G.open.who === l.who); });
+  }
+  // the same goes for the meeting's own next move
+  function nextUp() {
+    return replyDue() || G.beats.some(function (b) { return !b.done && b.kind === "talk" && b.t - G.time < 0.6; });
+  }
   // Replies, a moment after the line they answer
   function tickLater() {
     G.later = G.later.filter(function (l) {
       if (l.t > G.time) return true;
       if ((G.open && G.open.who === l.who) || (!l.back && saidBack(l.who))) { l.t = G.time + 0.4; return true; }
+      // a reply waits for whoever's talking, but not for long
+      if (floorBusy() && !l.held) { l.held = G.time; }
+      if (floorBusy() && G.time - l.held < 3) { l.t = G.time + 0.05; return true; }
       speak(l.who, l.line, 1.4, false, l.back);
       return false;
     });
@@ -1195,7 +1297,7 @@
         // a press made during the tell: now it counts, if it was the right one
         var h = G.held;
         G.held = null;
-        if (h && G.open && G.time - h.at < 1.2) {
+        if (h && G.open && G.time - h.at < PRE + WAIT_TURN + 0.2) {
           if (h.kind === "nod" && b.kind === "name") nod();
           else if (h.kind === "mic" && b.kind !== "name") mic();
         }
@@ -1203,7 +1305,7 @@
       }
       case "round":
         G.round = { order: G.roundOrder.slice(), i: -1, wait: 2.2 };
-        speak(st.host, ROUND_ASK, 2.2);
+        speak(st.host, ROUND_ASK, 2.2, false, false, "lead");
         break;
       case "cat":
         startCat();
@@ -1228,11 +1330,11 @@
         break;
       case "overrun":
         G.overrun = true;
-        speak(b.who, b.line, 2);
+        speak(b.who, b.line, 2, false, false, "lead");
         say("Overrunning", 2);
         break;
       default:
-        speak(b.who, b.line, 1.8);
+        speak(b.who, b.line, 1.8, false, false, "lead");
     }
   }
 
@@ -1245,19 +1347,19 @@
     var r = G.round;
     if (!r || G.open) return;
     r.wait -= dt;
-    if (r.wait > 0) return;
+    if (r.wait > 0 || (floorBusy() && r.wait > -WAIT_TURN)) return;
     r.i++;
     if (r.i >= r.order.length) {
       G.round = null;
-      speak(info().host, "Lovely. Thanks, all.", 1.6);
+      speak(info().host, ROUND_END, 1.6);
       G.closedAt = G.time;
       return;
     }
     var who = r.order[r.i];
     if (who.id === "you") {
       var win = info().askWin * run.mods.askWin + 0.4;
-      G.open = { kind: "round", who: info().host, line: "Sam?", opened: G.time, deadline: G.time + win, win: win, state: "open" };
-      speak(info().host, "Sam?", win, true);
+      G.open = { kind: "round", who: info().host, line: ROUND_YOU, opened: G.time, deadline: G.time + win, win: win, state: "open" };
+      speak(info().host, ROUND_YOU, win, true);
       lookAtYou(win);
       sfx.asked();
       if (G.mic.live) { G.mic.answered = true; G.mic.left = G.mic.max; yep(); handled(G.open, "auto"); }
@@ -1270,7 +1372,7 @@
     speak(who.id, who.word, 1.1);
     var tile = tileOf(who.id);
     if (tile) lookAtTile(tile, 1.1);
-    r.wait = 1.15;
+    r.wait = roundNextIsYou() ? 1.15 : 0.85;      // time to read "You're next"
   }
   function roundNextIsYou() {
     var r = G.round;
@@ -1289,10 +1391,10 @@
     var s = G.share;
     if (!s) return;
     s.t += dt;
-    if (s.t > 2.5 && !s.said) { s.said = true; speak(pick(info().cast.filter(function (id) { return id !== "notes" && id !== info().host; })), pickFrom("shareLines", SHARE_LINES), 1.6); }
-    if (s.t >= s.dur) {
+    if (s.t > 2.5 && !s.said && (!floorBusy() || s.t > 5)) { s.said = true; speak(pick(info().cast.filter(function (id) { return id !== "notes" && id !== info().host; })), pickFrom("shareLines", SHARE_LINES), 1.6); }
+    if (s.t >= s.dur && (!floorBusy() || s.t > s.dur + 2)) {
       G.share = null;
-      speak(info().host, SHARE_END, 1.8);
+      speak(info().host, SHARE_END, 1.8, false, false, "lead");
       G.closedAt = G.time;
       sfx.unshare();
     }
@@ -1389,6 +1491,13 @@
   // ---------------------------------------------------------------------------
   // Emails
   // ---------------------------------------------------------------------------
+  // The unread ones, newest first: always as many as the count says. Only an
+  // upright iPad has the room to list them.
+  function mailbox() {
+    while (run.mailbox.length > run.inbox) run.mailbox.pop();
+    while (run.mailbox.length < run.inbox) run.mailbox.push({ from: pickFrom("mailFrom", FROM), subject: pickFrom("mailAbout", SUBJECTS) });
+    return run.mailbox;
+  }
   function tickMail() {
     while (G.mi < G.mails.length && G.mails[G.mi].t <= G.time) addEmail(G.mails[G.mi++]);
   }
@@ -1403,8 +1512,11 @@
       }
       return;
     }
+    mailbox().unshift({ from: mail.from, subject: mail.subject });
     run.inbox++;
     G.zeroSaid = false;
+    // filling up: what a full one costs
+    if (run.inbox >= 6) tell("full", "Full: reputation -1", true);
     G.toasts.push({ from: mail.from, subject: mail.subject, t: 0 });
     if (G.toasts.length > 2) G.toasts.shift();
     var ib = inboxSpot();
@@ -1427,7 +1539,7 @@
     var st = info();
     // the last meeting's last line is the punchline: it gets a beat of its own
     var lastOne = run.stage === LAST;
-    speak(st.host, ENDS[run.stage], lastOne ? 4.2 : 2.4);
+    speak(st.host, ENDS[run.stage], lastOne ? 4.2 : 2.4, false, false, "lead");
     if (lastOne) window.setTimeout(function () { sfx.leave(); }, 1500);
     else sfx.leave();
     var n = run.stage + 1;
@@ -1440,9 +1552,11 @@
     if (run.stage === LAST) { endDay(); return; }
     var offers = offer();
     var next = run.stage + 1;
-    var stamp = G.missed === 0 ? "Approved" : G.missed <= 1 ? "Pending review" : "Not approved";
+    // what's missed in the stand-up is forgiven, but it still shows
+    var slips = run.stage === 0 ? G.forgiven : G.missed;
+    var stamp = slips === 0 ? "Approved" : slips === 1 ? "Pending review" : "Not approved";
     var stats = [
-      { label: "Boxes", value: String(G.stageBoxes) },
+      { label: "Gaps", value: String(G.stageBoxes) },
       { label: "Inbox", value: run.inbox + "/" + INBOX_MAX },
       { label: "Reputation", value: run.rep + "/" + REP_MAX + (back ? " (+1)" : "") },
       { label: "Bonus", value: "+" + fmt(repBonus + zero) },
@@ -1521,26 +1635,28 @@
   }
 
   function end(survived) {
-    var rank = survived ? (run.rep >= 4 && run.score >= APPROVED ? 1 : 2) : (run.stage >= 2 ? 3 : 4);
-    var stamp = ["Approved", "Pending review", "Not approved", "Rejected"][rank - 1];
     var score = Math.round(run.score);
+    var rank = survived ? (run.rep >= APPROVED_REP && score >= APPROVED ? 1 : 2) : (run.stage >= 2 ? 3 : 4);
+    var stamp = ["Approved", "Pending review", "Not approved", "Rejected"][rank - 1];
+    var line = rank === 4 ? RESULT_LINES[3][run.stage] : RESULT_LINES[rank - 1];
+    if (rank === 2) line += " Approved needed " + (run.rep < APPROVED_REP ? "a reputation of " + APPROVED_REP : fmt(APPROVED - score) + " more") + ".";
     var rec = shell.record(score);
     var where = ["the stand-up", "the team meeting", "the all-hands", "the last meeting"][run.stage];
     var stats = [
       { label: "Score", value: fmt(score) },
-      { label: "Boxes", value: String(run.boxes) },
+      { label: "Gaps", value: String(run.boxes) },
       { label: survived ? "Reputation" : "Missed", value: survived ? run.rep + "/" + REP_MAX : String(run.missed) },
       { label: rec.isNew ? (shell.daily ? "New best today" : "New best") : shell.daily ? "Today's best" : "Best",
         value: fmt(rec.best || 0), highlight: rec.isNew }
     ];
-    // today's run says which day it was (and drops the boxes, so it fits a phone)
+    // today's run says which day it was (and drops the gaps, so it fits a phone)
     if (shell.daily) stats.splice(1, 1, { label: "Run", value: shell.today });
     shell.finish({
       place: rank,
       total: 4,
       stamp: stamp,
       heading: survived ? "You got through four meetings." : "Removed from " + where + " at " + run.removedAt + ".",
-      line: rank === 4 ? RESULT_LINES[3][run.stage] : RESULT_LINES[rank - 1],
+      line: line,
       stats: stats,
       share: fmt(score) + " points, " + (survived ? "four meetings" : "removed from " + where) + ", said yep " + times(run.yeps),
       delay: survived ? 3800 : 2600
@@ -1559,9 +1675,9 @@
       if (AUTOPILOT) autopilot(dt);
       if (DEBUG && window.__onMute && window.__onMute.onTick) window.__onMute.onTick(dt);
       if (G.stall > 0) G.stall = Math.max(0, G.stall - dt);
+      tickLater();
       tickBeats();
       tickChatter();
-      tickLater();
       tickRows(dt);
       tickRound(dt);
       tickShare(dt);
@@ -1570,14 +1686,22 @@
       tickMic(dt);
       tickMail();
       if (G.open && G.time >= G.open.deadline) missed(G.open);
-      if (G.phase === "play" && G.time >= info().time + (info().overrun || 0)) endStage();
+      // the meeting ends on time, once whoever's talking has finished their
+      // sentence and nobody's waiting for you
+      var over = G.time - endsAt();
+      if (G.phase === "play" && over >= 0 && ((!floorBusy() && !G.open) || over > 3)) endStage();
     } else {
       G.endT += dt;
       if (G.cat) tickCat(dt);
     }
     if (G.tag) {
       var age = G.time - G.tag.t;
-      if (age > 2.2 || (G.open && age > 0.6) || G.phase !== "play") G.tag = null;
+      var urgent = G.open || (G.hint && G.hint.at === "cam");
+      if (age > 2.2 || (urgent && age > 0.6) || G.phase !== "play") {
+        // cut short before it could be read: it comes back another time
+        if (age < 1.2) told[G.tag.what] = false;
+        G.tag = null;
+      }
     }
     tickFx(dt);
     pickHint();
@@ -1600,6 +1724,7 @@
     if (G.seen > 0) G.seen -= dt;
     if (G.suds > 0) G.suds -= dt;
     if (G.sheetFlash > 0) G.sheetFlash = Math.max(0, G.sheetFlash - dt * 3);
+    if (G.answered && (G.answered.t += dt) > 0.6) G.answered = null;
     if (shakeAmt > 0) shakeAmt = Math.max(0, shakeAmt - dt * 3);
     if (G.gaze && (G.gaze.t -= dt) <= 0) G.gaze = null;
     G.tiles.forEach(function (t) {
@@ -1641,7 +1766,11 @@
   // back: it answers something you did (a miss, a nod at a question), so it
   // stays up for its whole life: their own chatter waits for it, and when
   // there are too many bubbles the chatter makes room first.
-  function speak(who, text, life, toYou, back) {
+  // how: "lead" for the meeting's own moves (the round, stop sharing, the
+  // last line), which are said over anything; "aside" for a remark that
+  // stays up like something said back but never talks over anyone;
+  // otherwise toYou and back decide.
+  function speak(who, text, life, toYou, back, how) {
     if (!who || !text) return;
     var st0 = tileOf(who);
     if (st0) { bringIn(st0); st0.lastSpoke = G.time; }
@@ -1659,11 +1788,59 @@
       if (drop < 0) break;
       G.bubbles.splice(drop, 1);
     }
-    G.bubbles.push({ who: who, text: text, t: 0, life: life || 1.8, toYou: !!toYou, back: !!back });
-    if (back) G.backUntil[who] = G.time + (life || 1.8);
     if (DEBUG) (G.log || (G.log = [])).push([Math.round(G.time * 10) / 10, who, text]);
-    G.speaking[who] = Math.min(life || 1.8, 0.35 + text.length * 0.045);
-    sfx.voice(who, text);
+    // One voice at a time. What's for you, and the meeting's own moves, are
+    // said over anyone. What's said back to you is too, unless the next
+    // thing for you can't wait for the end of it: then it's blips. Anything
+    // else waits its turn (the chatter and replies hold until the floor's
+    // free), and if it can't, it's a bubble with no sound.
+    var mode = toYou || how === "lead" ? "force" : how === "aside" ? "polite" : back ? (fits(who, text, WAIT_TURN - 0.1) ? "force" : "blip") : "polite";
+    var clip = clipLen(who, text), dur = sfx.voice(who, text, mode);
+    // a recording said over someone cuts them off; blips don't. Then a breath
+    // before anyone else starts
+    if (dur) G.voiceUntil = clip && mode === "force" ? G.time + dur + BREATH : Math.max(G.voiceUntil, G.time + dur + (clip ? BREATH : 0));
+    // the bubble's up, and their mouth's going, for at least as long as the recording
+    var said = clip && dur >= clip ? clip : 0;
+    life = Math.max(life || 1.8, said + 0.2);
+    G.bubbles.push({ who: who, text: text, t: 0, life: life, toYou: !!toYou, back: !!back });
+    if (back) G.backUntil[who] = G.time + life;
+    G.speaking[who] = said || Math.min(life, 0.35 + text.length * 0.045);
+  }
+
+  // Voices (DESIGN.md, section 9): how long someone's recorded line lasts
+  // (0: it isn't here, so it's blips; with the sound off, about as long as it
+  // takes to read, so they still take turns), whether someone's still
+  // talking, and whether a line would finish before the next thing that's
+  // for you (or no more than this late: it'll wait a moment).
+  var BREATH = 0.12, LATE = 1;
+  function clipLen(who, text) {
+    if (N.sound.isMuted()) return 0.35 + text.length * 0.045;
+    var v = VOICE_OF[who], buf = v && N.sound.line(v + "-" + N.sound.slug(text));
+    return buf ? buf.duration : 0;
+  }
+  function floorBusy() { return G.time < G.voiceUntil; }
+  function fits(who, text, late) {
+    var len = clipLen(who, text), next = 1e9;
+    if (!len) return true;
+    late = late || 0;
+    G.beats.forEach(function (b) {
+      if (b.done || !/^(name|ask|share|round|overrun)$/.test(b.kind)) return;
+      next = Math.min(next, b.put ? soonest() : b.t);
+    });
+    next = Math.min(next, endsAt());                                  // the meeting's last line
+    if (G.round) next = Math.min(next, G.time + Math.max(0, G.round.wait));             // the next word
+    next += late;
+    if (G.open) next = Math.min(next, G.open.deadline + Math.min(late, LATE));          // what they'll say if you miss it
+    return G.time + len + BREATH < next;
+  }
+
+  // The soonest something that's been put off can come: after the share, or
+  // the cat, or once your camera's back on, and then the look
+  function soonest() {
+    var c = G.cat, t = 0.9;
+    if (G.share) t = G.share.dur - G.share.t + 0.9;
+    else if (!G.cam.on && catAbout()) t = c.phase === "leave" ? 0.8 - c.t4 : c.phase === "desk" ? CAT_STAY - c.t3 + 0.8 : c.walk - c.t + CAT_STAY + 0.8;
+    return G.time + PRE + t;
   }
 
   function tileOf(id) {
@@ -1823,7 +2000,7 @@
     } else if (run.stage === 2) {
       text = "Questions to everyone aren't for you: only answer the ones with your name in. When they go round the room, say yep when it gets to you.";
     } else {
-      text = "Graham is reading out an email. He'll ask you to share your screen: say yep, then don't fill a full box while everyone's watching.";
+      text = "Graham is reading out an email. When he asks you to share your screen, say yep. While everyone can see your sheet, a wrong box costs reputation.";
     }
     shell.brief({ title: info().name, text: text, ms: NOTICE_MS[run.stage] });
   }
@@ -1919,13 +2096,22 @@
     drawFlights(c);
     drawStamps(c);
     drawPops(c);
-    var arrowBox = hintBox(), ringed = tagGeom(c);
-    drawBubbles(c, arrowBox, ringed && ringed.tag);
+    var hintAt = hintBox(c), ringed = tagGeom(c);
+    drawBubbles(c, hintAt, ringed && ringed.tag);
     drawHint(c);
     drawTag(c, ringed);
     if (G.phase === "removed") drawRemoved(c);
     drawEdge(c);
     c.setTransform(DPR, 0, 0, DPR, 0, 0);
+    // between meetings and at the end there are words and numbers to read
+    // over the call, so it goes nearly dark behind them
+    dim = st !== "interlude" && st !== "results" ? 0 : shell.reduceMotion ? 1 : Math.min(1, dim + (dt || 0) * 3);
+    if (dim) {
+      c.globalAlpha = dim * 0.7;
+      c.fillStyle = T.ink;
+      c.fillRect(0, 0, W, H);
+      c.globalAlpha = 1;
+    }
     if (G.speaking) Object.keys(G.speaking).forEach(function (k) { G.speaking[k] -= dt || 0; if (G.speaking[k] <= 0) delete G.speaking[k]; });
   }
 
@@ -2025,6 +2211,7 @@
     if (w >= 84 && h >= 52) {
       var tg = tagSprite(t.p.name, !!G.speaking[t.id], Math.min(w - 8, 220));
       c.drawImage(tg.cv, x + 4, y + h - 4 - tg.h + 1, tg.w, tg.h);
+      t.tag = { x: x + 4, y: y + h - 4 - tg.h, w: tg.tagW, h: tg.h };
     } else if (h >= 60 && w >= 60) micTag(c, x + 3, y + h - 3, !!G.speaking[t.id]);
   }
 
@@ -2041,8 +2228,8 @@
     cv.height = Math.max(1, Math.round(h * DPR));
     var c = cv.getContext("2d");
     c.scale(DPR, DPR);
-    nameTag(c, 0, h - 1, name, live, maxW, false);
-    return (tagCache[key] = { cv: cv, w: w, h: h });
+    var tag = nameTag(c, 0, h - 1, name, live, maxW, false);
+    return (tagCache[key] = { cv: cv, w: w, h: h, tagW: tag.w });
   }
 
   // The rest of the all-hands, on a square screen
@@ -2269,7 +2456,7 @@
     var tag = nameTag(c, x + 5, y + 5 + tagSize() * 1.6, live ? "Sam (you): live" : "Sam (you)", live, w - 10, false,
                       live ? (left < 0.35 ? T.red : T.accent) : null, live);
     // (while you're live it goes under the "Mute again" tag)
-    if (!G.cam.on) camOffCard(c, r, live ? tag.y + tag.h + 27 : 0);
+    if (!G.cam.on) camOffCard(c, r, tag.y + tag.h + (live ? 28 : 5));
     if (live) micRing(c, r, tag, left);
     if (o) badge(c, r, o, now);
     else if (next) chip(c, x + w - 6, y + 6, "You're next", "right", T.accent);
@@ -2303,8 +2490,9 @@
     c.globalAlpha = clamp((1.6 - age) * 4, 0, 1);
     c.font = size + "px " + T.display;
     var tw = A.textWidth(c, p.text.toUpperCase(), size) + 14, th = size + 10;
-    // under your name tag, over the kitchen: clear of your face, the badge and the stamps
-    var x = r.x + 5, y = r.y + 10 + tagSize() * 2.6;
+    // under your name tag, over the kitchen: clear of your face, the badge and
+    // the stamps (and under the "Camera off" tag, when that's there)
+    var x = r.x + 5, y = r.y + 10 + tagSize() * 2.6 + (!G.cam.on && catAbout() ? 23 : 0);
     A.rr(c, x, y, tw, th, th / 2);
     A.fill(c, p.free ? T.paper : T.red, 2, T.ink);
     c.fillStyle = p.free ? T.ink : T.paper;
@@ -2338,6 +2526,7 @@
   function tagGeom(c) {
     var g = G.tag;
     if (!g || (shell.state() !== "playing" && shell.state() !== "paused")) return null;
+    if (g.what === "inbox" || g.what === "full") return inboxTag(c, g);
     var stat = hudEls && hudEls.stage && hudEls.stage.parentNode, line = hudEls && hudEls.clock && hudEls.clock.parentNode;
     var el = g.what === "meeting" ? stat : hudEls && hudEls.rep;
     if (!el || !stat || !line) return null;
@@ -2348,7 +2537,7 @@
     var statBottom = stat.getBoundingClientRect().bottom, lr = line.getBoundingClientRect();
     if (g.what === "meeting") pb = clamp((lr.top - statBottom) / 2 - 1.5, 0, p);
     else pt = clamp((e.top - statBottom) / 2 - 1.5, 0, p);
-    var px = 12, word = g.word.toUpperCase();
+    var px = Math.min(W, H) >= 700 ? 14 : 12, word = g.word.toUpperCase();
     c.font = px + "px " + T.display;
     var tw = A.textWidth(c, word, px) + 14, th = px + 9;
     // beside it, to the right (the HUD's other numbers are under it); for the
@@ -2364,6 +2553,23 @@
     if (tx + tw > bl - 4) { tx = r.x - p; ty = Math.max(r.y + r.h + pb, lr.bottom - box.top) + 4; }
     tx = clamp(tx, 4, W - tw - 4);
     return { ring: { x: r.x - p, y: r.y - pt, w: r.w + p * 2, h: r.h + pt + pb }, tag: { x: tx, y: ty, w: tw, h: th }, word: word, px: px, on: G.time >= g.t };
+  }
+  // The inbox's: round its count, with the word under it (beside your tile),
+  // or round it in the sheet's title bar, with the word in the gap above
+  function inboxTag(c, g) {
+    var px = W < 480 ? 12 : Math.min(W, H) >= 700 ? 17 : 14, word = g.word.toUpperCase();
+    c.font = px + "px " + T.display;
+    var tw = A.textWidth(c, word, px) + 14, th = px + 9, ring, tx, ty;
+    if (L.side && L.side.h >= 30) {
+      var sm = sideMetrics();
+      ring = { x: L.side.x - 3, y: L.side.y - 3, w: Math.min(L.side.w + 2, sm.slotW * INBOX_MAX + 8), h: sm.used + 4 };
+      tx = ring.x; ty = ring.y + ring.h + 5;
+    } else {
+      var sg = sheetGeom(), iw = (L.inboxW || 80) + 6;
+      ring = { x: sg.s.x + sg.s.w - iw - 3, y: sg.s.y - 1, w: iw + 4, h: sg.tb + 2 };
+      tx = ring.x + ring.w - tw; ty = ring.y - th - 5;
+    }
+    return { ring: ring, tag: { x: clamp(tx, 4, W - tw - 4), y: ty, w: tw, h: th }, word: word, px: px, on: G.time >= g.t };
   }
   function drawTag(c, k) {
     if (!k || !k.on) return;
@@ -2407,8 +2613,9 @@
     var dx = A.yourDoorX(ww) + 13;
     var t = shell.reduceMotion ? 0 : now;
     if (cat.phase === "door") {
+      // in the middle of the gap the door leaves (it's open 20 of its 26)
       var a = clamp((cat.t / (cat.walk * 0.32) - 0.35) * 2.5, 0, 1);
-      if (a > 0) { c.globalAlpha = a; A.catEyes(c, dx, 64, 0.9, Math.sin(now * 3) > 0.97); c.globalAlpha = 1; }
+      if (a > 0) { c.globalAlpha = a; A.catEyes(c, dx - 3, 64, 0.9, Math.sin(now * 3) > 0.97); c.globalAlpha = 1; }
     } else if (cat.phase === "walk") {
       // out of the door and towards the camera, beside you, getting bigger
       var p = clamp(cat.t2 / (cat.walk * 0.68), 0, 1);
@@ -2458,7 +2665,7 @@
     var sr = Math.max(9, rad * 0.5), sx = -rad * 0.86, sy = rad * 0.72;
     A.ell(c, sx, sy, sr, sr);
     A.fill(c, T.ink, 1.6, T.paper);
-    if (name) A.nodIcon(c, sx, sy, sr * 1.45, T.paper);
+    if (name) A.nodIcon(c, sx - sr * 0.06, sy, sr * 1.2, T.paper);
     else A.micIcon(c, sx, sy, sr * 1.45, false, T.paper);
     c.restore();
     // and its key or button underneath, all through the first meeting
@@ -2488,15 +2695,17 @@
     chip(c, r.x + 5, tag.y + tag.h + 5, "Mute again", "left", left < 0.35 ? T.red : T.ink);
   }
 
-  // The camera's off: a label over where your face was, and how long they'll wait
-  function camOffCard(c, r, minY) {
+  // The camera's off: a tag under your name while there's a cat to look at.
+  // Once it's gone, the tag's over where your face was, with a bar running
+  // down for how long they'll wait to see you again.
+  function camOffCard(c, r, under) {
+    if (catAbout()) { chip(c, r.x + 5, under, "Camera off", "left"); return; }
     var size = 12;
     c.font = size + "px " + T.display;
     var cw = A.textWidth(c, "CAMERA OFF", size) + size * 0.9;
-    var cy = Math.max(r.y + r.h * 0.34, minY || 0);
+    var cy = Math.max(r.y + r.h * 0.34, under);
     chip(c, r.x + (r.w - cw) / 2, cy, "Camera off", "left");
-    // how long before they ask: only when there's no cat about
-    if (!catAbout() && G.cam.off > 0) {
+    if (G.cam.off > 0) {
       var left = clamp(1 - G.cam.off / CAM_GRACE, 0, 1);
       var bw = Math.min(r.w * 0.6, 140), bx = r.x + (r.w - bw) / 2, by = cy + size * 2;
       A.rr(c, bx, by, bw, 8, 3);
@@ -2524,7 +2733,6 @@
     ].map(function (b, i) { b.x = r.x + i * (bw + gap); b.y = r.y; b.w = bw; b.h = r.h; return b; });
   }
   function drawTools(c) {
-    var size = clamp(Math.round(L.tools.h * 0.26), 12, 15);
     var showKeys = pointerMode !== "mouse";
     toolButtons().forEach(function (b) {
       var want = G.hint && G.hint.at === b.key;
@@ -2536,36 +2744,42 @@
       c.strokeStyle = want ? T.accent : active ? T.paper : T.ash;
       if (b.key === "mic" && G.mic.live) c.strokeStyle = T.paper;
       c.stroke();
-      var iconS = Math.min(b.h * 0.42, 24);
-      var ix = b.x + b.w / 2, iy = b.y + b.h * (showKeys ? 0.36 : 0.42);
-      var col = T.paper;
-      if (b.key === "mic") A.micIcon(c, ix, iy, iconS, G.mic.live, col);
-      else if (b.key === "cam") A.camIcon(c, ix, iy, iconS, G.cam.on, col);
-      else A.nodIcon(c, ix, iy, iconS, col);
-      c.font = size + "px " + T.display;
+      // the icon, what it does, and its key in small under that. A short
+      // button has room for one line: the key for keys, the name for a mouse.
+      var both = b.h >= 58, ix = b.x + b.w / 2;
+      var iconS = both ? 16 : Math.min(b.h * 0.38, 20), iy = b.y + b.h * (both ? 0.23 : 0.32);
+      if (b.key === "mic") A.micIcon(c, ix, iy, iconS, G.mic.live, T.paper);
+      else if (b.key === "cam") A.camIcon(c, ix, iy, iconS, G.cam.on, T.paper);
+      else A.nodIcon(c, ix, iy, iconS, T.paper);
       c.fillStyle = T.paper;
       c.textAlign = "center";
       c.textBaseline = "middle";
-      // both keys if they fit (down to 12px), otherwise the main one
-      var label = (showKeys ? b.keyName : b.label).toUpperCase(), ls = size;
-      if (showKeys && b.short && A.textWidth(c, label, ls) > b.w - 8) {
-        ls = 12;
-        c.font = ls + "px " + T.display;
-        if (A.textWidth(c, label, ls) > b.w - 8) { ls = size; c.font = ls + "px " + T.display; label = b.short.toUpperCase(); }
-      }
-      A.text(c, label, ix, b.y + b.h - size * 0.85, ls);
+      var line = function (text, y, size) {
+        c.font = size + "px " + T.display;
+        A.text(c, text.toUpperCase(), ix, y, size);
+      };
+      // both keys if they fit, otherwise the main one
+      c.font = "12px " + T.display;
+      var keys = b.short && A.textWidth(c, b.keyName.toUpperCase(), 12) > b.w - 8 ? b.short : b.keyName;
+      if (both) {
+        line(b.label, b.y + b.h * 0.55, 14);
+        c.fillStyle = b.key === "mic" && G.mic.live ? T.paper : T.smoke;
+        line(keys, b.y + b.h - 10, 12);
+      } else line(showKeys ? keys : b.label, b.y + b.h - 10, 12);
     });
   }
 
-  // Tall screens: the inbox beside your tile
-  // the inbox's count and slots, at the top of the column; the rest of the
-  // column is where the callouts land
+  // Tall screens: the inbox beside your tile. Its count and slots are at the
+  // top of the column; the rest is where the callouts land. An upright iPad
+  // has a lot more room: a bigger count, and the emails themselves under it,
+  // with the callouts beside them.
   function sideMetrics() {
-    var size = W < 480 ? 12 : 13;
-    var big = Math.round(clamp(L.side.h * 0.3, 22, 40));
-    return { size: size, big: big, used: size * 1.6 + big + 4 + 9 + 4 };
+    var r = L.side, roomy = r.w >= 360 && r.h >= 170;
+    var size = roomy ? 17 : W < 480 ? 12 : 13;
+    var big = Math.round(clamp(r.h * 0.3, 22, roomy ? 58 : 40));
+    var slotW = Math.min((r.w - 4) / INBOX_MAX, roomy ? 46 : 14), slotH = roomy ? 15 : 9;
+    return { roomy: roomy, size: size, big: big, slotW: slotW, slotH: slotH, used: size * 1.6 + big + 4 + slotH + 4 };
   }
-  function sideUsed() { return sideMetrics().used; }
   function drawSide(c) {
     var r = L.side;
     if (!r || r.h < 30) return;
@@ -2585,13 +2799,50 @@
     c.fillStyle = T.smoke;
     A.text(c, "OF " + INBOX_MAX, r.x + nw + 8, r.y + size * 1.4 + big - size * 1.25, size);
     // ten slots
-    var sw = Math.min((r.w - 4) / INBOX_MAX, 14), sy = r.y + size * 1.6 + big + 4;
-    if (sy + 10 < r.y + r.h) {
+    var sy = r.y + size * 1.6 + big + 4;
+    if (sy + sm.slotH + 1 < r.y + r.h) {
       for (var i = 0; i < INBOX_MAX; i++) {
-        A.rr(c, r.x + 2 + i * sw, sy, sw - 3, 9, 2);
+        A.rr(c, r.x + 2 + i * sm.slotW, sy, sm.slotW - 3, sm.slotH, 2);
         A.fill(c, i < run.inbox ? (i >= INBOX_MAX - 2 ? T.red : T.accent) : T.ink, 1.5, T.paper);
       }
     }
+    if (sm.roomy) drawMailbox(c, r, r.y + sm.used + 8);
+  }
+  // The unread emails, newest first. The one a finished sheet has just
+  // answered is struck through on its way out.
+  function drawMailbox(c, r, top) {
+    var box = mailbox(), rowH = 23, size = 14, n = Math.floor((r.y + r.h - top) / rowH);
+    var gone = G.answered, w = r.w * 0.6;
+    c.save();
+    c.beginPath();
+    c.rect(r.x, top, w, r.y + r.h - top);
+    c.clip();
+    c.textAlign = "left";
+    c.textBaseline = "middle";
+    c.font = size + "px " + T.display;
+    for (var i = 0; i < n; i++) {
+      var out = i === box.length && gone, mail = out ? gone.mail : box[i];
+      if (!mail) break;
+      var y = top + rowH * (i + 0.5);
+      if (i === n - 1 && box.length > n) {
+        c.fillStyle = T.smoke;
+        A.text(c, "AND " + (box.length - n + 1) + " MORE", r.x + 4, y, size);
+        break;
+      }
+      c.globalAlpha = out ? clamp((0.6 - gone.t) * 4, 0, 1) : 1;
+      A.envelope(c, r.x + 13, y - 1, 19, 0);
+      var from = mail.from.toUpperCase() + ":", fw = A.textWidth(c, from, size);
+      c.fillStyle = T.paper;
+      A.text(c, from, r.x + 30, y, size);
+      c.fillStyle = T.smoke;
+      A.text(c, mail.subject.toUpperCase(), r.x + 36 + fw, y, size);
+      if (out) {
+        c.beginPath();
+        c.moveTo(r.x + 2, y); c.lineTo(r.x + 38 + fw + A.textWidth(c, mail.subject.toUpperCase(), size), y);
+        A.stroke(c, 3, T.accent);
+      }
+    }
+    c.restore();
   }
 
   // ---------------------------------------------------------------------------
@@ -2954,7 +3205,7 @@
     c.textAlign = "left";
     c.textBaseline = "middle";
     A.text(c, label, x + 12 + ew, y + h / 2 + size * 0.06, size);
-    return w;
+    return (L.inboxW = w);
   }
 
   function drawFlights(c) {
@@ -3052,17 +3303,17 @@
   }
   function bubbleSize() { return N.flags.clip ? 14 : W < 480 ? 12 : clamp(Math.round(L.tileH * 0.1), 13, 17); }
 
-  function drawBubbles(c, arrowBox, tagBox) {
+  function drawBubbles(c, hintAt, tagBox) {
     var size = bubbleSize();
     var placed = hudBoxes().slice();
-    if (arrowBox) placed.push(arrowBox);
+    if (hintAt) placed.push(hintAt);
     if (tagBox) placed.push({ x: tagBox.x - 2, y: tagBox.y - 3, w: tagBox.w + 4, h: tagBox.h + 6 });
     var hard = hudBoxes().slice();
     hard.push({ x: L.sheet.x, y: L.sheet.y, w: L.sheet.w, h: L.sheet.h });
     hard.push({ x: L.you.x, y: L.you.y, w: L.you.w, h: L.you.h });
     // newest last, so it wins the best spot
     G.bubbles.forEach(function (b) {
-      var fs = b.toYou ? size + 1 : size;
+      var fs = b.who === "you" ? size + 4 : b.toYou ? size + 1 : size;      // "Yep." is the punchline
       c.font = fs + "px " + T.display;
       var lines = wrap(b.text, W < 480 ? 15 : 20);
       var tw = 0;
@@ -3073,9 +3324,13 @@
       if (b.who === "you") {
         var r = L.you;
         tail = { x: r.x + r.w * 0.5, y: r.y + r.h * 0.62 };
-        var tries = [{ x: r.x + r.w * 0.5 - bw / 2, y: r.y - bh - 10 }, { x: r.x - bw - 12, y: r.y + r.h * 0.3 }, { x: r.x + r.w + 12, y: r.y + r.h * 0.3 }];
+        // over your tile, wherever that's clear of the name tag of whoever's
+        // above you (a phone has no gap between the call and your tile)
+        var tries = [0.5, 0.85, 0.2, 0.5].map(function (f) { return { x: r.x + r.w * f - bw / 2, y: r.y - bh - 10 }; });
+        tries.push({ x: r.x - bw - 12, y: r.y + r.h * 0.3 }, { x: r.x + r.w + 12, y: r.y + r.h * 0.3 });
         for (var q = 0; q < tries.length && !box; q++) {
           var t0 = { x: clamp(tries[q].x, 4, W - bw - 4), y: clamp(tries[q].y, 4, H - bh - 4), w: bw, h: bh };
+          if (q < 3 && G.tiles.some(function (t) { return t.tag && !t.hidden && t.dark < 0.5 && overlaps(t0, t.tag, 3); })) continue;
           if (hudBoxes().some(function (p) { return overlaps(t0, p, 3); })) continue;
           if (overlaps(t0, L.sheet, 0) && q < tries.length - 1) continue;
           box = t0;
@@ -3085,8 +3340,11 @@
         var t = tileOf(b.who);
         if (!t) return;
         tail = { x: t.x + t.w / 2, y: t.y + t.h * 0.66 };
+        var over = { x: t.x + t.w / 2 - bw / 2, y: t.y - bh - 6 };
+        var hides = G.tiles.filter(function (o) { return o !== t && o.tag && !o.hidden && overlaps({ x: over.x, y: over.y, w: bw, h: bh }, o.tag, 3); })[0];
+        if (hides && hides.tag.x + hides.tag.w + 4 < t.x + t.w * 0.75) over.x = hides.tag.x + hides.tag.w + 4;
         var cands = [
-          { x: t.x + t.w / 2 - bw / 2, y: t.y - bh - 6 },        // above
+          over,                                                   // above (beside the name tag up there)
           { x: t.x + t.w * 0.75 - bw / 2, y: t.y + 4 },           // inside, top right
           { x: t.x + t.w * 0.25 - bw / 2, y: t.y + 4 },           // inside, top left
           { x: t.x + t.w + 8, y: t.y + t.h * 0.3 - bh / 2 },     // to the right
@@ -3112,37 +3370,41 @@
   }
 
   // ---------------------------------------------------------------------------
-  // The arrow: one thing at a time, until you've shown you know
+  // The pointer: one thing at a time, until you've shown you know
   // ---------------------------------------------------------------------------
+  // Where it points, and how far left and right its tag can go. The buttons'
+  // tags keep to your tile's side of a wide screen, clear of the sheet.
   function hintTarget() {
     var h = G.hint;
     if (!h) return null;
     if (h.at === "box" || h.at === "row") {
       var g = sheetGeom(), b = boxRect(g, g.activeY, h.side || 0);
-      return { x: h.at === "row" ? b.x + g.colW : b.x + b.w / 2, y: b.y + 2, dir: "down" };
+      return { x: h.at === "row" ? b.x + g.colW : b.x + b.w / 2, y: b.y + 3, min: L.sheet.x, max: L.sheet.x + L.sheet.w };
     }
+    var wide = L.mode !== "tall", min = wide ? L.sheet.x + L.sheet.w + 6 : 4;
     if (padsOn()) {
       var pad = root.querySelector('.kit-pad[data-key="' + h.at + '"]');
       if (!pad) return null;
-      var r = pad.getBoundingClientRect(), base = root.getBoundingClientRect();
-      return { x: r.left - base.left + r.width / 2, y: r.top - base.top - 4, dir: "down" };
+      var r = pad.getBoundingClientRect(), base = root.getBoundingClientRect(), x = r.left - base.left + r.width / 2;
+      return { x: x, y: r.top - base.top - 4, min: Math.min(min, x - 20), max: W - 4 };
     }
     var btn = toolButtons().filter(function (b) { return b.key === h.at; })[0];
-    if (btn) return { x: btn.x + btn.w / 2, y: btn.y - 4, dir: "down" };
-    return { x: L.you.x + L.you.w / 2, y: L.you.y + 4, dir: "down" };
+    if (btn) return { x: btn.x + btn.w / 2, y: btn.y - 4, min: Math.min(min, btn.x), max: W - 4 };
+    return { x: L.you.x + L.you.w / 2, y: L.you.y + 4, min: 4, max: W - 4 };
   }
-  function hintBox() {
+  // 13px where there's no height to spare (a phone on its side), up to 22px on an iPad
+  function hintSize() { return H < 430 ? 13 : clamp(Math.round(Math.min(W, H * 1.5) * 0.018 + 4), 15, 22); }
+  function hintBox(c) {
     var t = hintTarget();
     if (!t) return null;
-    var size = W < 480 ? 20 : 24;
-    return { x: t.x - size * 3, y: t.y - size * 2.1, w: size * 6, h: size * 2.1 };
+    var b = A.pointerBox(c, t.x, t.y, G.hint.word, hintSize(), t.min, t.max);
+    return { x: b.x - 4, y: b.y - 9, w: b.w + 8, h: b.h + b.tail + 9 };
   }
   function drawHint(c) {
     var t = hintTarget();
     if (!t) return;
-    var size = W < 480 ? 20 : 24;
     var bob = shell.reduceMotion ? 0 : Math.abs(Math.sin(performance.now() / 250)) * 5;
-    A.arrow(c, t.x, t.y - bob, G.hint.word, size, t.dir, W - 4);
+    A.pointer(c, t.x, t.y - bob, G.hint.word, hintSize(), t.min, t.max);
   }
 
   // ---------------------------------------------------------------------------
@@ -3155,19 +3417,62 @@
   var VOICE_OF = { graham: "graham", rupert: "rupert", pam: "pam", priya: "priya",
                    gaz: "man", dave: "man", keith: "man", bernard: "man", mo: "man", rob: "man", femi: "man", phone: "man",
                    linda: "woman", hannah: "woman" };
+  // You say one thing, so there are a few takes of it, and two brighter ones
+  // for a quick answer.
+  var YEPS = ["sam-yep-1", "sam-yep-2", "sam-yep-3", "sam-yep-4", "sam-yep-5"], KEENS = ["sam-keen-1", "sam-keen-2"];
+  var nextYep = deck(YEPS), nextKeen = deck(KEENS);
   // Recorded lines, by voice (file names in voice/ are <voice>-<slug>.mp3).
   var VOICE_DIR = ((document.currentScript && document.currentScript.src) || "/games/on-mute/on-mute.js").replace(/on-mute\.js(\?.*)?$/, "voice/");
   var VOICE_LINES = {
-    graham: "any-objections|any-questions|anything-left-will-be-binned|are-we-all-here|as-per-sam-s-email|big-thanks-to-sam|busy|can-we-circle-back|can-we-get-a-date-on-that|can-you-hear-us-sam|credit-to-sam-for-that|go-on-then|good-sam-says-we-re-on-track|grand|great-comments-by-friday-then|great-sam-s-owning-it|great-sam-s-presenting|hectic|hi-all|i-ll-book-us-in|i-ll-pick-that-up-with-sam|i-ll-send-this-round-as-an-email|i-ve-got-a-hard-stop|just-a-quick-reminder|just-one-more-thing|just-to-piggyback|kind-regards|let-s-give-it-a-minute|let-s-go-through-the-actions|let-s-park-that|let-s-take-the-rest-offline|like-pam-said|like-sam-said-last-week|lovely-sam-s-sending-it-round|lovely-slides-from-sam|lovely-thursday-it-is|me-same-as-yesterday|mm|not-really|nothing-from-me|ok-it-s-a-no|over-to-priya|pam-any-blockers|pam-are-you-happy-with-that|pam-can-you-own-that|pam-could-you-take-the-minutes|pam-did-you-get-that|pam-shall-we-say-thursday|please-label-your-milk|priya-happy-with-that|priya-you-go-first|quick-one-from-me-no-it-s-fine|quiet|right-i-ll-let-you-all-go|right-let-me-read-this-out|sam-and-i-were-just-saying|sam-any-blockers|sam-anything-to-add|sam-are-we-on-track|sam-are-you-across-this|sam-are-you-free-after-this|sam-are-you-happy-with-that|sam-are-you-ok-to-own-that|sam-are-you-still-with-us|sam-can-you-cover-saturday|sam-can-you-present-it-next-week|sam-can-you-see-my-screen|sam-can-you-send-that-round|sam-can-you-share-your-screen|sam-could-you-take-the-minutes|sam-did-that-go-out|sam-did-you-get-a-chance-to-look|sam-did-you-read-the-doc|sam-does-that-work-for-you|sam-flagged-that|sam-happy-to-do-the-slides|sam-is-that-a-no|sam-knows-the-history|sam-s-across-that|sam-s-been-great-on-this|sam-s-got-the-spreadsheet|sam-s-on-the-next-one-too|sam-shall-we-say-thursday|sam-sorted-that|sam-will-remember|saturday-it-is|sent-from-my-phone|shall-we-start|so-you-do-have-blockers|sorry-i-was-on-mute|thanks-in-advance|thanks-priya|thanks-sam|thanks-sam-stop-sharing|that-s-sam-s-area|that-s-still-open|the-fridge-will-be-cleared-on-friday|the-kitchen-is-not-a-storage-area|the-microwave-is-also-not-a-storage-area|this-includes-the-yoghurts|thoughts|thursday|wet|who-s-taking-notes",
-    man: "all-good|another-one-done|as-per-sam-s-email|big-thanks-to-sam|busy|can-everyone-see-me|can-you-hear-me-now|can-you-hear-us-sam|can-you-make-it-bigger|credit-to-sam-for-that|fine|go-on-then|good-sam-says-we-re-on-track|grand|great-comments-by-friday-then|great-sam-s-owning-it|great-sam-s-presenting|hectic|hello-hello|i-ll-book-us-in|i-ll-pick-that-up-with-sam|i-m-doing-my-steps|is-my-camera-on|is-that-live|like-sam-said-last-week|long|love-a-spreadsheet|lovely-sam-s-sending-it-round|lovely-slides-from-sam|lovely-thanks-sam|meetings|mixed|mm|no|nope|not-really|ongoing|quiet|sam-and-i-were-just-saying|sam-any-blockers|sam-anything-to-add|sam-are-we-on-track|sam-are-you-across-this|sam-are-you-free-after-this|sam-are-you-happy-with-that|sam-are-you-ok-to-own-that|sam-are-you-still-with-us|sam-can-you-cover-saturday|sam-can-you-present-it-next-week|sam-can-you-see-my-screen|sam-can-you-send-that-round|sam-could-you-take-the-minutes|sam-did-that-go-out|sam-did-you-get-a-chance-to-look|sam-did-you-read-the-doc|sam-does-that-work-for-you|sam-flagged-that|sam-happy-to-do-the-slides|sam-is-that-a-no|sam-knows-the-history|sam-s-across-that|sam-s-been-great-on-this|sam-s-got-the-spreadsheet|sam-s-on-the-next-one-too|sam-shall-we-say-thursday|sam-sorted-that|sam-will-remember|saturday-it-is|so-you-do-have-blockers|sorry-tunnel|sorry-you-cut-out-can-you-repeat-that|thanks-sam|that-s-sam-s-area|thursday|very-colourful|very-efficient|wet",
-    pam: "friday|got-it|grand|i-did-them-last-time|meetings|mixed|mm|no|none|not-really|ongoing|quiet|thursday|wet",
-    priya: "another-one-done|as-per-sam-s-email|big-thanks-to-sam|blocked-by-dave|blocker-this-meeting|blockers-meetings|busy|can-we-circle-back|can-we-get-a-date-on-that|can-you-hear-us-sam|can-you-make-it-bigger|credit-to-sam-for-that|fine|go-on-then|grand|great-comments-by-friday-then|great-sam-s-presenting|hectic|i-ll-book-us-in|i-ll-pick-that-up-with-sam|is-that-live|just-to-piggyback|let-s-go-through-the-actions|let-s-park-that|like-pam-said|like-sam-said-last-week|long|love-a-spreadsheet|lovely-sam-s-sending-it-round|lovely-slides-from-sam|lovely-thanks-sam|lovely-thursday-it-is|mixed|no-blockers|ok-it-s-a-no|ongoing|pam-any-blockers|pam-are-you-happy-with-that|pam-could-you-take-the-minutes|pam-did-you-get-that|pam-shall-we-say-thursday|quiet|sam-and-i-were-just-saying|sam-any-blockers|sam-anything-to-add|sam-are-we-on-track|sam-are-you-across-this|sam-are-you-free-after-this|sam-are-you-happy-with-that|sam-are-you-ok-to-own-that|sam-are-you-still-with-us|sam-can-you-cover-saturday|sam-can-you-present-it-next-week|sam-can-you-see-my-screen|sam-can-you-send-that-round|sam-could-you-take-the-minutes|sam-did-that-go-out|sam-did-you-get-a-chance-to-look|sam-did-you-read-the-doc|sam-does-that-work-for-you|sam-flagged-that|sam-happy-to-do-the-slides|sam-is-that-a-no|sam-knows-the-history|sam-s-across-that|sam-s-been-great-on-this|sam-s-got-the-spreadsheet|sam-s-on-the-next-one-too|sam-shall-we-say-thursday|sam-sorted-that|sam-will-remember|saturday-it-is|so-you-do-have-blockers|sorry-i-was-on-mute|thanks|thanks-sam|that-s-sam-s-area|thursday|today-a-workshop-about-workshops|today-meetings|today-more-meetings|very-colourful|very-efficient|yesterday-a-workshop|yesterday-emails|yesterday-meetings|yesterday-the-deck",
-    rupert: "any-objections|any-questions|anyone|are-we-all-here|as-per-sam-s-email|big-quarter|big-thanks-to-sam|can-everyone-hear-me|can-everyone-see-my-screen|can-you-hear-us-sam|credit-to-sam-for-that|does-that-make-sense|exciting-times|exciting-times-bye|go-on-then|good-sam-says-we-re-on-track|great-sam-s-owning-it|great-sam-s-presenting|huge-shout-out-to-everyone|i-ll-pick-that-up-with-sam|is-everyone-happy|is-it-just-me|let-s-go-round-one-word-on-your-week|like-sam-said-last-week|lovely-sam-s-sending-it-round|lovely-slides-from-sam|lovely-thanks-all|next-slide|ok-it-s-a-no|our-values-haven-t-changed|sam|sam-and-i-were-just-saying|sam-any-blockers|sam-anything-to-add|sam-are-we-on-track|sam-are-you-across-this|sam-are-you-free-after-this|sam-are-you-happy-with-that|sam-are-you-ok-to-own-that|sam-are-you-still-with-us|sam-can-you-cover-saturday|sam-can-you-present-it-next-week|sam-can-you-see-my-screen|sam-can-you-send-that-round|sam-could-you-take-the-minutes|sam-did-that-go-out|sam-did-you-get-a-chance-to-look|sam-did-you-read-the-doc|sam-does-that-work-for-you|sam-flagged-that|sam-happy-to-do-the-slides|sam-is-that-a-no|sam-knows-the-history|sam-s-across-that|sam-s-been-great-on-this|sam-s-got-the-spreadsheet|sam-s-on-the-next-one-too|sam-shall-we-say-thursday|sam-sorted-that|sam-will-remember|saturday-it-is|synergy|thanks-sam|that-s-sam-s-area|thoughts|we-re-a-family|we-re-on-a-journey|wellbeing-is-a-priority|who-s-taking-notes",
-    woman: "all-good|as-per-sam-s-email|busy|can-we-circle-back|fine|go-on-then|grand|great-sam-s-owning-it|i-ll-book-us-in|i-ll-pick-that-up-with-sam|just-to-piggyback|let-s-go-through-the-actions|let-s-park-that|long|meetings|mixed|mm|no|nope|not-really|ongoing|quiet|sam-and-i-were-just-saying|sam-any-blockers|sam-anything-to-add|sam-are-you-free-after-this|sam-are-you-ok-to-own-that|sam-are-you-still-with-us|sam-could-you-take-the-minutes|sam-s-been-great-on-this|sam-s-on-the-next-one-too|sam-will-remember|so-you-do-have-blockers|sorry-i-m-eating|sorry-i-was-on-mute|thanks-sam|thursday|wet"
+    graham: "all-good|any-objections|any-questions|anyone|anything-left-will-be-binned|are-we-all-here|as-per-sam-s-email|big-thanks-to-sam|busy|camera-on-please-sam|can-everyone-see-my-screen|can-we-circle-back|can-we-get-a-date-on-that|can-we-see-you-sam|can-you-hear-us-sam|credit-to-sam-for-that|does-that-make-sense|earth-to-sam|fine|go-on-then|good-sam-says-we-re-on-track|grand|great-comments-by-friday-then|great-sam-s-on-it|great-sam-s-owning-it|great-sam-s-presenting|hectic|hello-puss|hi-all|i-ll-book-us-in|i-ll-pick-that-up-with-sam|i-ll-send-this-round-as-an-email|i-ll-share-it-myself|i-ll-take-that-as-a-yes|i-ve-got-a-hard-stop|is-everyone-happy|is-it-just-me|is-that-a-cat|is-that-a-dishwasher|just-a-quick-reminder|just-flagging-my-email-sam|just-one-more-thing|just-to-piggyback|kind-regards|let-s-come-back-to-sam|let-s-give-it-a-minute|let-s-go-through-the-actions|let-s-park-that|let-s-take-the-rest-offline|like-pam-said|like-sam-said-last-week|long|lovely-a-cat-s-bum|lovely-action-on-sam|lovely-sam-s-sending-it-round|lovely-slides-from-sam|lovely-thursday-it-is|me-same-as-yesterday|meetings|mixed|mm|no|nope|not-really|nothing-from-me|ok-it-s-a-no|ongoing|over-to-priya|pam-any-blockers|pam-are-you-happy-with-that|pam-can-you-own-that|pam-could-you-take-the-minutes|please-label-your-milk|priya-happy-with-that|priya-you-go-first|quick-one-from-me-no-it-s-fine|quiet|right-i-ll-let-you-all-go|right-let-me-read-this-out|sam-and-i-were-just-saying|sam-any-blockers|sam-anything-to-add|sam-are-we-on-track|sam-are-you-across-this|sam-are-you-free-after-this|sam-are-you-happy-with-that|sam-are-you-ok-to-own-that|sam-are-you-still-with-us|sam-can-you-cover-saturday|sam-can-you-present-it-next-week|sam-can-you-see-my-screen|sam-can-you-send-that-round|sam-can-you-share-your-screen|sam-check-your-inbox|sam-could-you-take-the-minutes|sam-did-that-go-out|sam-did-you-get-a-chance-to-look|sam-did-you-read-the-doc|sam-did-you-see-my-email|sam-does-that-work-for-you|sam-flagged-that|sam-frozen|sam-happy-to-do-the-slides|sam-i-ve-emailed-you-about-this|sam-is-that-a-no|sam-knows-the-history|sam-never-mind|sam-s-across-that|sam-s-been-great-on-this|sam-s-cat-has-joined|sam-s-gone-dark|sam-s-gone-quiet|sam-s-got-the-spreadsheet|sam-s-not-with-us|sam-s-on-the-next-one-too|sam-s-volunteered|sam-shall-we-say-thursday|sam-sorted-that|sam-will-remember|sam-will-take-the-minutes|sam-you-re-not-on-mute|sam-you-re-on-mute|sam|saturday-it-is|sent-from-my-phone|shall-we-start|so-you-do-have-blockers|someone-s-not-on-mute|sorry-i-was-on-mute|sorry-you-broke-up-there|sounds-like-a-spin-cycle|thanks-in-advance|thanks-priya|thanks-sam-i-ll-send-it-over|thanks-sam-stop-sharing|thanks-sam|that-s-sam-s-area|that-s-still-open|the-cat-s-on-mute-too|the-fridge-will-be-cleared-on-friday|the-kitchen-is-not-a-storage-area|the-microwave-is-also-not-a-storage-area|this-includes-the-yoghurts|thoughts|thursday|we-can-t-hear-a-nod-sam|we-can-t-see-a-nod-sam|we-ve-lost-sam|wet|who-s-taking-notes",
+    man: "all-good|another-one-done|as-per-sam-s-email|big-thanks-to-sam|busy|camera-on-please-sam|can-everyone-see-me|can-we-see-you-sam|can-you-hear-me-now|can-you-hear-us-sam|can-you-make-it-bigger|can-you-zoom-in|credit-to-sam-for-that|earth-to-sam|fine|go-on-then|good-sam-says-we-re-on-track|grand|great-comments-by-friday-then|great-sam-s-on-it|great-sam-s-owning-it|great-sam-s-presenting|hectic|hello-hello|hello-puss|i-ll-book-us-in|i-ll-pick-that-up-with-sam|i-ll-take-that-as-a-yes|i-m-doing-my-steps|is-my-camera-on|is-that-a-cat|is-that-a-dishwasher|is-that-a-n-a|is-that-live|just-flagging-my-email-sam|let-s-come-back-to-sam|like-sam-said-last-week|long|love-a-spreadsheet|lovely-a-cat-s-bum|lovely-action-on-sam|lovely-sam-s-sending-it-round|lovely-slides-from-sam|lovely-thanks-sam|lovely-thursday-it-is|meetings|mixed|mm|no|nope|not-really|ok-it-s-a-no|ongoing|quiet|sam-and-i-were-just-saying|sam-any-blockers|sam-anything-to-add|sam-are-we-on-track|sam-are-you-across-this|sam-are-you-free-after-this|sam-are-you-happy-with-that|sam-are-you-ok-to-own-that|sam-are-you-still-with-us|sam-can-you-cover-saturday|sam-can-you-present-it-next-week|sam-can-you-see-my-screen|sam-can-you-send-that-round|sam-check-your-inbox|sam-could-you-take-the-minutes|sam-did-that-go-out|sam-did-you-get-a-chance-to-look|sam-did-you-read-the-doc|sam-did-you-see-my-email|sam-does-that-work-for-you|sam-flagged-that|sam-frozen|sam-happy-to-do-the-slides|sam-i-ve-emailed-you-about-this|sam-is-that-a-no|sam-knows-the-history|sam-never-mind|sam-s-across-that|sam-s-been-great-on-this|sam-s-cat-has-joined|sam-s-gone-dark|sam-s-gone-quiet|sam-s-got-the-spreadsheet|sam-s-not-with-us|sam-s-on-the-next-one-too|sam-s-volunteered|sam-shall-we-say-thursday|sam-sorted-that|sam-will-remember|sam-will-take-the-minutes|sam-you-re-not-on-mute|sam-you-re-on-mute|sam|saturday-it-is|so-you-do-have-blockers|someone-s-not-on-mute|sorry-tunnel|sorry-you-broke-up-there|sorry-you-cut-out-can-you-repeat-that|sounds-like-a-spin-cycle|thanks-sam-i-ll-send-it-over|thanks-sam|that-s-not-right|that-s-sam-s-area|the-cat-s-on-mute-too|thursday|very-colourful|very-efficient|we-can-t-hear-a-nod-sam|we-can-t-see-a-nod-sam|we-ve-lost-sam|wet|why-s-it-doing-that",
+    pam: "all-good|busy|fine|friday|got-it|grand|great-sam-s-on-it|hectic|hello-puss|i-did-them-last-time|is-that-a-cat|just-flagging-my-email-sam|long|lovely-a-cat-s-bum|lovely-action-on-sam|meetings|mixed|mm|no|none|nope|not-really|ongoing|quiet|sam-check-your-inbox|sam-did-you-see-my-email|sam-i-ve-emailed-you-about-this|sam-s-cat-has-joined|sam-s-volunteered|sam-will-take-the-minutes|thanks-sam-i-ll-send-it-over|the-cat-s-on-mute-too|thursday|we-can-t-see-a-nod-sam|wet",
+    priya: "all-good|another-one-done|as-per-sam-s-email|big-thanks-to-sam|blocked-by-dave|blocker-this-meeting|blockers-meetings|busy|camera-on-please-sam|can-we-circle-back|can-we-get-a-date-on-that|can-we-see-you-sam|can-you-hear-us-sam|can-you-make-it-bigger|can-you-zoom-in|credit-to-sam-for-that|earth-to-sam|fine|go-on-then|good-sam-says-we-re-on-track|grand|great-comments-by-friday-then|great-sam-s-on-it|great-sam-s-owning-it|great-sam-s-presenting|hectic|hello-puss|i-ll-book-us-in|i-ll-pick-that-up-with-sam|i-ll-take-that-as-a-yes|i-ve-got-a-hard-stop|is-that-a-cat|is-that-a-dishwasher|is-that-a-n-a|is-that-live|just-flagging-my-email-sam|just-to-piggyback|let-s-come-back-to-sam|let-s-go-through-the-actions|let-s-park-that|like-pam-said|like-sam-said-last-week|long|love-a-spreadsheet|lovely-a-cat-s-bum|lovely-action-on-sam|lovely-sam-s-sending-it-round|lovely-slides-from-sam|lovely-thanks-sam|lovely-thursday-it-is|meetings|mixed|mm|no-blockers|no|nope|not-really|ok-it-s-a-no|ongoing|pam-can-we-sync-after-this|pam-did-you-get-that|pam-did-you-see-my-deck|pam-fancy-a-workshop-on-it|pam-how-s-the-tracker-going|pam-shall-we-say-thursday|quiet|sam-and-i-were-just-saying|sam-any-blockers|sam-anything-to-add|sam-are-we-on-track|sam-are-you-across-this|sam-are-you-free-after-this|sam-are-you-happy-with-that|sam-are-you-ok-to-own-that|sam-are-you-still-with-us|sam-can-you-cover-saturday|sam-can-you-present-it-next-week|sam-can-you-see-my-screen|sam-can-you-send-that-round|sam-check-your-inbox|sam-could-you-take-the-minutes|sam-did-that-go-out|sam-did-you-get-a-chance-to-look|sam-did-you-read-the-doc|sam-did-you-see-my-email|sam-does-that-work-for-you|sam-flagged-that|sam-frozen|sam-happy-to-do-the-slides|sam-i-ve-emailed-you-about-this|sam-is-that-a-no|sam-knows-the-history|sam-never-mind|sam-s-across-that|sam-s-been-great-on-this|sam-s-cat-has-joined|sam-s-gone-dark|sam-s-gone-quiet|sam-s-got-the-spreadsheet|sam-s-not-with-us|sam-s-on-the-next-one-too|sam-s-volunteered|sam-shall-we-say-thursday|sam-sorted-that|sam-will-remember|sam-will-take-the-minutes|sam-you-re-not-on-mute|sam-you-re-on-mute|sam|saturday-it-is|so-you-do-have-blockers|someone-s-not-on-mute|sorry-i-was-on-mute|sorry-you-broke-up-there|sounds-like-a-spin-cycle|thanks-sam-i-ll-send-it-over|thanks-sam|thanks|that-s-not-right|that-s-sam-s-area|that-s-still-open|the-cat-s-on-mute-too|thursday|today-a-workshop-about-workshops|today-meetings|today-more-meetings|today-the-deck-again|very-colourful|very-efficient|we-can-t-hear-a-nod-sam|we-can-t-see-a-nod-sam|we-ve-lost-sam|wet|why-s-it-doing-that|yesterday-a-workshop|yesterday-emails|yesterday-meetings|yesterday-the-deck",
+    rupert: "any-objections|any-questions|anyone|are-we-all-here|as-per-sam-s-email|big-quarter|big-thanks-to-sam|camera-on-please-sam|can-everyone-hear-me|can-everyone-see-my-screen|can-we-see-you-sam|can-you-hear-us-sam|credit-to-sam-for-that|does-that-make-sense|earth-to-sam|exciting-times-bye|exciting-times|go-on-then|good-sam-says-we-re-on-track|great-comments-by-friday-then|great-sam-s-on-it|great-sam-s-owning-it|great-sam-s-presenting|hello-puss|huge-shout-out-to-everyone|i-ll-book-us-in|i-ll-pick-that-up-with-sam|i-ll-take-that-as-a-yes|is-everyone-happy|is-it-just-me|is-that-a-cat|is-that-a-dishwasher|just-flagging-my-email-sam|let-s-come-back-to-sam|let-s-go-round-one-word-on-your-week|let-s-skip-sam|like-sam-said-last-week|lovely-a-cat-s-bum|lovely-action-on-sam|lovely-sam-s-sending-it-round|lovely-slides-from-sam|lovely-thanks-all|lovely-thursday-it-is|next-slide|ok-it-s-a-no|our-values-haven-t-changed|sam-and-i-were-just-saying|sam-any-blockers|sam-anything-to-add|sam-are-we-on-track|sam-are-you-across-this|sam-are-you-free-after-this|sam-are-you-happy-with-that|sam-are-you-ok-to-own-that|sam-are-you-still-with-us|sam-can-you-cover-saturday|sam-can-you-present-it-next-week|sam-can-you-see-my-screen|sam-can-you-send-that-round|sam-check-your-inbox|sam-could-you-take-the-minutes|sam-did-that-go-out|sam-did-you-get-a-chance-to-look|sam-did-you-read-the-doc|sam-did-you-see-my-email|sam-does-that-work-for-you|sam-flagged-that|sam-frozen|sam-happy-to-do-the-slides|sam-i-ve-emailed-you-about-this|sam-is-that-a-no|sam-knows-the-history|sam-never-mind|sam-s-across-that|sam-s-been-great-on-this|sam-s-cat-has-joined|sam-s-gone-dark|sam-s-gone-quiet|sam-s-got-the-spreadsheet|sam-s-not-with-us|sam-s-on-the-next-one-too|sam-s-volunteered|sam-shall-we-say-thursday|sam-sorted-that|sam-will-remember|sam-will-take-the-minutes|sam-you-re-not-on-mute|sam-you-re-on-mute|sam|saturday-it-is|so-you-do-have-blockers|someone-s-not-on-mute|sorry-you-broke-up-there|sounds-like-a-spin-cycle|synergy|thanks-sam-i-ll-send-it-over|thanks-sam|that-s-sam-s-area|the-cat-s-on-mute-too|thoughts|we-can-t-hear-a-nod-sam|we-can-t-see-a-nod-sam|we-re-a-family|we-re-on-a-journey|we-ve-lost-sam|wellbeing-is-a-priority|who-s-taking-notes",
+    woman: "all-good|as-per-sam-s-email|big-thanks-to-sam|busy|can-we-circle-back|can-we-get-a-date-on-that|can-you-hear-us-sam|credit-to-sam-for-that|earth-to-sam|fine|go-on-then|good-sam-says-we-re-on-track|grand|great-comments-by-friday-then|great-sam-s-on-it|great-sam-s-owning-it|great-sam-s-presenting|hectic|hello-puss|i-ll-book-us-in|i-ll-pick-that-up-with-sam|i-ll-take-that-as-a-yes|i-ve-got-a-hard-stop|is-that-a-cat|just-flagging-my-email-sam|just-to-piggyback|let-s-come-back-to-sam|let-s-go-through-the-actions|let-s-park-that|like-sam-said-last-week|long|lovely-a-cat-s-bum|lovely-action-on-sam|lovely-sam-s-sending-it-round|lovely-slides-from-sam|lovely-thursday-it-is|meetings|mixed|mm|no|nope|not-really|ok-it-s-a-no|ongoing|quiet|sam-and-i-were-just-saying|sam-any-blockers|sam-anything-to-add|sam-are-we-on-track|sam-are-you-across-this|sam-are-you-free-after-this|sam-are-you-happy-with-that|sam-are-you-ok-to-own-that|sam-are-you-still-with-us|sam-can-you-cover-saturday|sam-can-you-present-it-next-week|sam-can-you-see-my-screen|sam-can-you-send-that-round|sam-check-your-inbox|sam-could-you-take-the-minutes|sam-did-that-go-out|sam-did-you-get-a-chance-to-look|sam-did-you-read-the-doc|sam-did-you-see-my-email|sam-does-that-work-for-you|sam-flagged-that|sam-frozen|sam-happy-to-do-the-slides|sam-i-ve-emailed-you-about-this|sam-is-that-a-no|sam-knows-the-history|sam-never-mind|sam-s-across-that|sam-s-been-great-on-this|sam-s-cat-has-joined|sam-s-gone-quiet|sam-s-got-the-spreadsheet|sam-s-not-with-us|sam-s-on-the-next-one-too|sam-s-volunteered|sam-shall-we-say-thursday|sam-sorted-that|sam-will-remember|sam-will-take-the-minutes|sam-you-re-on-mute|sam|saturday-it-is|so-you-do-have-blockers|sorry-i-m-eating|sorry-i-was-on-mute|sorry-you-broke-up-there|thanks-sam-i-ll-send-it-over|thanks-sam|that-s-sam-s-area|that-s-still-open|the-cat-s-on-mute-too|thursday|we-can-t-hear-a-nod-sam|we-can-t-see-a-nod-sam|we-ve-lost-sam|wet"
   };
-  N.sound.voices(VOICE_DIR, [].concat.apply([], Object.keys(VOICE_LINES).map(function (who) {
-    return VOICE_LINES[who].split("|").map(function (s) { return who + "-" + s; });
-  })));
+  var RECORDED = {};
+  Object.keys(VOICE_LINES).forEach(function (v) {
+    VOICE_LINES[v].split("|").forEach(function (s) { RECORDED[v + "-" + s] = true; });
+  });
+  // They come down a meeting at a time, so nobody downloads the whole day for
+  // one stand-up: your yeps, what's planned in the order it's said, then what
+  // anyone on this call might say back to you.
+  function fetchVoices(st) {
+    var planned = [], might = [], end = st.time + (st.overrun || 0);
+    var here = st.cast.filter(function (id) { return VOICE_OF[id] && id !== "phone" && id !== "dave"; });
+    function at(t, who, line) { planned.push({ t: t, who: who, line: line }); }
+    function maybe(who, lines) { [].concat(who).forEach(function (id) { lines.forEach(function (l) { might.push({ who: id, line: l }); }); }); }
+    G.beats.forEach(function (b) {
+      at(b.t, b.who, b.line);
+      at(b.t + 1, b.who, b.reply);
+      if (b.kind === "name") maybe(b.who, MISS_NAME);
+      if (b.kind === "ask") maybe(b.who, (b.agree ? [TAKE_AS_YES] : MISS_ASK).concat(NOD_AT_ASK));
+      if (b.kind === "cat") maybe(here, CAT_SEEN);
+      if (b.kind === "round") {
+        [ROUND_ASK, ROUND_YOU, ROUND_END].forEach(function (l, i) { at(b.t + i * 4, st.host, l); });
+        G.roundOrder.forEach(function (r, i) { at(b.t + 2 + i, r.id, r.word); });
+        maybe(st.host, [ROUND_SKIP, NOD_AT_ASK]);
+      }
+      if (b.kind === "share") {
+        at(b.t + 9, st.host, SHARE_END);
+        maybe(st.host, [SHARE_OWN, NOD_AT_ASK]);
+        maybe(here, SHARE_LINES.concat(SHARE_SAVED, SHARE_OOPS));
+      }
+    });
+    G.chat.forEach(function (q) {
+      q.lines.forEach(function (l) { at(l.t, l.who, l.line); at(l.t + 1, l.replyBy || l.target, l.reply); });
+    });
+    at(end, st.host, ENDS[run.stage]);
+    maybe(here, VOLUNTEER.concat(NOD_NO_CAM));
+    maybe(st.id === "email" ? here : st.host, DISH.concat(CAM_LONG));
+    if (run.mods.forgive) maybe(here, [FORGIVEN]);
+    maybe(here, CHASE);
+    planned.sort(function (a, b) { return a.t - b.t; });
+    N.sound.voices(VOICE_DIR, YEPS.concat(KEENS, planned.concat(might).map(function (l) {
+      return VOICE_OF[l.who] + "-" + N.sound.slug(l.line || "");
+    }).filter(function (id) { return RECORDED[id]; })));
+  }
   var sfx = {
     paste: function (streak) {
       N.sound.tone(620 + Math.min(streak, 36) * 18, 0.035, { vol: 0.05 });
@@ -3188,7 +3493,15 @@
     named: function () { N.sound.tone(523, 0.09, { type: "triangle", vol: 0.08 }); N.sound.tone(659, 0.12, { type: "triangle", vol: 0.08, delay: 0.1 }); },
     asked: function () { N.sound.tone(440, 0.22, { type: "triangle", slide: 880, vol: 0.09 }); },
     nod: function () { N.sound.tone(220, 0.08, { type: "triangle", vol: 0.07 }); N.sound.tone(196, 0.1, { type: "triangle", vol: 0.07, delay: 0.12 }); },
-    yep: function () { N.sound.tone(330, 0.12, { type: "square", slide: 250, vol: 0.06 }); },
+    // you, out loud, over whoever's asking rather than instead of them
+    yep: function (keen) {
+      var c = N.sound.ctx(), buf = !N.sound.isMuted() && N.sound.line(keen ? nextKeen() : nextYep());
+      if (!buf || c.state !== "running") { N.sound.tone(330, 0.12, { type: "square", slide: 250, vol: 0.06 }); return; }
+      var src = c.createBufferSource();
+      src.buffer = buf;
+      src.connect(N.sound.out());
+      src.start();
+    },
     unmute: function () { N.sound.tone(900, 0.04, { vol: 0.04 }); N.sound.tone(1300, 0.05, { vol: 0.04, delay: 0.05 }); },
     mute: function () { N.sound.tone(1300, 0.04, { vol: 0.04 }); N.sound.tone(900, 0.05, { vol: 0.04, delay: 0.05 }); },
     cam: function (on) { N.sound.noise(0.05, { freq: 2600, vol: 0.08 }); N.sound.tone(on ? 1000 : 700, 0.04, { vol: 0.03 }); },
@@ -3208,13 +3521,22 @@
     },
     // a blip a syllable, in their own voice, or their recorded line
     // (DESIGN.md, section 9) when there is one
-    voice: function (who, text) {
-      if (VOICE_OF[who] && N.sound.speak(VOICE_OF[who], text, { polite: who !== "you" && !/Sam/.test(text) })) return;
+    // mode: "force" (over anyone), "polite" (not over anyone) or "blip".
+    // Returns how long it lasts (the recording, or the blips), 0 for silence.
+    voice: function (who, text, mode) {
+      if (N.sound.isMuted()) return mode === "blip" || (mode === "polite" && floorBusy()) ? 0 : clipLen(who, text);
+      if (VOICE_OF[who] && mode !== "blip") {
+        var d = N.sound.speak(VOICE_OF[who], text, { polite: mode !== "force" });
+        if (d) return d;
+        if (clipLen(who, text)) return 0;     // recorded, but someone's talking: just the bubble
+      }
+      if (mode === "polite" && floorBusy()) return 0;   // no blips over a voice
       var base = VOICES[who] || 200;
       var n = Math.min(7, Math.max(1, Math.round(text.split(" ").length * 1.3)));
       for (var i = 0; i < n; i++) {
-        N.sound.tone(base * (0.92 + Math.random() * 0.2), 0.05, { type: who === "notes" ? "square" : "square", vol: 0.022, delay: i * 0.085 });
+        N.sound.tone(base * (0.92 + Math.random() * 0.2), 0.05, { type: "square", vol: 0.022, delay: i * 0.085 });
       }
+      return n * 0.085 + 0.1;
     }
   };
 

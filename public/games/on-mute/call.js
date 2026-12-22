@@ -1,6 +1,6 @@
 // On Mute: the call, drawn in code. The people in their tiles, the rooms
 // behind them, your kitchen, the dishwasher, the cat, and the small pieces
-// of interface drawn on the canvas (speech bubbles, stamps, the arrow).
+// of interface drawn on the canvas (speech bubbles, stamps, the pointer).
 //
 // A tile is drawn in its own units: 100 of them from top to bottom, with x
 // measured from the middle of the tile, so the person sits in the middle
@@ -129,12 +129,11 @@
     String(str).split(" ").forEach(function (word, i) { w += c.measureText(word).width + (i ? size * GAP : 0); });
     return w;
   }
-  function text(c, str, x, y, size, how) {
+  function text(c, str, x, y, size) {
     var words = String(str).split(" ");
     var align = c.textAlign, w = textWidth(c, str, size);
     var at = align === "center" ? x - w / 2 : align === "right" || align === "end" ? x - w : x;
     c.textAlign = "left";
-    if (how === "both") words.reduce(function (p, word) { c.strokeText(word, p, y); return p + c.measureText(word).width + size * GAP; }, at);
     words.reduce(function (p, word) { c.fillText(word, p, y); return p + c.measureText(word).width + size * GAP; }, at);
     c.textAlign = align;
   }
@@ -1379,39 +1378,41 @@
     return { w: w * grow, h: h * grow };
   }
 
-  // A bobbing arrow pointing down at x, y (or left at it, dir "left"), with
-  // a word over it
-  function arrow(c, x, y, word, size, dir, maxRight) {
-    var s = size / 22;
+  // The pointer (DESIGN.md, section 10): a word on a violet tag with a tail,
+  // whose tip lands on x, y. The name tags are ink, so this one doesn't look
+  // like another of them; its paper edge keeps it clean over the sheet's
+  // rows and its ink edge over the white. minX and maxX keep it on screen
+  // (the tail still points at x). pointerBox says where it goes.
+  function pointerBox(c, x, y, word, px, minX, maxX) {
+    c.font = px + "px " + T.display;
+    var w = textWidth(c, word.toUpperCase(), px) + px * 1.3, h = px * 1.8, tail = px * 0.8;
+    var left = Math.max(minX, Math.min(maxX - w, x - w / 2));
+    return { x: left, y: y - tail - h, w: w, h: h, tail: tail };
+  }
+  function pointer(c, x, y, word, px, minX, maxX) {
+    var b = pointerBox(c, x, y, word, px, minX, maxX);
+    var r = px * 0.35, hw = px * 0.62, bottom = b.y + b.h;
+    var tx = Math.max(b.x + r + hw, Math.min(b.x + b.w - r - hw, x));
     c.save();
-    c.translate(x, y);
-    c.scale(s, s);
-    c.save();
-    if (dir === "left") c.rotate(Math.PI / 2);
-    if (dir === "up") c.rotate(Math.PI);
-    if (dir === "right") c.rotate(-Math.PI / 2);
     c.lineJoin = "round";
     c.beginPath();
-    c.moveTo(-5, -22); c.lineTo(5, -22); c.lineTo(5, -12); c.lineTo(11, -12); c.lineTo(0, 0); c.lineTo(-11, -12); c.lineTo(-5, -12);
+    c.moveTo(b.x + r, b.y);
+    c.arcTo(b.x + b.w, b.y, b.x + b.w, bottom, r);
+    c.arcTo(b.x + b.w, bottom, b.x, bottom, r);
+    c.lineTo(tx + hw, bottom);
+    c.lineTo(x, y);
+    c.lineTo(tx - hw, bottom);
+    c.arcTo(b.x, bottom, b.x, b.y, r);
+    c.arcTo(b.x, b.y, b.x + b.w, b.y, r);
     c.closePath();
-    fill(c, T.paper, 2);
-    c.restore();
-    var fs = Math.max(12, 16 / s);
-    c.font = fs + "px " + T.display;
-    c.textAlign = dir === "left" ? "left" : dir === "right" ? "right" : "center";
-    c.textBaseline = dir === "up" ? "top" : "bottom";
-    c.lineWidth = 3.4;
-    c.strokeStyle = T.ink;
+    stroke(c, 8, T.ink);
+    stroke(c, 5, T.paper);
+    c.fillStyle = T.accent;
+    c.fill();
     c.fillStyle = T.paper;
-    var tx = dir === "left" ? 4 : dir === "right" ? -4 : 0, ty = dir === "left" || dir === "right" ? -13 : dir === "up" ? 25 : -25;
-    if (maxRight) {
-      var tw = textWidth(c, word.toUpperCase(), fs);
-      var over = x + (tx + (dir === "left" ? tw : dir === "right" ? 0 : tw / 2)) * s - maxRight;
-      if (over > 0) tx -= over / s;
-      var under = x + (tx - (dir === "right" ? tw : dir === "left" ? 0 : tw / 2)) * s - 4;
-      if (under < 0) tx -= under / s;
-    }
-    text(c, word.toUpperCase(), tx, ty, fs, "both");
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    text(c, word.toUpperCase(), b.x + b.w / 2, b.y + b.h / 2 + px * 0.06, px);
     c.restore();
   }
 
@@ -1489,19 +1490,20 @@
     }
     c.restore();
   }
+  // A nod: a head looking down, and which way it goes
   function nodIcon(c, x, y, s, colour) {
     var col = colour || T.paper;
     c.save();
     c.translate(x, y);
     c.scale(s / 20, s / 20);
-    ell(c, 0, -1, 6.4, 6.4);
+    ell(c, -3.4, 0, 7, 8);
     stroke(c, 2.2, col);
     c.beginPath();
-    c.moveTo(-10, -8); c.quadraticCurveTo(-12, -1, -10, 6);
-    c.moveTo(10, -8); c.quadraticCurveTo(12, -1, 10, 6);
+    c.moveTo(-7, 2); c.lineTo(-5, 2); c.moveTo(-1.8, 2); c.lineTo(0.2, 2);
     stroke(c, 2.2, col);
     c.beginPath();
-    c.moveTo(-3, 8); c.lineTo(0, 11); c.lineTo(3, 8);
+    c.moveTo(9, -7); c.lineTo(9, 6.6);
+    c.moveTo(5.4, 3); c.lineTo(9, 7); c.lineTo(12.6, 3);
     stroke(c, 2.2, col);
     c.restore();
   }
@@ -1563,7 +1565,7 @@
     mitten: mitten,
     bubble: bubble,
     stamp: stamp,
-    arrow: arrow,
+    pointer: pointer, pointerBox: pointerBox,
     motion: motion,
     envelope: envelope,
     micIcon: micIcon,
