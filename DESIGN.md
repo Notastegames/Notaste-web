@@ -225,7 +225,7 @@ About three seconds the first time in a visit, about one second after that (titl
 - Files load only after the first press, never while muted, a few at a time, and only for the game being played. A missing file falls back to the coded sound.
 - Lines play through the kit (`Notaste.sound.voices`, `say`, `clerk`; `cast` and `speak` look a line up by its on-screen text, files named `<voice>-<slug>.mp3`), so the mute switch, pause and hidden-tab rules hold.
 - Stock or designed voices only: no cloning, no voice that sounds like a real person. Final files are generated on a paid plan (commercial licence).
-- Same house voice when spoken: deadpan, British, no shouting.
+- Same house voice when spoken: deadpan, British, no shouting. Heavy Traffic's rivals are the exception, because they're shouting at you from a go-kart.
 
 | Who | Where | Voice | Files |
 | --- | --- | --- | --- |
@@ -240,6 +240,7 @@ About three seconds the first time in a visit, about one second after that (titl
 | Graham, Priya, Rupert, Pam | On Mute's hosts and the no-sayer | Phil Smith, Freya, Lord Alistair, Lily | `games/on-mute/voice/` |
 | The office | On Mute's everyone else: the men, the women | Zak, Evie | same |
 | Sam | You, in On Mute. One word, a few takes: "Yep." | Reece, easygoing | same |
+| Gaz, Lorraine, Derek | Heavy Traffic's rivals, every line they have | Zak, full of himself; Gee Louise, outraged; Gerald, indignant | `games/heavy-traffic/voice/` |
 | The Gaffer, Legal | Slop Cannon's boss; Terms and Conditions' lawyer | Jase, loud and pompous | `games/slop-cannon/voice/`, `games/terms-and-conditions/voice/` |
 | The Moderator | Slop Cannon | George, weary | `games/slop-cannon/voice/` |
 | The mascots | Terms and Conditions' app mascots | Alfwyn, small and squeaky | `games/terms-and-conditions/voice/` |
@@ -337,6 +338,8 @@ Most of Thonglets' notes are in sections 6, 7 and 10. **Clear in the first secon
 Kart racing: three laps against three other drivers, seen from just behind your kart. The joke is the fit and the car's suffering, never the drivers: the car is too small, the suspension has died, a wheel has left, and the Gas button is marked Gas.
 
 **The rivals.** Gaz (a teal kart, a red shirt, bald with a teal sweatband and three loyal hairs), Lorraine (a white kart called Pamela, a teal top, red trousers and a red perm) and Derek (a black kart, a white shirt, a tweed flat cap and a moustache). The cap is paper with ink dots, seams and a button, drawn low and wide: in plain black it read as a mug of coffee. Each believes they own the road and is at one with their kart: Gaz pays road tax, Lorraine will speak to your manager, Derek has it all on dashcam. Get close and they turn round, shake a fist and shout about your driving. Their lines are dealt from a shuffled deck, so nobody hears one again until they've heard the rest. Their bubbles stack rather than overlap, step sideways or up to keep clear of the HUD, the minimap, the touch buttons, the notice, the stamps and the pointer (one with nowhere clear to go waits for a gap), and are never under 12px. Nobody is drawn over your kart: a rival about to fill the camera fades out, and one right behind you speaks from the bottom of the screen, their name in red over the line and the tail pointing back at them, one at a time.
+
+**Out loud.** Every line is recorded in all three voices (section 9), and evened out so the words stand clear of the engine. A voice starts with its bubble (after the parp, if there is one), comes from where the driver is, to your left or right and fainter further off, and the bubble stays up until it's said. One at a time: what somebody says about something you've just done cuts across idle chat, never across another of those, and nobody starts chatting until a second or so after the last voice. Two of them say their piece on the grid while the countdown runs. What the Gas button gets out of somebody takes half a second to reach them, bubble and all.
 
 **Form.** Each race deals out one quick rival, one middling and one slow (the same deal for everyone in today's race, along with their moods and the order of their mistakes), so there's always someone to beat and someone to chase. On the first two laps anyone well ahead eases off out of sight and anyone behind finds a bit, each settling at their own distance from you so they don't travel as a wall. The final lap is a straight race at everyone's own pace: where you finish is down to how you drive it. A leader is never left alone, though: when you're in front, whoever's behind finds up to a third more, never past your own top speed, so a good driver has somebody at their shoulder with an opinion instead of an empty road (a sharp test driver used to win by a whole straight, seeing nobody for three quarters of the race). On the final lap they can close right up on that, but not get past. Now and then a rival saves up a mistake and spends it on the next proper corner.
 
