@@ -31,9 +31,10 @@
 // have to get past on their own. Now and then a rival saves up a mistake and
 // spends it on the next proper corner. Get close and they turn round, shake
 // a fist and shout, in speech bubbles, with lines dealt from a deck so none
-// comes round again until the rest have been heard (pick). One right behind
-// you isn't drawn over your kart: theirs comes up from the bottom of the
-// screen with their name on it.
+// comes round again until the rest have been heard (pick), and out loud, one
+// at a time, from the recordings in voice/ (sayAloud). One right behind you
+// isn't drawn over your kart: theirs comes up from the bottom of the screen
+// with their name on it.
 //
 // SAYING WHAT TO DO. A notice with the countdown (steer early, brake before
 // the red arrows). On the first two laps a pointer says Brake when you're
@@ -70,6 +71,7 @@
   var root = document.getElementById("game-root");
   if (!N || !root) return;
 
+  var VOICE_DIR = ((document.currentScript && document.currentScript.src) || "/games/heavy-traffic/race.js").replace(/race\.js(\?.*)?$/, "voice/");
   var params = new URLSearchParams(window.location.search);
   var AUTOPILOT = N.flags.autopilot;  // ?autopilot or ?clip: the computer drives your kart as well
   var DEBUG = params.has("debug");
@@ -576,7 +578,7 @@
         if (!o.player && d < best) { best = d; nearest = o; }
       });
       if (nearest) {
-        talk(nearest, GASSED, true);
+        talk(nearest, GASSED, true, 0.5);     // once it reaches them
         if (raceTime - flags.gasSaid > 20) {
           flags.gasSaid = raceTime;
           flags.gasN = (flags.gasN || 0) + 1;
@@ -610,7 +612,7 @@
 
   // ---------------------------------------------------------------------------
   // The other drivers talk. Get close and they turn round, shake a fist and
-  // tell you what they think of your driving, in a speech bubble.
+  // tell you what they think of your driving, in a speech bubble and out loud.
   // ---------------------------------------------------------------------------
   // Lines are dealt from a shuffled deck, one deck a list, kept from race to
   // race: nobody hears one again until they've heard the rest. Going round
@@ -638,20 +640,77 @@
   }
 
   // text: a line, or a list to deal one from once it's sure to be said
-  function talk(k, text, force) {
+  // force: it's about something that just happened, not idle chat
+  // beat: how many seconds that takes to sink in
+  function talk(k, text, force, beat) {
     var sp = k.speech;
     if (sp.t > 0 && !force) return;
-    if (sp.t > 0.8 && force && sp.text) return;     // let them finish the sentence they're on
+    if (force && sp.text && (sp.t > 0.8 || speaking(k))) return;     // let them finish the sentence they're on
     if (typeof text !== "string") text = pick(text);
     sp.text = text;
     sp.t = 2.6;
+    sp.beat = beat || 0;
     sp.wait = 5 + Math.random() * 5;
-    if (near(k) && Math.random() < 0.5 && shell && shell.state() === "playing") honk();
+    sp.chat = !force;
+    sp.said = false;
+    sp.parp = !beat && near(k) && Math.random() < 0.5 && shell && shell.state() === "playing";
+    if (sp.parp) honk();
+  }
+
+  // They say it as well: a recording for each of them and every line, found
+  // by its words (DESIGN.md, section 9), fetched in the order they're likely
+  // to be needed. It starts once the bubble is up (drawBubble), after any
+  // parp, if they're near enough to hear, and the bubble stays until it's
+  // said. One voice at a time: a reaction cuts across idle chat but lets
+  // another reaction finish, and one with too little bubble left by then
+  // stays written down.
+  [GRID, BUMPED, PASSED, GASSED, GLOAT, null, INSULTS, SELF].forEach(function (list) {
+    var cast = {};
+    DRIVERS.forEach(function (d) { if (!d.player) cast[d.name.toLowerCase()] = list || d.lines; });
+    N.sound.cast(VOICE_DIR, cast);
+  });
+  var voice = { who: null, until: 0, chat: false, gain: null, pan: null };     // whoever spoke last, and until when on the audio clock
+
+  // Seconds since the last voice finished: less than none while it's going
+  function sinceVoice() {
+    var ac = N.sound.ctx();
+    return voice.who && ac && ac.state === "running" ? ac.currentTime - voice.until : 99;
+  }
+  function speaking(k) { return sinceVoice() < 0 && (!k || voice.who === k); }
+
+  function sayAloud(k) {
+    var sp = k.speech, ac = N.sound.ctx(), state = shell.state();
+    if (sp.said || sp.t < 1.1 || !ac || !near(k) || (state !== "playing" && state !== "countdown")) return;
+    if (speaking() && (sp.chat || !voice.chat)) return;
+    if (!voice.gain) {
+      voice.gain = ac.createGain();
+      voice.pan = ac.createStereoPanner ? ac.createStereoPanner() : null;
+      if (voice.pan) voice.gain.connect(voice.pan);
+      (voice.pan || voice.gain).connect(N.sound.out());
+    }
+    var wait = sp.parp ? Math.max(0, sp.t - 2.3) : 0;
+    var secs = N.sound.speak(k.name.toLowerCase(), sp.text, { delay: wait, dest: voice.gain });
+    if (!secs) return;     // muted, or not here yet
+    sp.said = true;
+    sp.t = Math.max(sp.t, wait + secs + 0.1);
+    voice.who = k;
+    voice.until = ac.currentTime + wait + secs;
+    voice.chat = sp.chat;
+    placeVoice(0.001);
+  }
+
+  // It comes from where they are: to your left or right, fainter further off
+  function placeVoice(ease) {
+    if (!speaking()) return;
+    var dx = voice.who.x - player.x, dy = voice.who.y - player.y, d = Math.hypot(dx, dy), now = N.sound.ctx().currentTime;
+    voice.gain.gain.setTargetAtTime(clamp(1.3 - d / 400, 0.35, 1), now, ease);
+    if (voice.pan) voice.pan.pan.setTargetAtTime((dy * view.fx - dx * view.fy) / Math.max(d, 120) * 0.6, now, ease);
   }
 
   function chatter(k, dt) {
     var sp = k.speech;
-    if (sp.t > 0) sp.t -= dt;
+    if (sp.beat > 0) sp.beat -= dt;
+    else if (sp.t > 0) sp.t -= dt;
     sp.wait -= dt;
     var dx = player.x - k.x, dy = player.y - k.y, dist = Math.hypot(dx, dy);
     var right = -Math.sin(k.a) * dx + Math.cos(k.a) * dy;
@@ -659,7 +718,8 @@
     // while they're talking they look at you, round over their shoulder if need be
     var want = sp.t > 0 && dist < 400 ? clamp(wrapAngle(Math.atan2(dy, dx) - k.a), -2.7, 2.7) : 0;
     k.headTurn += (want - k.headTurn) * Math.min(1, dt * 7);
-    if (sp.t <= 0 && sp.wait <= 0 && dist < 140 && !k.done && k.spin <= 0) {
+    // nobody chats over somebody, or straight after
+    if (sp.t <= 0 && sp.wait <= 0 && dist < 140 && !k.done && k.spin <= 0 && sinceVoice() > 1.2) {
       talk(k, Math.random() < 0.45 ? k.d.lines : INSULTS);
     }
   }
@@ -1150,6 +1210,8 @@
                           hat: d.look.hat, hatColour: T[d.look.hatColour], tache: !!d.look.tache };
       });
     }
+    if (voice.who && N.sound.ctx().currentTime < voice.until) N.sound.hush();     // still going from the last race
+    voice.who = null;
     if (!scenery.length) buildScenery();
     initGround();
     placeStamps();
@@ -1953,9 +2015,10 @@
     var arrow = pointer();
     if (arrow) placed.push(arrow.box);
     if (arrow && arrow.dir === "right") placed.astern = true;     // pointing at the Brake button: nobody talks across it
-    karts.filter(function (k) { return !k.player && k.speech.t > 0 && k.speech.text; })
+    karts.filter(function (k) { return !k.player && k.speech.t > 0 && k.speech.text && !(k.speech.beat > 0); })
       .sort(function (a, b) { return Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y); })
       .forEach(function (k) { drawBubble(c, k, placed, dt); });
+    placeVoice(0.08);
     if (arrow) drawPointer(c, arrow);
   }
 
@@ -2143,6 +2206,7 @@
       if (best === 1e9) { sp.shown = ""; return; }     // nowhere to put it: wait for a gap
     }
     placed.push({ x: bx, y: by, w: bw, h: bh });
+    sayAloud(k);
     var glide = sp.shown === sp.text && dt && !shell.reduceMotion ? 1 - Math.exp(-dt * 14) : 1;
     sp.shown = sp.text;
     bx = sp.x = glide < 1 ? sp.x + (bx - sp.x) * glide : bx;
