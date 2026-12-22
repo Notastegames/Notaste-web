@@ -6,10 +6,17 @@
   under 600px), set a little tighter so the choices still fit.
 
   The stage's notice goes over the phone, not over the town: the game sets
-  where (--leave-brief-*) when the phone is a column beside the town; under
-  the town it keeps the kit's place.
+  where (--leave-brief-*) when the phone is a column beside the town, and on
+  an upright iPad, where it covers the orders and not the customer's note.
+  Under the town on a phone it keeps the kit's place.
 
-  The HUD's delivered count is labelled after the number ("3 delivered").
+  The HUD's delivered count is labelled after the number ("3 delivered"). On
+  the smallest phones the stage's name gives way, so it stays clear of the
+  pause button.
+
+  On phones the pins on the top street stand right under the pause, sound and
+  fullscreen buttons, so those don't reach down into the screen as they do in
+  the kit: a tap on a door there paused the game.
 
   Everything else is the kit's (games/kit/kit.css).
 */
@@ -30,13 +37,12 @@ body[data-game="leave-it-at-the-door"] #game-root .kit-brief {
   top: var(--leave-brief-top, auto);
   bottom: var(--leave-brief-bottom, 0.9rem);
 }
-/* an upright iPad: at the right-hand end of the phone, so the customer's note
-   can be read beside it */
-@container kit (min-width: 640px) and (orientation: portrait) {
-  body[data-game="leave-it-at-the-door"] #game-root .kit-brief {
-    --kit-brief-w: 32rem;
-    left: var(--leave-brief-x, calc(100% - 1.25rem - min(var(--kit-brief-w), 100% - 2.5rem) / 2));
+body[data-game="leave-it-at-the-door"] .leave-done small:last-child { margin: 0 0 0 0.3em; }
+@container kit (max-width: 360px) {
+  body[data-game="leave-it-at-the-door"] .leave-done small:first-child { display: none; }
+}
+@media (pointer: coarse) {
+  @container kit (max-width: 560px) or (max-height: 560px) {
+    body[data-game="leave-it-at-the-door"] .kit-icon::after { bottom: -0.15rem; }
   }
 }
-
-body[data-game="leave-it-at-the-door"] .leave-done small:last-child { margin: 0 0 0 0.3em; }
