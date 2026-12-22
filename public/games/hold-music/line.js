@@ -491,39 +491,40 @@
   // ---------------------------------------------------------------------------
   // Recorded voices (DESIGN.md, section 9, and Hold Music's part of section 13).
   // The Voice, the departments and the agents are recordings in voice/, one
-  // file a line, named after the line. A menu option is stitched from pieces,
-  // the way a real phone menu is: "Press", the number, "for broadband."; the
-  // number keeps a quiet keypad tone under it. Until a line's file has
-  // arrived (or with the sound off) the blips say it instead.
+  // file a line, named after the line. A menu option is stitched from two
+  // pieces, the way a real phone menu is: "Press four" and "for broadband.",
+  // or "For a boat, press" and "seven."; the number keeps a quiet keypad tone
+  // under it. The pieces were cut from whole sentences read at a brisk pace,
+  // so they run together without a gap, and an option takes about a second
+  // and a quarter. Until a line's file has arrived (or with the sound off)
+  // the blips say it instead.
   // ---------------------------------------------------------------------------
   var REC_VOL = 0.55;
+  var SAID_AT = 0.25;                // in "Press four", how far in the number is said
   var NUMBER = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
     "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
   var REC_IDS = [
     "thank-you-for-calling-a-company", "welcome-back-we-missed-you", "our-options-have-changed", "thanks-for-calling-again",
     "what-s-your-call-about", "is-it-home-or-business", "what-colour-is-the-light", "when-did-it-stop-working",
     "tried-it-off-and-on-again", "please-choose-now", "here-they-are-again", "sorry-i-didn-t-catch-that",
-    "press", "for-broadband", "for-the-landline", "for-a-telly-box",
-    "for-a-smart-meter", "for-a-mobile", "for-a-fax-machine", "for-your-home",
-    "for-a-business", "for-a-boat", "for-a-shed", "for-a-caravan",
-    "for-a-lighthouse", "for-monday", "for-tuesday", "for-wednesday",
-    "for-thursday", "for-friday", "for-saturday", "for-sunday",
-    "for-once", "for-twice", "for-three-times", "for-never",
-    "for-lost-count", "for-billing", "if-it-s-red", "if-it-s-green",
-    "if-it-s-orange", "if-it-s-blue", "if-it-s-flashing", "if-it-s-off",
-    "for-once-press", "for-twice-press", "for-three-times-press", "for-never-press",
-    "for-lost-count-press", "for-your-home-press", "for-a-business-press", "for-a-boat-press",
-    "for-a-shed-press", "for-a-caravan-press", "for-a-lighthouse-press", "one",
-    "two", "three", "four", "five",
-    "six", "seven", "eight", "nine",
-    "ten", "eleven", "twelve", "thirteen",
-    "fourteen", "fifteen", "sixteen", "seventeen",
-    "eighteen", "nineteen", "twenty", "you-are-number",
-    "you-are-now-number", "in-the-queue", "thank-you", "lovely",
-    "noted", "great-choice", "let-s-skip-that-one", "transferring-you-now",
-    "returning-you-to-the-menu", "your-call-is-important-to-us", "we-re-busy-we-re-always-busy", "our-website-can-t-help-either",
-    "calls-are-recorded-nobody-listens", "please-don-t-hang-up-please", "thanks-for-your-patience-all-of-it", "your-call-is-still-important-ish",
-    "holding-is-free-so-is-giving-up", "broadband-have-you-tried-waiting", "landlines-people-still-have-those", "telly-boxes-yours-is-fine-we-can-see-it",
+    "press-one", "press-two", "press-three", "press-four", "press-five",
+    "press-six", "press-seven", "press-eight", "press-nine",
+    "for-broadband", "for-the-landline", "for-a-telly-box", "for-a-smart-meter", "for-a-mobile", "for-a-fax-machine",
+    "for-your-home", "for-a-business", "for-a-boat", "for-a-shed", "for-a-caravan", "for-a-lighthouse",
+    "for-monday", "for-tuesday", "for-wednesday", "for-thursday", "for-friday", "for-saturday", "for-sunday",
+    "if-it-s-red", "if-it-s-green", "if-it-s-orange", "if-it-s-blue", "if-it-s-flashing", "if-it-s-off", "for-billing",
+    "for-once-press", "for-twice-press", "for-three-times-press", "for-never-press", "for-lost-count-press",
+    "for-your-home-press", "for-a-business-press", "for-a-boat-press", "for-a-shed-press", "for-a-caravan-press",
+    "for-a-lighthouse-press", "to-give-up-press",
+    "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+    "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty",
+    "you-are-number", "you-are-now-number", "in-the-queue",
+    "thank-you", "lovely", "noted", "great-choice",
+    "let-s-skip-that-one", "transferring-you-now", "returning-you-to-the-menu",
+    "your-call-is-important-to-us", "we-re-busy-we-re-always-busy", "our-website-can-t-help-either",
+    "calls-are-recorded-nobody-listens", "please-don-t-hang-up-please", "thanks-for-your-patience-all-of-it",
+    "your-call-is-still-important-ish", "holding-is-free-so-is-giving-up", "to-save-you-time-the-music-is-now-faster",
+    "broadband-have-you-tried-waiting", "landlines-people-still-have-those", "telly-boxes-yours-is-fine-we-can-see-it",
     "smart-meters-it-knows-you-re-calling", "mobiles-you-re-on-one-so-it-works", "fax-please-fax-us-your-problem", "home-accounts-have-you-tried-going-out",
     "business-accounts-that-ll-be-extra", "boats-is-it-floating-then-it-s-fine", "sheds-nobody-does-sheds", "caravans-which-field",
     "lighthouses-is-the-light-on-lovely", "red-lights-red-means-it-s-thinking", "green-lights-green-means-fine-goodbye", "orange-lights-orange-means-maybe",
@@ -532,7 +533,7 @@
     "the-saturday-team-there-isn-t-one", "sundays-we-re-closed-this-is-a-recording", "off-and-on-once-is-a-start-try-twice", "off-and-on-twice-try-three-times",
     "off-and-on-three-try-four", "off-and-on-never-bold", "off-and-on-lost-count-us-too", "lanyards-none-left-for-you",
     "restructuring-back-in-march", "pens-all-our-pens-are-in-use", "the-car-park-it-s-raining", "brand-refresh-new-font-same-us",
-    "customer-delight-we-re-closed", "sam-billing-oh-that-s-a-fault", "i-ll-put-you-through-to-faults", "jo-faults-i-can-see-it-from-here",
+    "customer-delight-we-re-closed", "giving-up-there-s-a-queue", "sam-billing-oh-that-s-a-fault", "i-ll-put-you-through-to-faults", "jo-faults-i-can-see-it-from-here",
     "it-has-to-be-a-complaint-first", "dee-complaints-honestly-i-d-leave", "i-didn-t-say-that-cancellations-next", "cancellations-hello-my-name-is"
   ];
   var voiceDir = ((document.currentScript && document.currentScript.src) || "/games/hold-music/line.js").replace(/line\.js(\?.*)?$/, "voice/");
@@ -541,53 +542,65 @@
   function recId(text) {
     return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
   }
-  // the pieces a line is said in: [{ id, digit }], or null if it isn't recorded
+  // the pieces a line is said in: [{ id, digit, gap }], or null if it isn't recorded
   function recPieces(text) {
     var m;
-    if ((m = /^Press (\d) ((for|if it's) .+\.)$/.exec(text))) {
-      return [{ id: "press" }, { id: NUMBER[+m[1]], digit: m[1] }, { id: recId(m[2]) }];
+    if ((m = /^Press (\d) ((?:for|if it's) .+\.)$/.exec(text))) {
+      return [{ id: "press-" + NUMBER[+m[1]], digit: m[1], saidAt: SAID_AT }, { id: recId(m[2]) }];
     }
-    if ((m = /^(For .+, press) (\d)\.$/.exec(text))) {
+    if ((m = /^((?:For|To) .+, press) (\d)\.$/.exec(text))) {
       return [{ id: recId(m[1]) }, { id: NUMBER[+m[2]], digit: m[2] }];
     }
     if ((m = /^You are (now )?number (\d+) in the queue\.$/.exec(text)) && NUMBER[+m[2]]) {
-      return [{ id: m[1] ? "you-are-now-number" : "you-are-number" }, { id: NUMBER[+m[2]] }, { id: "in-the-queue" }];
+      return [{ id: m[1] ? "you-are-now-number" : "you-are-number" }, { id: NUMBER[+m[2]], gap: 0.03 }, { id: "in-the-queue", gap: 0.03 }];
     }
     return REC_IDS.indexOf(recId(text)) >= 0 ? [{ id: recId(text) }] : null;
   }
-  // the recording's buffers for a line, all of them or nothing
-  function recBufs(text) {
+  // Where the sound in a recording starts, and how long it goes on. An mp3 is
+  // padded with a few hundredths of a second of silence, and some browsers
+  // (Safari) leave it in, which would open gaps in the middle of a line.
+  var QUIET = 0.002;
+  var recs = {};                     // by id: { buf, from, len }
+  function rec(id) {
+    var buf = snd.line(id);
+    if (!buf) return null;
+    if (recs[id] && recs[id].buf === buf) return recs[id];
+    var d = buf.getChannelData(0), a = 0, z = d.length - 1;
+    while (a < z && Math.abs(d[a]) < QUIET) a++;
+    while (z > a && Math.abs(d[z]) < QUIET) z--;
+    return (recs[id] = { buf: buf, from: a / buf.sampleRate, len: (z - a + 1) / buf.sampleRate });
+  }
+  // the recordings for a line, all of them or nothing
+  function recorded(text) {
     if (FAST) return null;
     var pieces = recPieces(text);
     if (!pieces) return null;
     for (var i = 0; i < pieces.length; i++) {
-      pieces[i].buf = snd.line(pieces[i].id);
-      if (!pieces[i].buf) return null;
+      pieces[i].rec = rec(pieces[i].id);
+      if (!pieces[i].rec) return null;
     }
     return pieces;
   }
-  var GAP = 0.03;
   // how long the recording of a line lasts, or 0 if there isn't one (yet)
   function length(text) {
-    var pieces = recBufs(text);
+    var pieces = recorded(text);
     if (!pieces) return 0;
-    return pieces.reduce(function (sum, pc) { return sum + pc.buf.duration; }, 0) + GAP * (pieces.length - 1);
+    return pieces.reduce(function (sum, pc) { return sum + (pc.gap || 0) + pc.rec.len; }, 0);
   }
-  // a recorded clip on the voice bus, stoppable with its group
-  function clip(t, buf, rate, group) {
+  // a recording on the voice bus, stoppable with its group
+  function clip(t, r, rate, group) {
     var g = graph();
     if (!g) return;
     var c = g.ctx;
     var src = c.createBufferSource();
-    src.buffer = buf;
+    src.buffer = r.buf;
     src.playbackRate.value = rate;
     var amp = c.createGain();
     amp.gain.value = REC_VOL;
     src.connect(amp);
     amp.connect(g.voice);
-    src.start(t);
-    var end = t + buf.duration / rate;
-    nodes.push({ src: src, gain: amp, group: group, end: end + 0.05 });
+    src.start(t, r.from, r.len);
+    nodes.push({ src: src, gain: amp, group: group, end: t + r.len / rate + 0.05 });
   }
 
   function syllables(word) {
@@ -598,24 +611,29 @@
     return Math.max(1, n);
   }
 
-  // Say a line, from transport time t0, spread over span seconds.
-  // Returns when each digit in it is said, as [{ t, digit }].
+  // Say a line from transport time t0, with span seconds for it before the
+  // next. Returns when each digit in it is said, as [{ t, digit }].
   function say(t0, text, who, span, group) {
-    var pieces = recBufs(text);
+    var pieces = recorded(text);
     if (pieces) {
       // a touch quicker if it must, to keep to the beat; never chipmunks
-      var total = length(text);
-      var rate = Math.min(1.2, Math.max(1, total / Math.max(0.2, span)));
-      var said = [], t = t0;
+      var rate = Math.min(1.2, Math.max(1, length(text) / Math.max(0.2, span - 0.05)));
+      var said = [], along = 0;
       pieces.forEach(function (pc) {
-        var buf = pc.buf, tt = t;
-        sched(tt, function (a) { clip(a, buf, rate, group || "voice"); }, group || "voice");
+        pc.at = along + (pc.gap || 0) / rate;
         if (pc.digit) {
-          sched(tt, function (a) { inst.dtmf(a, pc.digit, 0.12, group || "voice", 0.025); }, group || "voice");
-          said.push({ t: tt, digit: pc.digit });
+          pc.toneAt = pc.at + (pc.saidAt || 0) / rate;
+          said.push({ t: t0 + pc.toneAt, digit: pc.digit });
         }
-        t += (buf.duration + GAP) / rate;
+        along = pc.at + pc.rec.len / rate;
       });
+      // handed over in one go, so the joins are exact
+      sched(t0, function (a) {
+        pieces.forEach(function (pc) {
+          clip(a + pc.at, pc.rec, rate, group || "voice");
+          if (pc.digit) inst.dtmf(a + pc.toneAt, pc.digit, 0.12, group || "voice", 0.025);
+        });
+      }, group || "voice");
       return said;
     }
     var v = VOICES[who] || VOICES.voice;
@@ -628,7 +646,8 @@
       else for (var s = 0, n = syllables(clean); s < n; s++) units.push({ s: s, last: s === n - 1, stop: /[.,]$/.test(w) && s === n - 1 });
     });
     if (!units.length) return [];
-    var step = Math.min(0.17, span / (units.length + 0.6));
+    // spread over most of the span, so there's a breath before the next line
+    var step = Math.min(0.17, span * 0.88 / (units.length + 0.6));
     var out = [], t = t0;
     units.forEach(function (u, i) {
       if (u.digit) {
