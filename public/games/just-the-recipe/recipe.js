@@ -1500,7 +1500,8 @@
     return {
       key: "lean",
       enter: function () {
-        if (!leaner || leaner.who !== who) leaner = { who: who, side: hand.x < 50 && G.recipe.y - G.scroll > 40 ? 1 : -1, k: 0 };
+        var end = G.recipe.y - G.scroll < 40;
+        if (!leaner || leaner.who !== who || (end && leaner.side > 0)) leaner = { who: who, side: hand.x < 50 && !end ? 1 : -1, k: 0 };
       },
       at: function () { return leaner ? { x: leaner.side > 0 ? 95 : 5, y: leanY() - LEAN_R * (leaner.who === "chef" ? 2.3 : 1.4) } : null; }
     };
@@ -1726,9 +1727,11 @@
     var y = Math.max(top + 6, Math.min((top + fist) / 2 - 22, fist - 50));
     root.style.setProperty("--jtr-callouts", Math.round(y) + "px");
     // the countdown goes above the title, or on the photo of the dish where
-    // there isn't the room (a laptop, a phone on its side)
-    var title = (HY - START + 17) * U;
-    root.style.setProperty("--jtr-count", title - top < 130 ? Math.round((HY - START + 43) * U) + "px" : "max(7%, 3.2rem)");
+    // there isn't the room (a laptop). On a phone on its side the notice is
+    // over the photo, so it goes out on the desk, above the sidebar advert
+    var title = (HY - START + 17) * U, desk = H < 450 && OX > 110;
+    root.style.setProperty("--jtr-count", desk ? "2.5rem" : title - top < 130 ? Math.round((HY - START + 43) * U) + "px" : "max(7%, 3.2rem)");
+    root.style.setProperty("--jtr-count-right", desk ? Math.round(W - OX) + "px" : "0px");
     boxes = null;
   }
 
@@ -1756,14 +1759,37 @@
     else c.fillText(t, 0, 0);
     c.restore();
   }
-  function wrap(c, str, maxW) {
-    var words = str.split(" "), lines = [""];
-    words.forEach(function (w) {
+  // Into as few lines as it takes, and never a word on its own at the end if
+  // the line above can spare one
+  function wrap(c, str, maxW) { return wrapBy(function (t) { return textW(c, t); }, str, maxW); }
+  function wrapBy(width, str, max) {
+    var lines = [""];
+    str.split(" ").forEach(function (w) {
       var tryLine = lines[lines.length - 1] ? lines[lines.length - 1] + " " + w : w;
-      if (textW(c, tryLine) > maxW && lines[lines.length - 1]) lines.push(w);
+      if (width(tryLine) > max && lines[lines.length - 1]) lines.push(w);
       else lines[lines.length - 1] = tryLine;
     });
+    var n = lines.length;
+    if (n === 2) return twoLines(width, str, max) || lines;
+    if (n > 2 && lines[n - 1].indexOf(" ") < 0) {
+      var up = lines[n - 2].split(" "), last = up.pop() + " " + lines[n - 1];
+      if (up.length && width(last) <= max) { lines[n - 2] = up.join(" "); lines[n - 1] = last; }
+    }
     return lines;
+  }
+  // On one line if it fits, or two: broken after a sentence where there is
+  // one ("1988." then "Nothing much happened.") or a comma ("But first,"), or
+  // else about halfway. Null if it takes more than that.
+  function twoLines(width, str, max) {
+    if (width(str) <= max) return [str];
+    var words = str.split(" "), best = null, bd = Infinity;
+    for (var i = 1; i < words.length; i++) {
+      var a = words.slice(0, i).join(" "), b = words.slice(i).join(" "), wa = width(a), wb = width(b);
+      if (wa > max || wb > max) continue;
+      var d = Math.abs(wa - wb) - (/[.?]$|.{4},$/.test(a) ? max : 0);
+      if (d < bd) { bd = d; best = [a, b]; }
+    }
+    return best;
   }
   // Display text, upper case, shrunk to fit a width but never below 12px
   function fitText(c, str, x, y, maxW, size, align, colour) {
@@ -2050,10 +2076,10 @@
     var x0 = b.x0 + 1.5, w = b.x1 - b.x0 - 3;
     c.fillStyle = T.accent;
     c.fillRect(x0, row.y + 1.4, 1, row.h - 2.8);
-    var s, lines, str = b.text.toUpperCase();
+    var s, lines, str = b.text.toUpperCase(), width = function (t) { return textW(c, t); };
     [6.4, 5.6, 4.8, 4].some(function (size) {
       s = font(c, size);
-      lines = twoLines(c, str, w - 4);
+      lines = twoLines(width, str, w - 4);
       return lines;
     });
     if (!lines) lines = wrap(c, str, w - 4).slice(0, 3);
@@ -2061,21 +2087,6 @@
     c.textBaseline = "top";
     readAloud(c, lines, x0 + 3, row.y + (row.h - lines.length * s) / 2 + 0.3, s, b.said);
     c.textBaseline = "alphabetic";
-  }
-
-  // On one line if it fits, or two: broken after a sentence where there is
-  // one ("1988." then "Nothing much happened."), or else about halfway. Null
-  // if it takes more than that.
-  function twoLines(c, str, maxW) {
-    if (textW(c, str) <= maxW) return [str];
-    var words = str.split(" "), best = null, bd = Infinity;
-    for (var i = 1; i < words.length; i++) {
-      var a = words.slice(0, i).join(" "), b = words.slice(i).join(" "), wa = textW(c, a), wb = textW(c, b);
-      if (wa > maxW || wb > maxW) continue;
-      var d = Math.abs(wa - wb) - (/[.,?]$/.test(a) ? maxW : 0);
-      if (d < bd) { bd = d; best = [a, b]; }
-    }
-    return best;
   }
 
   // Words the author's reading out go rust as she gets to them, like the
@@ -2367,10 +2378,14 @@
     c.fillStyle = T.paper;
     text(c, "342 comments", x, y + h + 6.4);
     for (var k = 0; k < 5; k++) star(c, x + 1.8 + k * 4.4, y + h + 11.2, 1.7, k ? null : T.red);
-    font(c, 3, T.body, "600");
+    s = font(c, 3, T.body, "600");
     c.fillStyle = T.paper;
     c.textAlign = "left";
-    text(c, r.review, x + 24, y + h + 12.3, 100 - x - 24);
+    // beside the stars, as far as the card goes (or the page, if there's desk
+    // past the end of it), or under them on the smallest phones
+    var along = (MARGIN > 3 ? 100 : x + w) - x - 24, beside = textW(c, r.review) <= along * 1.08;
+    if (beside) text(c, r.review, x + 24, y + h + 12.3, along);
+    else text(c, r.review, x, y + h + 12.3 + s * 1.6, w);
   }
 
   // Whoever has the last word, looking over the top of the card, and their
@@ -2795,11 +2810,7 @@
     var ax = OX + a.x * U, ay = a.y * U;
     var size = clamp(U * 3.4, 13, 22);
     c.font = size + "px " + T.display;
-    var words = b.text.toUpperCase().split(" "), lines = [""];
-    words.forEach(function (w) {
-      var tryLine = lines[lines.length - 1] ? lines[lines.length - 1] + " " + w : w;
-      if (tryLine.length > 18 && lines[lines.length - 1]) lines.push(w); else lines[lines.length - 1] = tryLine;
-    });
+    var lines = wrapBy(function (t) { return t.length; }, b.text.toUpperCase(), 20);
     var tw = 0;
     lines.forEach(function (l) { tw = Math.max(tw, c.measureText(l).width); });
     var pad = size * 0.5, lh = size * 1.02;
@@ -2807,10 +2818,23 @@
     // ...and never on the speaker's own face, just under where it points
     var f = a.face || { x: a.x - 6, y: a.y, w: 12, h: 11 };
     var face = { x: OX + f.x * U, y: f.y * U + 1, w: f.w * U, h: f.h * U };
-    var spot = placeBubble(clamp(ax - bw / 2, 4, W - bw - 4), ay - bh - size * 0.7, bw, bh, placed.concat([face]));
+    var wantX = ax - bw / 2, wantY = ay - bh - size * 0.7;
+    // the last word leaves the recipe showing: beside the pause bar, on a
+    // short screen, where there's no room under it
+    if (b.key === "last") hudBoxes().forEach(function (r) {
+      if (ax < r.left - 20 && wantX + bw > r.left - 8 && wantY < r.bottom + 4) wantX = r.left - 8 - bw;
+    });
+    // it stays where it's put for as long as it can, or it's hard to read
+    var taken = placed.concat([face]), spot = null;
+    if (b.off) {
+      spot = fit(ax + b.off[0], ay + b.off[1], bw, bh);
+      if (Math.abs(spot[0] - ax - b.off[0]) + Math.abs(spot[1] - ay - b.off[1]) > 2 || clash(spot[0], spot[1], bw, bh, taken)) spot = null;
+    }
+    if (!spot) spot = placeBubble(clamp(wantX, 4, W - bw - 4), wantY, bw, bh, taken);
+    b.off = [spot[0] - ax, spot[1] - ay];
     var bx = spot[0], by = spot[1];
     // a photo scrolling up under the HUD takes its bubble with it
-    if (b.key === "photo" && by > ay - bh - size * 0.7 + 2) b.life = Math.min(b.life, b.t + 0.3);
+    if (b.key === "photo" && by > wantY + 2) b.life = Math.min(b.life, b.t + 0.3);
     placed.push({ x: bx, y: by, w: bw, h: bh });
     var tailX = clamp(ax, bx + 12, bx + bw - 12);
     var pop = shell.reduceMotion ? 1 : clamp(b.t * 8, 0, 1);
