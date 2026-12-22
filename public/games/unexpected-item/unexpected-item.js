@@ -392,8 +392,9 @@
     L.scrT = Math.max(L.top + 7, L.scrB - 26 - Math.min(extra * 0.6, 12 + tall * 0.2));
     L.narrow = W < 520;
     // On a tall phone there's room over Dennis's head for what he says, in
-    // bigger words than would fit beside him
-    var over = L.top + 20.5;
+    // bigger words than would fit beside him (the clip frame has no buttons
+    // along the top, but its numbers are still up there)
+    var over = (N.flags.clip ? 56 / U : L.top) + 20.5;
     L.over = L.narrow && L.scrB - over >= 27;
     if (L.over) L.scrT = Math.max(L.scrT, over);
     L.kTop = L.scrT - 2.4;
@@ -423,7 +424,7 @@
     L.faceR = Math.min((L.kW - 6) * 0.47, (sh - strip) * 0.55);
     // On a tall screen Bev's words go beside her, under his mouth (his face is
     // a bit higher, to fit them in): over her head they'd be over his face
-    L.chin = L.near > 0.5;
+    L.chin = L.near > 0.5 || N.flags.clip;
     L.faceY = L.scrT + (sh - strip) * (L.chin ? 0.44 : 0.48);
     L.mouthB = L.faceY + L.faceR * 0.7 + 0.4;
     L.bevSays = (L.mouthB + L.scrB - strip) / 2;
