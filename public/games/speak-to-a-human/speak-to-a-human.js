@@ -637,7 +637,7 @@
             mood("smug", 1.2);
             sound("loop");
             say(again, true);
-          }]]);
+          }, true]]);
         }
       } else {
         var mult = 1;
