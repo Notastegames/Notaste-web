@@ -615,7 +615,9 @@
     }
     if (bubbles.length >= (Math.min(W, H) < 480 ? 2 : 3)) {
       if (!force) return;
-      bubbles.splice(isAloud(bubbles[0]) ? 1 : 0, 1);    // the oldest makes way, unless it's being said
+      // the oldest makes way, unless it's being said or it's a big moment waiting its turn
+      var old = bubbles.filter(function (o) { return !isAloud(o) && (o.said || o.rank < BIG); })[0];
+      bubbles.splice(old ? bubbles.indexOf(old) : isAloud(bubbles[0]) ? 1 : 0, 1);
     }
     var b = { who: who, text: text, lines: wrap(text.toUpperCase(), 24), t: 0, life: 2.2 + text.length * 0.03,
               rank: big ? BIG : force ? 2 : 1, said: false };
@@ -1411,8 +1413,8 @@
     return root.classList.contains("kit-touching") ? "(tap Smite)" : "(click, or Space)";
   }
 
-  // The statue's finished: everyone jumps up and down about it. One of them
-  // says so out loud (if there's time), and then the Priest gets on to the money.
+  // The statue's finished: everyone jumps up and down about it. Out loud, one of
+  // them and the Priest (who gets on to the money) take it in turns, a stage each.
   function cheer() {
     bubbles = [];
     hush();
@@ -1421,9 +1423,11 @@
       f.vx = f.vy = 0;
       if (f.state !== "follow" && f.state !== "pray") f.state = "follow";
     });
+    var paying = G.priest && alive(G.priest) && deal(COLLECTING);
     say(someone(alive), deal(CHEERS), true);
+    if (paying && G.stage % 2 === 0) say(G.priest, paying, true, true);
     say(someone(alive), deal(CHEERS), true, true);
-    if (G.priest && alive(G.priest)) say(G.priest, deal(COLLECTING), true, true);
+    if (paying && G.stage % 2) say(G.priest, paying, true, true);      // the newest is who lastWords waits for
   }
 
   function tickTeach(dt) {
@@ -1441,7 +1445,7 @@
     if (phase !== "play") { clock += dt; tickFx(dt); tickBubbles(dt); tickTeach(dt); askPad(); return; }
     if (!announced) {
       announced = true;
-      var fresh = G.rivals.filter(function (r) { return r.kind === stageInfo().rival; })[0] || G.rivals[0];
+      var fresh = G.rivals.filter(function (r) { return r.kind === stageInfo().rival; })[0];    // nobody's new on the last two
       if (fresh && fresh.intro && fresh.wake !== Infinity) say(fresh.who, fresh.intro, true, true);
     }
     clock += dt;
