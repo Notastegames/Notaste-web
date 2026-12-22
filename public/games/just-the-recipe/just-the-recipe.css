@@ -1,9 +1,11 @@
 /*
-  Just the Recipe: the one thing this game does differently on the page.
+  Just the Recipe: the two things this game does differently on the page.
   The hand points down the page and everything that matters is at its
   fingertip or below it, so in-game stamps land above the fist, between it
-  and the pause bar, over the page you've already read. The game sets
-  --jtr-callouts for each screen shape. Everything else is the kit's
-  (games/kit/kit.css).
+  and the pause bar, over the page you've already read. The countdown keeps
+  off the page's title, which is half the joke, and off the notice. The game
+  sets --jtr-callouts, --jtr-count and --jtr-count-right for each screen
+  shape. Everything else is the kit's (games/kit/kit.css).
 */
 body[data-game="just-the-recipe"] .kit-callouts { inset: var(--jtr-callouts, 12%) 0 auto; }
+body[data-game="just-the-recipe"] .kit-count { padding-top: var(--jtr-count, max(7%, 3.2rem)); padding-right: var(--jtr-count-right, 0); }

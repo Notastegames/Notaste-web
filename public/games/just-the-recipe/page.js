@@ -7,12 +7,15 @@
 // the page. recipe.js scrolls through them, draws them and makes them fight.
 //
 // The life story, the captions and everything the cast says live here too.
-// The cooks are never the joke: the joke is everything the page has wrapped
-// round the recipe to make money out of you on the way down.
+// Each page is one joke with the punchline at the bottom, where the recipe is.
+// The cooks are never the butt of it: they go on because the page makes them
+// (the third page says so), and the page is what's wrapped round the recipe
+// to make money out of you on the way down.
 (function () {
   "use strict";
 
   var PH = 5;             // an advert that hasn't loaded yet: a thin strip saying Advertisement
+  var HEAD = 96;          // the top of the page: the site, the title and the photo of the dish
 
   // ---------------------------------------------------------------------------
   // The three courses. speed is how fast the page scrolls itself (units a
@@ -20,6 +23,12 @@
   // is how far that white space moves from one paragraph to the next; par is
   // the time a decent run takes, for the stamp between courses; limit is when
   // the session expires.
+  //
+  // story: the life story's headings, top to bottom, two ways of telling it.
+  // They're read in order (and read out, by the author), so each one leads
+  // away from the recipe and on to the next, and there's one for every quote
+  // in the plan. recipe: what's at the bottom, which is the punchline: what
+  // you need, what to do, the top comment, and who has the last word.
   // ---------------------------------------------------------------------------
   var COURSES = [
     {
@@ -31,29 +40,32 @@
       plan: [
         { t: "banner", v: "edge" },
         { t: "story", rows: 5, quote: 1 },
-        { t: "story", rows: 7, photo: 1 },
+        { t: "story", rows: 7, photo: 1, quote: 1 },
         { t: "jump" },
         { t: "story", rows: 6, quote: 1 },
         { t: "banner", v: "edge" },
         { t: "story", rows: 6, photo: 1, quote: 1 },
         { t: "story", rows: 5, photo: 1 }
       ],
-      quotes: ["It all started in 1987, in Nan's kitchen.", "Nan never measured anything. Neither do I.",
-               "But first, a word about my kitchen tiles.", "The secret ingredient is time. Mostly yours.",
-               "We moved house twice. The soup came with us."],
+      story: [
+        ["What is soup?", "It all started in 1987.", "1988. Nothing much happened.", "1989. We got new tiles."],
+        ["Is soup a drink?", "But first, my kitchen tiles.", "How tiles are made.", "The tile man's wedding."]
+      ],
       photos: [{ who: "nan", cap: "Nan, 1987." }, { who: "keith", cap: "Uncle Keith. Not a soup man." },
-               { who: "dog", cap: "Biscuit. Also not a soup man." }, { who: "me", cap: "Me, thinking about soup." }],
-      recipe: { lines: ["Tomatoes", "An onion", "Stock", "Salt"], method: "Soften the onion. Add the rest. Simmer. Blend." }
+               { who: "dog", cap: "Biscuit. Also not a soup man." }, { who: "author", cap: "Me, thinking about soup." }],
+      recipe: { need: ["1 tin of tomato soup"], steps: ["Open the tin.", "Warm it up."],
+                review: "Didn't have a tin. Used a shoe. Bland.",
+                last: "nan", says: ["It's a tin, love. It was always a tin.", "Forty-five minutes. For a tin."] }
     },
     {
       key: "main", name: "Main", dish: "Easy weeknight lasagne", food: "Lasagne",
       sub: "Serves four. Reading time: one evening.",
       speed: 27, gap: [25, 31], shift: 42, par: 40, limit: 110, art: "lasagne",
       plan: [
-        { t: "story", rows: 4 },
+        { t: "story", rows: 4, quote: 1 },
         { t: "banner", v: "middle" },
         { t: "story", rows: 5, quote: 1, pop: 1 },
-        { t: "advert" },
+        { t: "advert", book: true },
         { t: "story", rows: 5, photo: 1 },
         { t: "advert", behind: true },
         { t: "story", rows: 5, quote: 1, pop: 1 },
@@ -66,19 +78,26 @@
         { t: "advert" },
         { t: "story", rows: 4 }
       ],
-      quotes: ["Lasagne means family. I looked it up. It doesn't.", "Before the recipe, my trip to Italy. All of it.",
-               "I layer it with love. And pasta.", "The kids call it the good lasagne. There is no bad lasagne.",
-               "Some of you have asked about my oven. Here it is.", "We first made this on holiday. The holiday was our kitchen."],
-      photos: [{ who: "kids", cap: "The kids. They eat toast." }, { who: "oven", cap: "My oven, from the front." },
-               { who: "nan", cap: "Nan again. She insisted." }, { who: "me", cap: "Me in Italy, near some pasta." }],
-      recipe: { lines: ["Pasta sheets", "Meat sauce", "White sauce", "Cheese"], method: "Layer it. Bake it. That's the recipe." }
+      story: [
+        ["What is lasagne?", "To find out, I went to Italy.", "Day one. The airport.", "Day two. Still the airport.", "We never got to Italy."],
+        ["Can you freeze lasagne?", "But first, how I met my oven.", "Our first lasagne together.", "We went through a cold patch.",
+         "We're stronger now, the oven and I."]
+      ],
+      // caps: a caption for each way of telling it
+      photos: [{ who: "kids", cap: "The kids. They eat toast.", says: ["Toast is faster.", ["Mum's on about Italy again.", "Mum's on about the oven again."]] },
+               { who: "oven", cap: "My oven, from the front." }, { who: "nan", cap: "Nan again. She insisted." },
+               { who: "author", caps: ["Me, nearly in Italy.", "Me. The oven took this."] }],
+      recipe: { need: ["Meat sauce (see: Meat sauce)", "White sauce (see: White sauce)", "Pasta (see: My life in pasta)"],
+                steps: ["Layer it. Bake it.", "Now read the other three."],
+                review: "Used bread for pasta. It's a sandwich.",
+                last: "kids", says: ["We've had toast.", "Three more pages? We had toast."] }
     },
     {
       key: "pudding", name: "Pudding", dish: "A very simple sponge", food: "Sponge",
       sub: "Four ingredients. Seven thousand words.",
       speed: 29, gap: [22, 28], shift: 48, par: 43, limit: 125, art: "sponge",
       plan: [
-        { t: "story", rows: 4 },
+        { t: "story", rows: 4, quote: 1 },
         { t: "video" },
         { t: "story", rows: 5, quote: 1 },
         { t: "banner", v: "hidden" },
@@ -97,23 +116,35 @@
         { t: "jump", fake: true },
         { t: "story", rows: 4, photo: 1 }
       ],
-      quotes: ["A sponge is a lot like life. Let me explain.", "Grandad hated sponge. This one's for him anyway.",
-               "It's been a long year. Here's my year.", "You can't rush a sponge. Or this paragraph.",
-               "My first sponge sank. So did I.", "Every sponge tells a story. This is that story."],
+      story: [
+        ["What is anything, really?", "I was asked to make this longer.", "So here is my year. All of it.",
+         "This bit is only here for the adverts.", "Sorry. They pay me by the scroll."],
+        ["A sponge is a lot like life.", "Chapter one. I am born.", "Chapter two. I discover butter.", "Chapter three. More butter.",
+         "Chapter forty. Nearly there."]
+      ],
       photos: [{ who: "grandad", cap: "Grandad. Hated sponge." }, { who: "cake", cap: "The sponge. Finally." },
-               { who: "dog", cap: "Biscuit, older now." }, { who: "me", cap: "Me, waiting for an oven." }],
-      recipe: { lines: ["Eggs", "Flour", "Sugar", "Butter"], method: "Weigh the eggs. Same weight of everything else. Bake." }
+               { who: "dog", cap: "Biscuit, older now." }, { who: "author", cap: "Me, waiting for the oven." }],
+      recipe: { need: ["Eggs", "Flour", "Sugar", "Butter"], steps: ["How much of each?", "It's in the book. £24.99."],
+                review: "Had no eggs. Used golf balls. Dry.",
+                last: "chef", says: ["How much? It's in the book.", "It's in the book. The book is mostly me."] }
     }
   ];
 
   // ---------------------------------------------------------------------------
   // The words
   // ---------------------------------------------------------------------------
+  // Cookie banners, dealt from one pile for the whole meal (deal, below), so
+  // nobody gets the same one twice in a round. The line has to fit across a
+  // small phone at 12px: 45 letters or so.
   var BANNERS = [
-    { title: "We value your privacy", line: "We and 1,412 partners would like to follow you home." },
-    { title: "This site uses cookies", line: "Not the nice kind. The kind that remember you." },
-    { title: "Your privacy matters to us", line: "A bit. Less than adverts. About the same as soup." },
-    { title: "Before you continue", line: "Our partners would like a quick look through your bins." }
+    { title: "We value your privacy", line: "1,412 partners would like to follow you home." },
+    { title: "This site uses cookies", line: "Not the nice kind. The kind that remember." },
+    { title: "Your privacy matters to us", line: "A bit. About as much as soup." },
+    { title: "Before you continue", line: "Our partners would like to see your bins." },
+    { title: "The choice is yours", line: "There are three buttons. We like the big one." },
+    { title: "Legitimate interest", line: "We are legitimately interested in you." },
+    { title: "Manage your preferences", line: "Our preference is Accept all." },
+    { title: "A quick word about cookies", line: "The word is yes." }
   ];
 
   // Adverts: invented, food-adjacent, and lying about something
@@ -123,42 +154,103 @@
     { art: "fridge", head: "Win a fridge. Probably." },
     { art: "kettle", head: "Kettles hate this one trick" },
     { art: "spoon", head: "You won't believe this spoon" },
-    { art: "pan", head: "Pans. Now with handles." }
+    { art: "pan", head: "Pans. Now with handles." },
+    { art: "bed", head: "You could be lying down" }
   ];
+  // The main course always has the site's own, because of how pudding ends
+  var BOOK = { art: "book", head: "This website, but a book" };
   // After Accept all: the adverts know you now
-  var KNOWN = ["Still thinking about soup", "We saw you looking at sponges", "Hello again. We remember you",
-               "You, yes you. Saucepans."];
+  var KNOWN = [
+    { art: "spoon", head: "You looked at a spoon once" },
+    { art: "pan", head: "You, yes you. Saucepans." },
+    { art: "kettle", head: "Your kettle told us" },
+    { art: "fridge", head: "2am. The fridge. We know." },
+    { art: "onion", head: "Hello again. We remember you" },
+    { art: "bed", head: "You look tired. Mattresses." },
+    { art: "spoon", head: "People like you buy spoons" },
+    { art: "pan", head: "Still thinking about soup" }
+  ];
+  // The one Accept all sends straight at you: first, second, and from then on
+  var THANKS = ["Thank you for accepting", "Thank you. Again.", "You're very good to us"];
 
   // The new tab an advert opens, and what's on it
   var TABS = [{ head: "Mattresses near you", art: "bed" }, { head: "Ten soups ranked", art: "soup", dish: true },
-              { head: "A free kettle. Terms apply.", art: "kettle" }, { head: "Saucepan clearance", art: "pan" }];
+              { head: "A free kettle. Terms apply.", art: "kettle" }, { head: "Saucepan clearance", art: "pan" },
+              { head: "Nine spoons you missed", art: "spoon" }];
 
+  // The way out of the newsletter, as they word it
+  var NO_THANKS = ["No thanks, I don't like food", "No thanks, I'll have gravel", "No thanks, I'd rather starve", "No thanks, toast will do"];
+
+  // What the cast says, by whose voice it's in (DESIGN.md, section 9). Every
+  // line here is recorded, as <voice>-<its words>.mp3 in voice/: one added or
+  // changed needs recording too, or it's a bubble with no voice.
   var SAY = {
-    // the chef, on cookie banners and in autoplay videos
-    chef: ["Go on. Everyone else did.", "Accept all. Go on.", "We only want to know everything."],
-    chefRejected: ["Rude.", "Fine. Melon.", "Suit yourself, plonker."],
-    chefAccepted: ["Lovely. We'll tell everyone.", "Good. Adverts on the way."],
-    chefManage: ["Have a seat.", "This might take a while."],
-    chefVideo: ["Before the recipe, a short video.", "Don't close me.", "Up next: more of me.", "Is the sound on. Good."],
-    chefClosed: ["I was getting to the sponge.", "Charming."],
+    // the author, who reads the headings out as you skip past them
+    author: {
+      cut: ["I wasn't finished.", "That was the good bit.", "You've missed 1994."],     // you jumped
+      read: ["You're reading it. How lovely.", "I'll come to the recipe.", "It gets good in a bit.",   // you're in the words
+             "Nobody's ever read this bit.", "Where was I. Yes. The tiles.", "There's a part two."],
+      photo: ["That's my life, that.", "I wrote that for you."]
+    },
+    // the chef, on cookie banners, in autoplay videos and on the ad blocker's pop-up
+    chef: {
+      banner: ["Go on. Everyone else did.", "The big one. Press the big one.", "We only want to know everything."],
+      rejected: ["Rude.", "Fine. Melon.", "Suit yourself, plonker.", "Nobody presses that one.", "We'll ask again in a minute."],
+      accepted: ["Lovely. We'll tell everyone.", "Good. Adverts on the way.", "Lovely. What's your mum's name?"],
+      manage: ["Have a seat.", "This might take a while.", "I'll just move these about."],
+      video: ["Before the recipe, a short video.", "Don't close me.", "Up next: more of me.", "Is the sound on. Good."],
+      closed: ["I was getting to the sponge.", "Charming."],
+      adblock: ["Saucepans don't sell themselves.", "That's our livelihood, melon."]
+    },
     // the newsletter cat
-    catWarn: ["Psst.", "Before you go.", "Quick one."],
-    catOpen: ["Join 40,000 others.", "It's free. For now.", "Don't go.", "Weekly. Ish."],
-    catClosed: ["Fine. Pillock.", "Your loss, lemon.", "I'll be back.", "We'll email you anyway."],
-    catMissed: ["Missed. This time.", "I'll get you next paragraph.", "Fast, aren't you."],
-    catWrong: ["That's not the X, lemon.", "Wrong button. Absolute weapon."],
+    cat: {
+      warn: ["Psst.", "Before you go.", "Quick one."],
+      open: ["Join 40,000 others.", "It's free. For now.", "It's one email. An hour.", "Weekly. Ish."],
+      closed: ["Fine. Pillock.", "Your loss, lemon.", "I'll be back.", "We'll email you anyway."],
+      missed: ["Missed. This time.", "I'll get you next paragraph.", "Fast, aren't you."],
+      wrong: ["That's not the X, lemon.", "Wrong button. Absolute weapon."],
+      knew: ["Knew it."]
+    },
     // the family, in the photos, as you skip past them
-    nan: ["Skipping Nan. Lovely.", "Read it, you plonker.", "I'm in this bit, love."],
-    keith: ["Don't mind me.", "Scroll on, melon."],
-    dog: ["Woof. Means read it.", "Woof. Rude."],
-    me: ["That's my life, that.", "You'll miss the bit about Tuscany."],
-    kids: ["Toast is faster.", "Mum's on about Italy again."],
-    grandad: ["I hated sponge. Read it anyway.", "In my day we read the whole thing."],
-    oven: [],
-    cake: [],
-    // the ad blocker pop-up
-    adblock: ["Saucepans don't sell themselves.", "That's our livelihood, melon."]
+    nan: { photo: ["Skipping Nan. Lovely.", "Read it, you plonker.", "I'm in this bit, love."] },
+    keith: { photo: ["Don't mind me.", "Scroll on, melon.", "I said nobody reads it."] },
+    dog: { photo: ["Woof. Means read it.", "Woof. Rude."] },
+    grandad: { photo: ["I hated sponge. Read it anyway.", "In my day we read the whole thing."] }
   };
+
+  // Everything there's a recording of, by voice, in the order a round needs it,
+  // since that's the order the files are fetched in. telling: which way it's
+  // told first. The other way comes last, for the next round.
+  function voices(telling) {
+    var out = [], seen = {};
+    function add(who, text) {
+      var k = who + ":" + text;
+      if (seen[k]) return;
+      seen[k] = true;
+      if (!out.length || out[out.length - 1][0] !== who) out.push([who, []]);
+      out[out.length - 1][1].push(text);
+    }
+    function each(who, list) { list.forEach(function (t) { add(who, t); }); }
+    function all(who, keys) { keys.forEach(function (k) { each(who, SAY[who][k]); }); }
+    COURSES.forEach(function (def, n) {
+      var story = def.story[telling];
+      add("author", def.dish);
+      each("author", story.slice(0, 2));   // on screen before you've moved
+      if (!n) all("chef", ["rejected", "accepted", "banner", "manage"]);
+      each("author", story);
+      if (!n) all("author", ["cut", "read", "photo"]);
+      if (n === 1) all("cat", ["warn", "open", "closed", "missed", "wrong"]);
+      if (n === 2) { all("chef", ["video", "closed"]); all("cat", ["knew"]); }
+      def.photos.forEach(function (ph) {
+        if (ph.says) ph.says.forEach(function (t) { each(ph.who, [].concat(t)); });
+        else if (SAY[ph.who]) all(ph.who, ["photo"]);
+      });
+      each(def.recipe.last, def.recipe.says);
+    });
+    all("chef", ["adblock"]);
+    COURSES.forEach(function (def) { each("author", def.story[1 - telling]); });
+    return out;
+  }
 
   // ---------------------------------------------------------------------------
   // Building a page, in two passes, so today's run is the same pages for
@@ -178,7 +270,9 @@
   // ---------------------------------------------------------------------------
   // n: which course (0, 1, 2). rand, more: the page's two seeded streams.
   // mods: the choices so far. owed: adverts owed for cookies accepted earlier.
-  function build(n, rand, more, mods, owed) {
+  // telling: which way of telling the life story (0 or 1). pile: the banners,
+  // shuffled for the whole meal (bannerPile); each page takes the next two.
+  function build(n, rand, more, mods, owed, telling, pile) {
     var def = COURSES[n];
     var seedN = 1, gx = 50, adN = 0;
 
@@ -193,7 +287,8 @@
     }
 
     // ---------- 1. the layout ----------
-    var quotes = shuffle(def.quotes.slice());
+    var headings = def.story[telling].slice();
+    var banners = pile.slice(n * 2, n * 2 + 2);
     var photos = shuffle(def.photos.slice());
     var ads = shuffle(ADVERTS.slice());
     var slots = def.plan.map(function (step) {
@@ -205,6 +300,7 @@
     });
 
     // ---------- 2. the choices ----------
+    var known = shuffle(KNOWN.slice(), more), knownN = 0;
     // Adverts owed for cookies accepted on earlier pages, before story sections
     if (owed) {
       var storyAt = [];
@@ -215,8 +311,8 @@
 
     var items = [], triggers = [], storyTotal = 0;
     // The top of the page: the site, the title, a big photo of the dish
-    items.push({ kind: "head", y: 0, h: 104, def: def });
-    var y = 108;
+    items.push({ kind: "head", y: 0, h: HEAD, def: def });
+    var y = HEAD + 4;
     // a page that opens with a cookie banner has it before the top Jump button
     if (slots[0] && slots[0].t === "banner") place(slots.shift());
     if (!mods.reader) items.push({ kind: "jump", y: y, h: 9, x0: 33, x1: 67, fake: false, first: true });
@@ -274,26 +370,27 @@
     // An advert that knows you (owed, or in place of a banner), from the
     // second stream; with Accept all, forever, a second one straight after
     function knownAdvert() {
-      var w = 54 + more() * 12, left = more() < 0.5;
-      items.push({ kind: "advert", y: y, h: PH, loaded: false, art: ADVERTS[Math.floor(more() * ADVERTS.length)].art,
-                   head: KNOWN[Math.floor(more() * KNOWN.length)], pop: 1,
+      var w = 54 + more() * 12, left = more() < 0.5, ad = nextKnown();
+      items.push({ kind: "advert", y: y, h: PH, loaded: false, art: ad.art, head: ad.head, pop: 1,
                    x0: left ? 0 : 100 - w, x1: left ? w : 100, full: Math.round(22 + more() * 6), load: 20 + more() * 10 });
       if (mods.forever) {
         y += PH + 18;
         var w2 = 50 + more() * 10;
-        items.push({ kind: "advert", y: y, h: PH, loaded: false, art: ADVERTS[Math.floor(more() * ADVERTS.length)].art,
-                     head: KNOWN[Math.floor(more() * KNOWN.length)], pop: 1,
+        ad = nextKnown();
+        items.push({ kind: "advert", y: y, h: PH, loaded: false, art: ad.art, head: ad.head, pop: 1,
                      x0: left ? 100 - w2 : 0, x1: left ? 100 : w2, full: Math.round(20 + more() * 6), load: 20 + more() * 8 });
       }
       y += PH + 8;
     }
+    function nextKnown() { return known[knownN++ % known.length]; }
 
     // ---------- the life story ----------
     function planStory(step) {
       var count = step.rows, out = [];
       var photoAt = step.photo ? 1 + Math.floor(rand() * (count - 1)) : -1;
+      // a heading starts its section, or has one paragraph over it
       var quoteAt = -1;
-      if (step.quote) { do { quoteAt = Math.floor(rand() * count); } while (quoteAt === photoAt); }
+      if (step.quote) quoteAt = rand() < 0.5 && photoAt !== 1 ? 1 : 0;
       var popAt = step.pop ? Math.floor(rand() * count) : -1;
       for (var i = 0; i < count; i++) {
         var pre = i && rand() < 0.3 ? 4 : 0;   // a paragraph break: white space all the way across
@@ -306,23 +403,23 @@
           // the photo goes on whichever side keeps the gap nearest the last one
           a = 44 + gw / 2; b = 56 - gw / 2;
           if (Math.abs(a - gx) <= Math.abs(b - gx)) {
-            row.blocks.push({ type: "photo", x0: 3, x1: 44, who: ph.who, cap: ph.cap });
+            row.blocks.push(photo(ph, 3, 44));
             if (44 + gw < 92) row.blocks.push({ type: "text", x0: 44 + gw, x1: 100, seed: seedN++ });
             gx = a;
           } else {
-            row.blocks.push({ type: "photo", x0: 56, x1: 97, who: ph.who, cap: ph.cap });
+            row.blocks.push(photo(ph, 56, 97));
             if (56 - gw > 8) row.blocks.push({ type: "text", x0: 0, x1: 56 - gw, seed: seedN++ });
             gx = b;
           }
-        } else if (i === quoteAt && quotes.length) {
+        } else if (i === quoteAt && headings.length) {
           var qw = Math.min(100 - gw, R(66, 74));
           row.h = 17;
           a = (qw + 100) / 2; b = (100 - qw) / 2;
           if (Math.abs(a - gx) <= Math.abs(b - gx)) {
-            row.blocks.push({ type: "quote", x0: 0, x1: qw, text: quotes.pop() });
+            row.blocks.push({ type: "quote", x0: 0, x1: qw, text: headings.shift() });
             gx = a;
           } else {
-            row.blocks.push({ type: "quote", x0: 100 - qw, x1: 100, text: quotes.pop() });
+            row.blocks.push({ type: "quote", x0: 100 - qw, x1: 100, text: headings.shift() });
             gx = b;
           }
         } else {
@@ -343,11 +440,19 @@
       return { t: "story", rows: out };
     }
 
+    // who's in it, the caption, and anything they only say in this photo
+    // (a line or a caption can go with one way of telling the story)
+    function photo(ph, x0, x1) {
+      var b = { type: "photo", x0: x0, x1: x1, who: ph.who, cap: ph.caps ? ph.caps[telling] : ph.cap };
+      if (ph.says) b.says = ph.says.map(function (t) { return typeof t === "string" ? t : t[telling]; });
+      return b;
+    }
+
     // ---------- cookie banners ----------
     // edge: Reject all at one end. middle: tucked between the others.
     // hidden: no Reject all until you've been through Manage.
     function planBanner(v) {
-      var copy = BANNERS[Math.floor(rand() * BANNERS.length)];
+      var copy = banners.shift();
       var sl = { t: "banner", v: v, title: copy.title, line: copy.line };
       sl.buttons = buttons(v === "hidden" ? "first" : v);
       if (v === "hidden") sl.second = buttons("second");
@@ -375,7 +480,7 @@
     // Ahead: a strip that jumps open in front of you. Behind: one you've
     // already passed, which loads late and shoves the whole page down.
     function planAdvert(step) {
-      var ad = ads[adN++ % ads.length];
+      var ad = step.book ? BOOK : ads[adN++ % ads.length];
       var sl = { t: "advert", art: ad.art, head: ad.head };
       if (step.behind) {
         sl.behind = true;
@@ -393,11 +498,25 @@
     }
   }
 
+  // The banners for a whole meal, in the order they'll come up
+  function bannerPile(rand) {
+    var list = BANNERS.slice();
+    for (var i = list.length - 1; i > 0; i--) {
+      var j = Math.floor(rand() * (i + 1)), t = list[i];
+      list[i] = list[j]; list[j] = t;
+    }
+    return list;
+  }
+
   window.RecipePage = {
     COURSES: COURSES,
     SAY: SAY,
     TABS: TABS,
+    THANKS: THANKS,
+    NO_THANKS: NO_THANKS,
     PH: PH,
+    voices: voices,
+    bannerPile: bannerPile,
     build: build
   };
 })();
