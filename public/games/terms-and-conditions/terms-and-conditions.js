@@ -34,7 +34,7 @@
 // Between apps (shell.interlude) you get up to two rights back and pick a perk, each
 // with a cost: reading glasses, strong coffee, skimming, legal aid, a friend
 // who reads terms, an ad blocker, a highlighter, a cooling-off period.
-// A round is about two minutes.
+// A round is about three minutes.
 //
 // SCORING. A catch is 100 (a sting or small print 150, one of Legal's edits
 // 200), times your streak: x2 from three in a row, x3 from six, x4 from nine.
@@ -53,13 +53,13 @@
 //
 // CLEAR IN THE FIRST SECONDS. The move has one name everywhere (the notice,
 // the pointer, the title hint, How to play): strike it. The bad clauses are
-// "daft", which is what to look for. The first app is practice: a third
+// "daft", which is what to look for. The first app is practice: a fifth
 // slower, shorter clauses, and what gets away is signed but costs no right.
 // The pointer teaches in play, one thing at a time: a dashed ring round the
 // first daft clause with "Strike it" on it (back on the next one after a miss
 // or a wrong strike, three times a round at most), a ring round the scrollbar
 // ("Accept at the bottom") after the first strike, and a ring round the
-// rights ("Lose all 5, it's over") the first time one goes. Every strike says
+// rights ("Lose them all, it's over") the first time one goes. Every strike says
 // right or wrong at once, on the clause: a green tick or a red cross, a pill
 // with what it did (kept inside the clause, so it never hides the one above),
 // and the screen's edge flashes (DESIGN.md section 3, "Right and wrong"). One
@@ -95,24 +95,29 @@
   var POPUP_FAST = 25;         // closing a pop-up quickly
   var PER_RIGHT = 40;          // at each Accept, for each right still held
   var CLEAN = 250;             // ...and for a clean read
-  var WAIT_ACCEPT = 9;         // seconds before the mascot presses Accept for you
+  var WAIT_ACCEPT = 9;         // seconds before the mascot presses Accept for you, once there's been time to read what's left
   var READ = 1.2;              // seconds a clause must have been all on screen before a push can carry it off the top
+  var SLOW_READER = 15;        // characters a second: about 150 words a minute
+  var RUN_ON = 3;              // how much faster the page goes once even a slow reader has read the lot
   var SIGNED_MS = 0.85;        // how long the Signed stamp stays up at the top of the page
   var PRACTICE = 0;            // the first app is practice: what gets away costs no right
   var SHORT = 64;              // ...and its clauses are the short ones, in characters
   var HINTS = 3;               // the strike pointer comes back after a mistake, this often a round
 
   // What each app's terms hold. lps: lines a second the page scrolls, and
-  // ramp: how much faster it is by the end. Reading every clause in full as
-  // it arrives takes about 24 characters a second in the second app on a
-  // desktop, an ordinary reading speed, rising to about 30 by the end of the
-  // bank; the first app, practice, is a third slower than that (stings and small print pack more words into a line, so the later
-  // apps ask more of you than their speed suggests)
+  // ramp: how much faster it is by the end. Keeping up with every clause in
+  // full takes about 19 characters a second in the second app and 23 in the
+  // bank, whatever the screen, where an ordinary reader manages 24: there's
+  // time to get the joke and to decide, and a slower reader misses a few but
+  // gets to the end. (Stings and small print pack more words into a line, so
+  // the later apps ask more of you than their speed suggests.) The first app
+  // is practice, a fifth slower again with shorter clauses: nobody misses any
+  // for want of time.
   var STAGES = [
     { normal: 6, bad: 5, sting: 0, smallBad: 0, smallOk: 0, amend: 0, popups: 0, lps: 0.76, ramp: 0.06 },
-    { normal: 6, bad: 3, sting: 3, smallBad: 0, smallOk: 0, amend: 0, popups: 1, lps: 1.18, ramp: 0.08 },
-    { normal: 5, bad: 3, sting: 2, smallBad: 3, smallOk: 2, amend: 0, popups: 2, lps: 1.3, ramp: 0.1 },
-    { normal: 5, bad: 2, sting: 3, smallBad: 3, smallOk: 2, amend: 3, popups: 2, lps: 1.42, ramp: 0.12 }
+    { normal: 6, bad: 3, sting: 3, smallBad: 0, smallOk: 0, amend: 0, popups: 1, lps: 0.96, ramp: 0.08 },
+    { normal: 5, bad: 3, sting: 2, smallBad: 3, smallOk: 2, amend: 0, popups: 2, lps: 1.06, ramp: 0.1 },
+    { normal: 5, bad: 2, sting: 3, smallBad: 3, smallOk: 2, amend: 3, popups: 2, lps: 1.17, ramp: 0.12 }
   ];
 
   // What's new each app, shown as a notice with the countdown
@@ -167,7 +172,7 @@
   var ACCEPT = -2, DECLINE = -3;
   var popup = null, popupPlan = [], arm = null, pen = 0;
   var wrongAt = -99, bubbles = [], fx = [], pops = [], shake = 0;
-  var hintNow = null, noticed = false, footer = 0, accepted = false;
+  var hintNow = null, noticed = false, footer = 0, accepted = false, waited = 0;   // waited: at Accept, with nothing left to read
   var prev = { up: false, down: false, action: false }, repeat = { up: 0, down: 0 };
   var hudEls = null, bg = null, stampCache = {}, autoT = 0;
   var said = { legal: -9, mascot: -9 };
@@ -207,15 +212,20 @@
   // Building the terms for an app, from the run's seed
   // ---------------------------------------------------------------------------
   // n unused items: some from the app's own list, the rest from the general one
-  // (short: only the ones that fit in SHORT characters, for the practice app)
+  // (short: only the ones that fit in SHORT characters, for the practice app).
+  // Read again and the ones you haven't seen this visit come first, then the
+  // ones from longest ago, and none of an app's own from the round before.
+  // Not in today's terms, which are the same for everyone.
+  var dealt = {}, rounds = 0;          // the round each clause was last dealt in, and this one's number
   function take(own, general, n, ownShare, short) {
-    var out = [];
+    function last(x) { return run.daily ? 0 : dealt[key(x)] || 0; }
     function fresh(x) { return !run.used[key(x)] && (!short || key(x).length <= SHORT); }
-    var mine = shuffle((own || []).filter(fresh));
-    var theirs = shuffle((general || []).filter(fresh));
+    function draw(list) { return shuffle((list || []).filter(fresh)).sort(function (a, b) { return last(a) - last(b); }); }
+    var mine = draw(own).filter(function (x) { return !last(x) || last(x) < rounds - 1; });
+    var theirs = draw(general);
     var fromOwn = Math.min(mine.length, Math.round(n * ownShare));
-    out = mine.slice(0, fromOwn).concat(theirs.slice(0, n - fromOwn));
-    out.forEach(function (x) { run.used[key(x)] = true; });
+    var out = mine.slice(0, fromOwn).concat(theirs.slice(0, n - fromOwn));
+    out.forEach(function (x) { run.used[key(x)] = true; dealt[key(x)] = rounds; });
     return out;
   }
   function key(x) { return typeof x === "string" ? x : x.join("|"); }
@@ -284,10 +294,15 @@
     doc.push({ kind: "end" });
     if (L) measureAll();
 
-    // pop-ups, at points through the terms
+    // pop-ups, at points through the terms: the app's own and two of the
+    // general ones, a different two for each app, so none comes up twice in a
+    // round (twice as many, with the Highlighter, and it's into the others)
+    rnd = stream(0, 3);
+    var general = shuffle(C.popups.slice()), from = Math.max(0, i - 1) * 2;
     rnd = stream(i, 3);
+    var pool = shuffle((C.appPopups[app.key] || []).concat(general.slice(from, from + 2)));
+    pool = pool.concat(general.slice(0, from), general.slice(from + 2));
     var count = Math.round(st.popups * run.mods.popups);
-    var pool = shuffle(C.popups.concat(C.appPopups[app.key] || []).slice());
     popupPlan = [];
     for (var p = 0; p < count; p++) {
       popupPlan.push({ at: (p + 0.6 + rnd() * 0.5) / (count + 0.6), def: pool[p % pool.length] });
@@ -297,6 +312,10 @@
   // ---------------------------------------------------------------------------
   // Layout: where the phone, the page and the cast go, at any shape of screen
   //   wide    4:3 desktop. The phone in the middle, Legal and the mascot either side.
+  //           On a big screen (fullscreen on a monitor, a big iPad) the phone and
+  //           its print grow with it, so the page still shows about a phone's
+  //           worth of lines. A phone turned sideways gets a wider one: at the
+  //           shape a phone should be, its lines held four or five words.
   //   tall    the 4:5 clip frame and phones in fullscreen. The cast stand in a
   //           strip under the page, and talk in it. An upright iPad gets bigger
   //           print, and its page stops at a phone's worth of lines, the strip
@@ -313,10 +332,11 @@
     var ar = W / H;
     m.mode = ar >= 1.2 ? "wide" : H / W >= 1.15 ? "tall" : "square";
     // below the HUD: in the middle only the kit's buttons, across the page the corners too
-    var top = m.mode === "wide" ? Math.max(52, hudFit.bar + 6) : Math.max(42, hudFit.corners - Math.round(clamp(W / 330 * 13, 12, 15)) + 2, hudFit.bar + 2);
+    var top = m.mode === "wide" ? Math.max(52, hudFit.bar + 6) : Math.max(42, hudFit.corners + 4, hudFit.bar + 8);
     m.strip = null;
     if (m.mode === "wide") {
-      var pw = clamp(Math.min(W * 0.5, (H - top) * 0.78), 250, 440);
+      var deep = H - top;
+      var pw = clamp(Math.min(W * 0.5, Math.max(deep * 0.78, 330)), 250, Math.max(440, deep * 0.54));
       var bez = Math.round(clamp(pw * 0.04, 8, 15));
       m.phone = { x: Math.round((W - pw) / 2), y: top, w: Math.round(pw), h: H - top + 40, r: Math.round(pw * 0.11), bez: bez };
       m.page = { x: m.phone.x + bez, y: top + bez, w: m.phone.w - bez * 2, h: H - top - bez };
@@ -361,13 +381,14 @@
     }
     var p = m.page;
     var big = m.mode === "tall" && p.w >= 600;
-    var base = m.mode === "wide" ? clamp(Math.round(p.w / 21), 14, 17) : clamp(Math.round(p.w / 22), 13, big ? 19 : 16);
+    var most = m.mode === "wide" ? (m.phone.w > 440 ? 40 : 17) : big ? Math.max(19, Math.round(H * 0.017)) : 16;
+    var base = m.mode === "wide" ? clamp(Math.round(p.w / 21), 14, most) : clamp(Math.round(p.w / 22), 13, most);
     var fs = Math.round(base * (run ? run.mods.size : 1) * 2) / 2;
     m.fs = fs;
     m.lh = Math.round(fs * 1.34);
     m.pad = Math.round(fs * 0.85);
     // on a phone's square screen there's no room for the phone's own status bar
-    m.status = m.mode === "square" ? 0 : Math.round(clamp(fs * 0.95, 12, 15));
+    m.status = m.mode === "square" ? 0 : Math.round(clamp(fs * 0.95, 12, Math.max(15, fs * 0.7)));
     m.bar = Math.round(fs * (m.mode === "square" ? 1.9 : 2.2));
     m.head = m.status + m.bar;
     m.view = { x: p.x, y: p.y + m.head, w: p.w, h: p.h - m.head };
@@ -386,7 +407,7 @@
       head: Math.round(fs * 1.3) + "px " + T.display,
       title: Math.round(fs * 2.3) + "px " + T.display,
       small: "500 " + Math.max(12, Math.round(fs * 0.85)) + "px " + bodyFont(),
-      bubble: Math.round(m.strip ? clamp(fs * 0.9, 12, 15) : clamp(fs * 0.98, 12, 16)) + "px " + T.display
+      bubble: Math.round(big ? base * 1.1 : m.strip ? clamp(fs * 0.9, 12, 15) : clamp(fs * 0.98, 12, Math.max(16, base * 0.9))) + "px " + T.display
     };
     m.footLh = Math.round(Math.max(12, fs * 0.82) * 1.3);
     // an upright iPad: a page that would show more than a phone's lines is
@@ -419,6 +440,9 @@
       hudBoxes = null;
     }
   }
+
+  // labels set with the page's print: 12px at least, and past `most` only on a big screen
+  function label(k, most) { return Math.round(clamp(L.fs * k, 12, Math.max(most, L.fs * k * 0.82))); }
 
   var bodyFamily = null;
   function bodyFont() {
@@ -491,6 +515,28 @@
     return lines;
   }
 
+  // The same for words that are only drawn, never marked, in whatever font c
+  // has: evened up, so the last line isn't one word on its own
+  function fold(c, text, width) {
+    var list = text.split(" "), space = c.measureText(" ").width;
+    var sizes = list.map(function (w) { return c.measureText(w).width; });
+    function set(most) {
+      var out = [], x = 0;
+      list.forEach(function (w, i) {
+        if (out.length && x + space + sizes[i] <= most) { out[out.length - 1] += " " + w; x += space + sizes[i]; }
+        else { out.push(w); x = sizes[i]; }
+      });
+      return out;
+    }
+    var lines = set(width);
+    for (var w = width - 4; lines.length > 1 && w > 0; w -= 4) {
+      var even = set(w);
+      if (even.length > lines.length) break;
+      lines = even;
+    }
+    return lines;
+  }
+
   function measure(b) {
     b.img = null;
     var pad = L.pad;
@@ -500,11 +546,13 @@
       b.footLines = b.foot ? wrap(words(b.foot, "foot", b.type === "small" ? { culprit: true } : null), L.textW - pad) : [];
       b.h = Math.round(pad * 0.55 + b.lines.length * L.lh + (b.footLines.length ? 3 + b.footLines.length * L.footLh : 0) + pad * 0.6);
     } else if (b.kind === "heading") {
+      // the long ones set a little smaller on a narrow page, to fit on it
+      mctx.font = L.fonts.head;
+      b.size = Math.floor(Math.round(L.fs * 1.3) * Math.min(1, L.textW / mctx.measureText(b.text.toUpperCase()).width));
       b.h = Math.round(L.fs * 1.3 * 1.1 + pad * 1.4);
     } else if (b.kind === "title") {
-      mctx.font = L.fonts.small;
-      b.kick = wrap(words(app.kicker, "body"), L.textW);
-      b.h = Math.round(L.fs * 2.3 + L.lh * 1.3 + b.kick.length * L.lh + pad * 2.6);
+      b.lines = wrap(words(app.subtitle, "body"), L.textW).concat(wrap(words(app.kicker, "body"), L.textW));
+      b.h = Math.round(L.fs * 2.3 + L.lh * (0.3 + b.lines.length) + pad * 2.6);
     } else if (b.kind === "end") {
       b.lines = wrap(words("That's everything. By pressing Accept, you agree to all of the above, and to anything we add later.", "bold"), L.textW);
       b.h = Math.round(b.lines.length * L.lh + pad * 3);
@@ -583,7 +631,7 @@
       }
       dottedRule(c, x0, b.h - 1, L.view.w - pad * 2);
     } else if (b.kind === "heading") {
-      c.font = L.fonts.head;
+      c.font = b.size + "px " + T.display;
       c.fillStyle = T.ink;
       var hy = Math.round(pad * 0.9 + L.fs * 1.3 * 0.9);
       c.fillText(b.text.toUpperCase(), x0, hy);
@@ -599,10 +647,8 @@
       c.fillText(app.name.toUpperCase(), x0 + size * 1.25, pad * 1.1 + size * 0.86);
       c.font = L.fonts.body;
       var ty = pad * 1.1 + size + L.lh * 1.05;
-      c.fillText(app.subtitle, x0, ty);
-      c.font = L.fonts.body;
-      b.kick.forEach(function (line, li) {
-        line.words.forEach(function (w) { c.fillText(w.t, x0 + w.x, ty + L.lh * (li + 1)); });
+      b.lines.forEach(function (line, li) {
+        line.words.forEach(function (w) { c.fillText(w.t, x0 + w.x, ty + L.lh * li); });
       });
       dottedRule(c, x0, b.h - 2, L.view.w - pad * 2);
     } else if (b.kind === "end") {
@@ -638,6 +684,9 @@
       used: {}, taken: [], agreed: [], real: [], mods: freshMods(), daily: sh.daily, quick: 0, popupsClosed: 0,
       hints: 0
     };
+    rounds++;
+    // the special lines can be said again; the rest carry on through their piles
+    ["sting", "small"].forEach(function (k) { delete piles["legal" + k]; });
     if (!hudEls) buildHud();
     stampCache = {};
     startStage(FIRST);
@@ -652,7 +701,8 @@
     layout();
     buildDoc(i);
     measureAll();
-    scroll = -L.view.h * 0.3;
+    // two blank lines over the title: clauses from the first second
+    scroll = -L.lh * 2;
     speed = 0;
     hitch = 0;
     phase = "read";
@@ -674,6 +724,7 @@
     greeted = {};
     drag = null;
     accepted = false;
+    waited = 0;
     noticed = false;
     hintNow = null;
     verdict = null;
@@ -682,14 +733,32 @@
     bg = null;
     hudBoxes = null;
     said = { legal: -9, mascot: -9 };
+    talkedOut = 0;
+    nextUp = null;
     paintHud();
   }
 
   function scrollSpeed() {
     var st = STAGES[stage];
     var progress = clamp(scroll / Math.max(1, docH - L.view.h), 0, 1);
-    var fit = clamp(L.view.h / L.lh / 15, 0.84, 1);
+    // the same reading on every screen: slower on a short page, where a line is
+    // up for less time, and on a tall one, where there's less page still to come
+    var lines = L.view.h / L.lh, fit = clamp(lines / 15, 0.84, 1) * clamp(1.24 - lines * 0.012, 0.84, 1);
     return st.lps * L.lh * run.mods.speed * (1 + st.ramp * progress) * fit * slow;
+  }
+
+  // A slow reader going down the page a clause at a time, as each one is all
+  // there to read: true once they'd have read every clause in the terms
+  function allRead(dt) {
+    for (var i = 0; i < doc.length; i++) {
+      var b = doc[i];
+      if (!isClause(b) || b.state !== "open" || b.top + b.h * 0.5 < scroll) continue;
+      // (and a moment to decide about each)
+      if ((b.read || 0) >= b.text.length + (b.foot ? b.foot.length : 0) + 6) continue;
+      if (b.top + b.h - scroll <= L.view.h) b.read = (b.read || 0) + SLOW_READER * dt;
+      return false;
+    }
+    return true;
   }
 
   function update(dt, input) {
@@ -703,6 +772,7 @@
     stageClock += dt;
     phaseClock += dt;
     if (pen > 0 && pen - dt <= 0) say("legal", "Fine. Have it back.", true);
+    takeTurns();
     pen = Math.max(0, pen - dt);
     shake = Math.max(0, shake - dt * 3);
 
@@ -714,9 +784,9 @@
     var briefOn = briefUp();
     if (greetAt < 0 && (!briefOn || stageClock > 9)) greetAt = stageClock;
     if (greetAt >= 0 && phase === "read") {
-      var since = stageClock - greetAt;
-      if (!greeted.mascot && since >= 0.3 && !speaking("mascot")) { greeted.mascot = true; say("mascot", app.hello, true); }
-      if (!greeted.legal && since >= 3.3 && !speaking("legal")) { greeted.legal = true; say("legal", app.legal, true); }
+      var since = stageClock - greetAt, floor = !talking() && !nextUp;
+      if (!greeted.mascot && since >= 0.3 && floor && !speaking("mascot")) { greeted.mascot = true; say("mascot", app.hello, true); }
+      else if (!greeted.legal && since >= 3.3 && floor && !speaking("legal")) { greeted.legal = true; say("legal", app.legal, true); }
     }
 
     if (phase === "read") {
@@ -725,6 +795,10 @@
       // the page creeps while it's up
       if (briefOn) target *= 0.3;
       if (hitch > 0) { hitch -= dt; target *= 0.12; }
+      // no more clauses to come, and time for a slow reader to have read them
+      // all: the terms run on to Accept, instead of leaving you waiting for it
+      // (but not while Legal has your pen)
+      if (!briefOn && !popup && !arm && allRead(dt) && pen <= 0) target *= RUN_ON;
       // Legal's hand is on the page while he writes: it barely moves
       if (arm && arm.phase !== "back") target *= 0.2;
       speed += (target - speed) * Math.min(1, dt * 7);
@@ -772,7 +846,8 @@
       }
     } else if (phase === "accept") {
       footer = Math.min(1, footer + dt * 4);
-      if (!accepted && phaseClock > WAIT_ACCEPT) acceptAll(true);
+      waited = allRead(dt) ? waited + dt : 0;
+      if (!accepted && waited > WAIT_ACCEPT) acceptAll(true);
     }
 
     // how long each clause has been all there to read (not under a pop-up or the notice)
@@ -826,6 +901,7 @@
       return;
     }
     b.struckAt = clock;
+    waited = 0;
     if (arm && arm.b === b) arm.phase = "back";
     if (isBad(b)) caught(b); else wrong(b);
   }
@@ -850,13 +926,15 @@
     var s = Math.floor(run.streak);
     if (s !== before && (s === 5 || s === 10 || s === 15)) {
       shell.callout(s === 5 ? "Reading: suspicious" : s === 10 ? "Account: flagged" : "Legal: informed", { sound: false, ms: 1100 });
-      say("legal", pick(C.lines.legal.streak), true);
+      say("legal", "streak", true);
     } else if (b.type === "amend") {
-      say("legal", pick(C.lines.legal.amendCaught), true);
-    } else if ((b.type === "sting" || b.type === "small") && Math.random() < 0.75) {
-      say("legal", pick(C.lines.legal[b.type]), true);
-    } else if (Math.random() < 0.5) {
-      say("legal", pick(C.lines.legal.caught));
+      say("legal", "amendCaught", true);
+    } else if ((b.type === "sting" || b.type === "small") && pile("legal", b.type).length && Math.random() < 0.75) {
+      // there are only three of each: once a round, then it's the usual remarks
+      say("legal", b.type, true);
+    } else if (Math.random() < 0.55) {
+      if (Math.random() < 0.3) say("mascot", "caught");
+      else say("legal", "caught");
     }
     run.learned = run.learned || {};
     run.learned.strike = true;
@@ -885,21 +963,19 @@
     }
     sfx.wrong();
     if (!calm()) shake = Math.max(shake, 0.3);
-    // a real clause that only sounds bad: that's the joke, so Legal says so
-    if (b.real) {
-      run.real.push(b);
-      say("legal", pick(C.lines.legal.real), true);
-    } else {
-      say("legal", pick(C.lines.legal.wrong), true);
-    }
+    if (b.real) run.real.push(b);
     if (clock - wrongAt < PEN_GAP && !free) {
       pen = PEN_TIME;
       wrongAt = -99;
       shell.callout("Pen: confiscated", { ms: 1300 });
-      say("legal", pick(C.lines.legal.pen), true);
+      say("legal", "pen", true);
       sfx.snatch();
     } else {
       wrongAt = clock;
+      // a real clause that only sounds bad: that's the joke, so Legal says so
+      if (b.real) say("legal", "real", true);
+      else if (Math.random() < 0.25) say("mascot", "wrong", true);
+      else say("legal", "wrong", true);
     }
   }
 
@@ -916,21 +992,22 @@
     again();
     // said on the app's header, just over where it went: what it cost
     pops.push({ text: stage === PRACTICE ? "Got away. Practice: right kept" : "Got away: right -1", top: true, t: 0, bad: true });
-    if (stage !== PRACTICE) tell("rights", "Lose all " + RIGHTS + ", it's over");
+    if (stage !== PRACTICE) tell("rights", LOSE);
     // it goes off the top half read, so say so where you're looking: a Signed
     // stamp pinned at the top of the page, and the right going in the HUD
     signs.push({ t: 0, x: L.view.x + L.view.w * (0.3 + ((b.top * 7) % 40) / 100), tilt: ((b.top * 13) % 9 - 4) * 0.02 });
-    if (Math.random() < 0.7) say("legal", pick(C.lines.legal.missed));
-    else say("mascot", pick(C.lines.mascot.missed));
+    if (Math.random() < 0.7) say("legal", "missed");
+    else say("mascot", "missed");
     if (run.rights <= 0) end("rights");
   }
 
   // ink flicked off the stamp
   function splat(b) {
     if (calm()) return;
+    var at = stampSpot(b, b.top, L.fs * 3.3);
     for (var i = 0; i < 8; i++) {
       var a = Math.random() * Math.PI * 2, v = 50 + Math.random() * 90;
-      fx.push({ kind: "ink", t: 0, life: 0.45, y0: b.top + b.h * 0.5, x: L.view.x + L.view.w - L.pad - L.fs * 3.2,
+      fx.push({ kind: "ink", t: 0, life: 0.45, y0: at.y, x: at.x - L.fs * 1.5,
                 vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 1.4 + Math.random() * 2.2 });
     }
   }
@@ -939,13 +1016,13 @@
   function openPopup(def) {
     popup = { def: def, t: 0 };
     sfx.ding();
-    if (Math.random() < 0.3) say("mascot", pick(C.lines.mascot.popup));
+    if (Math.random() < 0.3) say("mascot", "popup");
   }
   function closePopup() {
     if (!popup) return;
     if (popup.t < 1.5) {
       run.score += POPUP_FAST;
-      pops.push({ text: "+" + POPUP_FAST, x: L.view.x + L.view.w * 0.5, y: scroll + L.view.h * 0.4, t: 0 });
+      pops.push({ text: "Closed fast: +" + POPUP_FAST, y: scroll + L.view.h * 0.4, t: 0 });
     }
     run.popupsClosed++;
     run.learned = run.learned || {};
@@ -965,7 +1042,7 @@
   // ---------- Legal's edits ----------
   function startAmend(b) {
     arm = { b: b, t: 0, phase: "reach" };
-    say("legal", pick(C.lines.legal.amend), true);
+    say("legal", "amend", true);
   }
   function tickArm(dt) {
     arm.t += dt;
@@ -978,6 +1055,7 @@
         b.amendedAt = clock;
         b.verdict = null;          // the autopilot has to read it again too
         b.seen = 0;
+        b.read = 0;
         measure(b);
         reflow();
       }
@@ -1003,7 +1081,7 @@
   }
 
   // ---------- Accept ----------
-  function acceptAll(waited) {
+  function acceptAll(forYou) {
     if (accepted || phase !== "accept") return;
     accepted = true;
     run.learned = run.learned || {};
@@ -1024,8 +1102,12 @@
     run.streak = signed ? 0 : run.streak;
     sfx.jingle();
     shell.callout("Accepted", { ms: 1400, tilt: -4 });
-    say("mascot", waited ? C.lines.mascot.waited : pick(C.lines.mascot.accept), true);
-    if (!waited) say("legal", pick(C.lines.legal.accept), true);
+    // one of them sees you off, unless there's somebody still talking
+    nextUp = null;
+    if (!talking()) {
+      if (forYou) say("mascot", C.lines.mascot.waited, true);
+      else say(Math.random() < 0.65 ? "mascot" : "legal", "accept", true);
+    }
     if (run.rights <= 0) { paintHud(); end("rights"); return; }
     var kept = Math.max(0, run.rights);
     var bonus = kept * PER_RIGHT + (run.stageMissed === 0 && run.stageWrong === 0 ? CLEAN : 0);
@@ -1041,7 +1123,7 @@
   function decline() {
     sfx.nope();
     shell.callout(app.decline, { sound: false, ms: 1200 });
-    say("mascot", pick(C.lines.mascot.decline), true);
+    say("mascot", "decline", true);
   }
 
   // ---------- Between apps ----------
@@ -1051,6 +1133,10 @@
     rnd = stream(stage, 4);
     return shuffle(PERKS.slice()).filter(function (p) { return run.taken.indexOf(p.id) < 0; }).slice(0, 3);
   }
+
+  // The panel that follows comes up once whoever's talking has had their say:
+  // the Clerk reads its stamp out about half a second in
+  function afterLastWord(ms) { return Math.max(ms, talking() * 1000 - 400); }
 
   function stageStamp() {
     var total = run.stageCaught + run.stageMissed;
@@ -1085,7 +1171,7 @@
       stats: stats,
       ask: "Next: " + next.name + ". Pick one.",
       choices: offers.map(function (p) { return { label: p.label, detail: p.detail }; }),
-      delay: 1500
+      delay: afterLastWord(1500)
     }).then(function (i) {
       var p = offers[i] || offers[0];
       if (p) { run.taken.push(p.id); p.apply(run.mods); }
@@ -1100,6 +1186,7 @@
     phase = "over";
     popup = null;
     arm = null;
+    nextUp = null;
     var total = run.caught + run.missed;
     var share = total ? run.caught / total : 0;
     var finished = why === "done";
@@ -1139,7 +1226,7 @@
     shell.finish({
       place: rank + 1, total: 4, stamp: RANKS[rank].stamp, heading: heading, line: line, stats: stats,
       share: fmt(score) + " points, " + run.caught + " of " + total + " bad clauses struck" + (finished ? ", then accepted anyway" : ", out of rights in app " + (stage + 1) + " of 4"),
-      delay: 1600
+      delay: afterLastWord(1600)
     });
   }
 
@@ -1378,7 +1465,7 @@
     if (skimmed > L.view.h * 0.9 && clock - lastSkim > 9) {
       skimmed = 0;
       lastSkim = clock;
-      say("legal", pick(C.lines.legal.skim), true);
+      say(Math.random() < 0.7 ? "legal" : "mascot", "skim", true);
     }
   }
   // How far a push may take the page: the first clause that hasn't yet been
@@ -1530,6 +1617,7 @@
 
   // The scrollbar and the rights decide the round, so each gets a ring once a
   // visit, a moment after what moved it: a dashed ring round it and a word
+  var LOSE = "Lose them all, it's over";      // (not "all 5": Cooling-off period gives you seven)
   function tell(what, word) {
     if (told[what] || AUTOPILOT) return;
     told[what] = true;
@@ -1537,15 +1625,49 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Speech bubbles: one each, Legal's and the mascot's
+  // Speech bubbles: one each, Legal's and the mascot's. Their lines are read
+  // out (DESIGN.md, section 9), one voice at a time and never cut off: a
+  // remark gives way to whoever's talking, and a line that has to be said
+  // (force) waits for them to finish, if they nearly have. The strike itself
+  // never waits: its stamp, pill and thump say what it did.
   // ---------------------------------------------------------------------------
-  function say(who, text, force) {
-    if (!text) return;
-    if (!force && clock - said[who] < 2.2) return;
+  var PATIENCE = 2.2;                  // the longest a line waits for its turn, in seconds
+  var talkedOut = 0;                   // when whoever's talking will have finished, on the game's clock
+  var nextUp = null;                   // the line waiting for its turn
+  function talking() { return N.sound.isMuted() ? 0 : Math.max(0, talkedOut - clock); }   // for how much longer
+
+  // what: the words, or the name of a list of them in clauses.js ("caught").
+  // Returns how long the voice takes over it: 0 if it wasn't said, or had none.
+  function say(who, what, force) {
+    var left = talking();
+    if (left > 0) {
+      if (force && left <= PATIENCE) nextUp = { who: who, what: what };
+      return 0;
+    }
+    if (!force && clock - said[who] < 2.2) return 0;
+    var text = C.lines[who][what] ? deal(who, what) : what;
     said[who] = clock;
     bubbles = bubbles.filter(function (b) { return b.who !== who; });
     bubbles.push({ who: who, text: text, t: 0, life: 1.8 + text.length * 0.045 });
-    N.sound.speak(who, text, { polite: !force });   // read along, never waited for (DESIGN.md, section 9)
+    var takes = N.sound.speak(who, text, { polite: !force });
+    if (takes) talkedOut = clock + takes + 0.15;   // and a breath
+    return takes;
+  }
+  function takeTurns() {
+    if (!nextUp || talking()) return;
+    var n = nextUp;
+    nextUp = null;
+    say(n.who, n.what, true);
+  }
+
+  // Lines come off a shuffled pile, so none is heard twice before you've heard
+  // the rest (what's left of a pile is first up in the next round)
+  var piles = {};
+  function pile(who, list) { return piles[who + list] || (piles[who + list] = C.lines[who][list].slice()); }
+  function deal(who, list) {
+    if (!pile(who, list).length) delete piles[who + list];
+    var lines = pile(who, list);
+    return lines.splice(Math.floor(Math.random() * lines.length), 1)[0];
   }
   (function () {
     var cast = { legal: ["Fine. Have it back."], mascot: [] };
@@ -1555,6 +1677,7 @@
     C.apps.forEach(function (a) { cast.legal.push(a.legal); cast.mascot.push(a.hello); });
     N.sound.cast(VOICE_DIR, cast);
   })();
+  // whose bubble is up
   function speaking(who) {
     for (var i = 0; i < bubbles.length; i++) if (bubbles[i].who === who) return bubbles[i];
     return null;
@@ -1862,19 +1985,23 @@
   // off the page, so it never covers the next clause on its way out.
   function drawPills(c, top) {
     if (!pops.some(function (p) { return !p.top === !top; })) return;
-    var rs = Math.round(clamp(L.fs * 0.85, 12, 15)), rh = Math.round(rs * 1.9);
+    var rs = label(0.85, 15), rh = Math.round(rs * 1.9);
     c.save();
     c.font = rs + "px " + T.display;
     pops.forEach(function (p) {
       if (!p.top !== !top) return;
       var k = p.t / POP_LEN, rise = calm() ? 0 : Math.min(1, p.t / 0.3) * 10 + k * 10;
       var py = p.top ? L.page.y + L.status + L.bar / 2 : L.view.y + p.y - scroll + pull - rise;
+      var text = p.text.toUpperCase(), rw = c.measureText(text).width + rs * 2.6;
+      var rx = clamp(L.view.x + L.view.w * 0.5 - rw / 2, L.view.x + 6, L.view.x + L.view.w - rw - 12);
       if (p.b) {
         var bt = L.view.y + p.b.top - scroll + pull, lo = bt + rh / 2 + 2, hi = bt + p.b.h - rh / 2 - 2;
         py = hi < lo ? bt + p.b.h / 2 : clamp(py, lo, hi);
+        // an upright iPad's long lines leave room for it after the words, short of the stamp
+        var end = 0;
+        p.b.lines.concat(p.b.footLines).forEach(function (line) { end = Math.max(end, line.w); });
+        if (L.textW - end > rw + L.fs * (p.b.type === "amend" ? 8 : 5)) rx = Math.max(rx, L.view.x + L.pad * 2 + end);
       }
-      var text = p.text.toUpperCase(), rw = c.measureText(text).width + rs * 2.6;
-      var rx = clamp(L.view.x + L.view.w * 0.5 - rw / 2, L.view.x + 6, L.view.x + L.view.w - rw - 12);
       c.globalAlpha = clamp((1 - k) * 4, 0, 1) * (calm() ? 1 : Math.min(1, p.t / 0.12));
       CAST.roundRect(c, rx, py - rh / 2, rw, rh, rh / 2);
       c.fillStyle = p.bad ? T.red : T.right;
@@ -1942,10 +2069,9 @@
         drawStamp(c, b, y, age - Math.min(0.2, n * each));
       } else if (age > 0.3) {
         // Legal's "stet": let it stand
-        var sw = L.fs * 3, sh = L.fs * 1.4;
-        var sx = L.view.x + L.view.w - L.pad - sw, sy2 = y + b.h * 0.5 - sh / 2;
+        var sw = L.fs * 3, sh = L.fs * 1.4, at = stampSpot(b, y, sw);
         c.save();
-        c.translate(sx + sw / 2, sy2 + sh / 2);
+        c.translate(at.x, at.y);
         c.rotate(-0.06);
         c.fillStyle = T.accent;
         c.fillRect(-sw / 2, -sh / 2, sw, sh);
@@ -1979,10 +2105,10 @@
       c.restore();
       // signed at Accept, still on the page: stamped where it is
       if (b.atAccept) {
-        var s = stampImage("Signed", Math.max(12, Math.round(L.fs * 0.9)));
+        var s = stampImage("Signed", Math.max(12, Math.round(L.fs * 0.9))), spot = stampSpot(b, y, s.w);
         c.save();
         c.globalAlpha = calm() ? 1 : clamp((clock - b.signedAt) / 0.15, 0, 1);
-        c.translate(L.view.x + L.view.w - L.pad - s.w * 0.55, y + b.h * 0.42);
+        c.translate(spot.x, spot.y);
         c.rotate(0.06);
         c.drawImage(s.img, -s.w / 2, -s.h / 2, s.w, s.h);
         c.restore();
@@ -2073,11 +2199,28 @@
     return stampCache[k];
   }
 
+  // Where a stamp w wide goes on a clause (whose top is at y): the right-hand
+  // end of whichever line has the most room, usually the last, so it doesn't
+  // sit on the words. The last few are usually the joke.
+  function stampSpot(b, y, w) {
+    var top = y + L.pad * 0.55, n = b.lines.length, best = null;
+    b.lines.concat(b.footLines).forEach(function (line, li) {
+      var foot = li >= n, room = L.textW - line.w - (foot ? L.pad : 0);
+      if (best && room <= best.room) return;
+      best = { room: room, first: li === 0, last: li === n + b.footLines.length - 1,
+               y: foot ? top + n * L.lh + 3 + (li - n + 0.45) * L.footLh : top + (li + 0.5) * L.lh };
+    });
+    // it's taller than a line: lean into the clause's own margin, and over to
+    // the scrollbar if the line's nearly full
+    var lean = (best.last ? 1 : 0) - (best.first ? 1 : 0);
+    return { x: L.view.x + L.view.w - L.pad - w * 0.55 + clamp(w * 1.05 - best.room, 0, L.pad * 0.5), y: best.y + lean * L.fs * 0.15 };
+  }
+
   function drawStamp(c, b, y, age) {
     if (age < 0) return;
     var s = stampImage(b.type === "amend" ? "Overruled" : "Void", Math.round(L.fs * 1.1));
     var tilt = (((b.top * 13) % 11) - 5) * 0.02 - 0.04;
-    var cx = L.view.x + L.view.w - L.pad - s.w * 0.55, cy = y + b.h * 0.5;
+    var at = stampSpot(b, y, s.w), cx = at.x, cy = at.y;
     var k = clamp(age / 0.28, 0, 1), scale = 1, alpha = 1;
     if (calm()) alpha = k;
     else scale = k < 0.6 ? 1.9 - k / 0.6 * 0.98 : k < 0.8 ? 0.92 + (k - 0.6) / 0.2 * 0.11 : 1.03 - (k - 0.8) / 0.2 * 0.03;
@@ -2146,7 +2289,7 @@
     c.lineDashOffset = calm() ? 0 : -clock * 20;
     c.stroke();
     c.setLineDash([]);
-    var size = Math.round(clamp(L.fs * 0.78, 12, 14));
+    var size = label(0.78, 14);
     c.font = size + "px " + T.display;
     var text = ring.word.toUpperCase(), tw = c.measureText(text).width + 14, th = size + 9;
     var bob = calm() ? 0 : Math.sin(clock * 6) * 1.5;
@@ -2361,7 +2504,8 @@
     c.font = Math.round(L.fs * 1.3) + "px " + T.display;
     c.fillText(def.title.toUpperCase(), 0, -r.h / 2 + L.fs * 1.9);
     c.font = L.fonts.small;
-    c.fillText(def.text, 0, -r.h / 2 + L.fs * 3.5, r.w - 20);
+    var lines = fold(c, def.text, r.w - 20);
+    lines.forEach(function (l, i) { c.fillText(l, 0, -r.h / 2 + L.fs * (3.5 + i * 1.15 - (lines.length - 1) * 0.15)); });
     var by = r.h / 2 - L.fs * 2.4;
     if (def.stars) {
       for (var s = 0; s < 5; s++) star(c, (s - 2) * L.fs * 1.6, -r.h / 2 + L.fs * 5.1, L.fs * 0.62);
@@ -2455,12 +2599,7 @@
       c.font = L.fonts.bubble;
       var size = parseFloat(L.fonts.bubble);
       var maxW = Math.max(110, L.bubbleW);
-      var lines = [""];
-      b.text.toUpperCase().split(" ").forEach(function (w) {
-        var tryLine = lines[lines.length - 1] ? lines[lines.length - 1] + " " + w : w;
-        if (c.measureText(tryLine).width > maxW - size && lines[lines.length - 1]) lines.push(w);
-        else lines[lines.length - 1] = tryLine;
-      });
+      var lines = fold(c, b.text.toUpperCase(), maxW - size);
       var tw = 0;
       lines.forEach(function (l) { tw = Math.max(tw, c.measureText(l).width); });
       var pad = size * 0.55, lh = size * 1.04;
@@ -2522,12 +2661,7 @@
     var size = parseFloat(L.fonts.bubble), lines;
     for (; size >= 12; size -= 1) {
       c.font = size + "px " + T.display;
-      lines = [""];
-      text.toUpperCase().split(" ").forEach(function (w) {
-        var tryLine = lines[lines.length - 1] ? lines[lines.length - 1] + " " + w : w;
-        if (c.measureText(tryLine).width > width - size * 1.1 && lines[lines.length - 1]) lines.push(w);
-        else lines[lines.length - 1] = tryLine;
-      });
+      lines = fold(c, text.toUpperCase(), width - size * 1.1);
       if (lines.length <= max) break;
     }
     size = Math.max(12, size);
@@ -2547,13 +2681,14 @@
     var sets = list.map(function (b) { return { b: b, s: setBubble(c, b.text, t.w, max) }; });
     var total = sets.reduce(function (a, x) { return a + x.s.h; }, 0) + (sets.length - 1) * 4;
     if (total > t.h) sets = sets.slice(0, 1);
+    // the speaker's mouth, roughly
+    function mouth(b) { var who = castPose(b.who); return who.y - (b.who === "legal" ? 82 : 52) * who.s; }
     var single = sets.length === 1;
+    // two of them: one above the other, about level with the two mouths
+    var pair = single ? 0 : clamp((mouth(sets[0].b) + mouth(sets[1].b)) / 2 - total / 2, t.y, t.y + t.h - total);
     sets.forEach(function (x, n) {
-      var b = x.b, s = x.s, legal = b.who === "legal";
-      var who = castPose(b.who);
-      // the speaker's mouth, roughly
-      var my = legal ? who.y - 82 * who.s : who.y - 52 * who.s;
-      var by = single ? clamp(my - s.h / 2, t.y, t.y + t.h - s.h) : n === 0 ? t.y : t.y + t.h - s.h;
+      var b = x.b, s = x.s, legal = b.who === "legal", my = mouth(b);
+      var by = single ? clamp(my - s.h / 2, t.y, t.y + t.h - s.h) : n === 0 ? pair : pair + total - s.h;
       var bx = legal ? t.x : t.x + t.w - s.w;
       var ty = clamp(my, by + 7, by + s.h - 7);
       var pop = calm() ? 1 : clamp(b.t * 9, 0, 1);
@@ -2635,7 +2770,7 @@
   function drawTag(c, h) {
     var b = h.block != null ? doc[h.block] : null;
     if (b && b.state !== "open") return;
-    var size = Math.round(clamp(L.fs * 0.78, 12, 14));
+    var size = label(0.78, 14);
     var v = L.view;
     // the line it sits on: the ring's top edge, or the top of the pop-up or panel
     var line = b ? screenY(b) + 2 : h.y + 1;
@@ -2759,7 +2894,7 @@
       // how long this app's terms take to scroll, and how long a line is on screen
       pace: function () {
         var st = STAGES[stage], v = scrollSpeed() / (1 + st.ramp * clamp(scroll / Math.max(1, docH - L.view.h), 0, 1));
-        var avg = v * (1 + st.ramp / 2), travel = docH - L.view.h * 0.66 + L.view.h * 0.3;
+        var avg = v * (1 + st.ramp / 2), travel = docH - acceptAt() + L.lh * 2;
         return { mode: L.mode, fs: L.fs, viewH: Math.round(L.view.h), lines: +(L.view.h / L.lh).toFixed(1), ems: +(L.textW / L.fs).toFixed(1), slow: +slow.toFixed(2), pxs: +avg.toFixed(1),
                  seconds: Math.round(travel / avg), onScreen: +(L.view.h / avg).toFixed(1), clauses: doc.filter(isClause).length };
       },
@@ -2770,7 +2905,7 @@
       plan: function () { return popupPlan.map(function (p) { return [+p.at.toFixed(4), p.def.title]; }); },
       say: say,
       // show a ring now, for test scripts: "bar" or "rights"
-      ring: function (what) { told = {}; tell(what, what === "bar" ? "Accept at the bottom" : "Lose all " + RIGHTS + ", it's over"); ring.born = clock; },
+      ring: function (what) { told = {}; tell(what, what === "bar" ? "Accept at the bottom" : LOSE); ring.born = clock; },
       // jump to the bottom of the terms, having struck everything bad on the way
       skip: function () {
         doc.forEach(function (b) { if (isClause(b) && b.state === "open" && isBad(b)) { b.state = "struck"; b.struckAt = clock - 1; } });
