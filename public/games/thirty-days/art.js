@@ -1462,28 +1462,6 @@
     c.stroke();
   }
 
-  // A bobbing arrow pointing down at x, y, with a word over it
-  function arrow(c, x, y, word, size, dir) {
-    c.save();
-    c.translate(x, y);
-    var s = size / 22;
-    c.save();
-    c.scale(s, s);
-    if (dir === "left") c.rotate(Math.PI / 2);
-    else if (dir === "right") c.rotate(-Math.PI / 2);
-    else if (dir === "up") c.rotate(Math.PI);
-    c.beginPath();
-    c.moveTo(-5, -22); c.lineTo(5, -22); c.lineTo(5, -12); c.lineTo(11, -12); c.lineTo(0, 0); c.lineTo(-11, -12); c.lineTo(-5, -12);
-    c.closePath();
-    fill(c, T.paper, 2);
-    c.restore();
-    if (word) {
-      var off = dir === "left" ? [size * 1.15, 0, "left"] : dir === "right" ? [-size * 1.15, 0, "right"] : dir === "up" ? [0, size * 1.45, "center"] : [0, -size * 1.45, "center"];
-      label(c, word, off[0], off[1], Math.max(size * 0.5, 3.8), off[2]);
-    }
-    c.restore();
-  }
-
   // Smoke: white circles with the accent offset behind (DESIGN.md, section 7)
   function puff(c, x, y, r, k) {
     var blobs = [[0, 0, 0.6], [-0.55, 0.2, 0.42], [0.55, 0.15, 0.45], [0.1, -0.45, 0.4]];
@@ -1541,6 +1519,6 @@
     clerk: clerk, eyes: eyes, mitten: mitten, stamper: stamper,
     desk: desk, sign: sign, tray: tray, plate: plate, chute: chute, board: board, boardRun: boardRun,
     gauge: gauge, hatch: hatch, plunger: plunger, poster: poster, pane: pane,
-    bubble: bubble, bubbleWidth: bubbleWidth, stamp: stamp, brackets: brackets, arrow: arrow, puff: puff, splat: splat, motion: motion
+    bubble: bubble, bubbleWidth: bubbleWidth, stamp: stamp, brackets: brackets, puff: puff, splat: splat, motion: motion
   };
 })();

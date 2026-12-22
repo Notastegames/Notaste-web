@@ -16,7 +16,7 @@
 // Fill the pipes and you're signed off, and the day is over.
 //
 // A round is one day in four meals of about thirty seconds of food each,
-// two and a quarter minutes in all. Each meal adds something, said in a
+// two and a half minutes in all. Each meal adds something, said in a
 // notice (shell.brief) before Go:
 //   1. Breakfast (07:30): the Liver and the Pancreas. The Kidneys are on a
 //      break ("Back at lunch").
@@ -37,15 +37,24 @@
 // filed; "Full: signed off" round the pipes the first time they move. A wrong
 // desk brings the desk's ring back (three times a round at most). A full
 // in-tray wears a "Full" stamp, and the first one in the way gets the ring
-// with "Full: wait" (sending to it spills, the dearest mistake). Every send
-// says right or wrong on the plate: a green tick, or a red cross, the screen's
-// edge flashing red and what it cost under the plate ("Wrong desk: pipes +5%").
+// with "Full: wait" (sending to it spills, the dearest mistake), or the hatch
+// gets it with "Full: flush". Every send says right or wrong on the plate: a
+// green tick, or a red cross, the screen's edge flashing red and what it cost
+// under the plate ("Wrong desk: pipes +5%").
 //
 // The clerks tire as the day goes on: each meal they stamp a little slower,
 // so the in-trays fill, and Flush (or holding an item back while the chute
 // has room) is how you keep up.
-// Between meals the speaker asks if you'd like to go large (shell.interlude),
-// with three answers, all of them yes, each with a catch.
+// Between meals the board asks if you'd like to go large (shell.interlude),
+// with three answers, all of them yes, each with a catch. The ones you've
+// taken show: an intern, a third twin, a bigger plunger, bigger food.
+//
+// THE SCREEN has two arrangements, wide and tall (layout()). A round fills the
+// window on a touch screen, where a phone held upright gets the tall one.
+//
+// WHO TALKS. One voice at a time, and people finish (aloud(), say(), speak()):
+// the Heart and most of the Pancreas's lines are recordings, in voice/, and
+// everybody else mumbles in code (mumble()). Every word is on the screen too.
 //
 // SCORING
 // Each item filed scores 10, times the streak (x2 after 10 in a row with
@@ -55,23 +64,27 @@
 // the meal number) and 100 for a clean meal; 250 for making it to bed.
 //
 // DIFFICULTY
-// Tuned with the autopilot at three reaction times (?debug&skill=0.3, 0.45,
-// 0.65 seconds): the quick one usually gets Approved, the middle one gets to
-// bed with a few spills, and the slow one is signed off at dinner or in the
-// late one. Breakfast is for learning and nobody should fail it.
+// Tuned with the autopilot at four reaction times (?debug&autopilot&skill=0.3,
+// 0.45, 0.65 and 0.9 seconds; from 0.45 up it makes mistakes as well): the
+// quick one gets Approved, the middle one gets to bed with about ten things
+// gone wrong, the slow one gets to bed more often than not, and the slowest is
+// signed off in the late one. Breakfast is for learning and nobody should
+// fail it. The food keeps up with a quick player: a clear plate gets its next
+// item within half a second (soon), as long as the pipes are low (COPING).
 //
 // THE LADDER (results stamp)
 //   Approved        made it to bed with four or fewer things gone wrong all day
-//   Pending review  made it to bed
+//   Pending review  made it to bed (the line under it says what Approved allows)
 //   Not approved    signed off at dinner or in the late one
 //   Rejected        signed off at breakfast or lunch
 //
 // THE JOKE
-// The chain's upselling (go large, make it a meal, free refills, a speaker
+// The chain's upselling (go large, make it a meal, free refills, a board
 // that only ever asks if you want more) and our own habits, with the organs
 // as tired council clerks doing the paperwork. The person eating is never
-// seen and never the punchline: the jokes land on the food, the speaker and
-// the clerks. The chain is invented, and has no name.
+// seen and never the punchline: the jokes land on the food, the board and
+// the clerks. The chain is invented, and has no name. The board gets the last
+// word, in the dark, once everybody's in bed (toBed()).
 //
 // Built on the shared kit (/games/kit/kit.js): intro, screens, controls,
 // sound and saving. art.js draws everything.
@@ -738,7 +751,8 @@
       var was = G.endT;
       G.endT += dt;
       if (G.phase === "clear") {
-        if (G.endT > 1.1) stageDone();
+        // nobody turns the lights off on somebody talking
+        if (G.endT > 1.1 && (run.stage < LAST || anim > voice.until || G.endT > 2.8)) stageDone();
       } else if (G.phase === "bed") toBed(was, input);
       else if (G.phase === "off") {
         // signed off, and the board hasn't noticed
@@ -846,6 +860,7 @@
     if (G.clock >= st.time && !G.plate && !G.queue.length && !G.flying.length) {
       G.phase = "clear";
       G.endT = 0;
+      G.pending = null;          // too late to start: the next screen has its own voice
       speak(SAY.bye[run.stage], NEWS);
       sfx.bell();
     }
@@ -1292,8 +1307,8 @@
     var ir = r * 0.6;
     o.intern = got.intern ? { x: o.liver.head.x + r * 1.42, y: deskY - ir * 1.7, r: ir } : null;
 
-    // the pipes and the Heart, bottom left, and the hatch, bottom right (the
-    // Flush button is the hatch on a touch screen)
+    // the pipes and the Heart, bottom left, and the hatch, bottom right (on a
+    // phone the Flush button is the hatch)
     o.gauge = tall ? { x: 5.8, y: WH - 39 - 10 * k, w: 6, h: 32.5 + 10 * k } : { x: 5.6, y: WH - 27.5, w: 5.4, h: 21.5 };
     o.heart = tall ? { x: 20.6, y: WH - 26.4 - 1.6 * k, r: 6 + 0.7 * k } : { x: 18.4, y: WH - 22, r: 5.2 };
     o.hatch = pads ? { x: WW - px(44), y: WH - px(44), r: px(32) } : { x: WW - 14, y: WH - 15.5, r: tall ? 6 : 5.4 };
@@ -1325,13 +1340,15 @@
     o.clear.push({ x: o.hatch.x - o.hatch.r * 1.3, y: o.hatch.y - o.hatch.r * 1.3, w: o.hatch.r * 2.6, h: o.hatch.r * 2.6, cost: pads ? 7 : 3 });
     if (!pads) o.clear.push({ x: o.hatch.x - 9, y: o.hatch.y - o.hatch.r * 1.35 - 7.4, w: 18, h: 5.8, cost: 4 });
     o.clear.push({ x: cx - o.chuteW / 2, y: o.chuteTop, w: o.chuteW, h: o.chuteBottom - o.chuteTop, cost: 1.5 });
-    o.clear.push({ x: cx - 18, y: pillY(o), w: 36, h: o.fs2 * 1.9 + e, cost: 4 });
+    o.clear.push({ x: cx - 18, y: pillY(o), w: 36, h: pillH(o) + e, cost: 4 });
     // where the pipes' ring puts its word
     o.clear.push({ x: 0, y: o.gauge.y - 2 - o.fs2 * 2.4, w: 34, h: o.fs2 * 2, cost: 2 });
     return o;
   }
-  // the pill's place, under the food
-  function pillY(o) { return o.tall ? o.plate.y + o.plate.r * 0.42 + 1.4 : o.food.y + o.food.s * 0.42 + o.sticker * 0.75; }
+  // the pill's place, under the food: slimmer on a wide screen, where the
+  // Kidneys' sign is right below it
+  function pillY(o) { return o.tall ? o.plate.y + o.plate.r * 0.42 + 1.4 : o.food.y + o.food.s * 0.42 + o.sticker * 0.66; }
+  function pillH(o) { return o.fs2 * (o.tall ? 1.9 : 1.6); }
   // Refit when something other than the size changes it: touch buttons
   // coming up, or a choice you can see
   function relayout() {
@@ -1440,9 +1457,10 @@
     drawFlying(c);
     drawFx(c);
     if (G.dark) lightsOut(c);
+    settleBubble(c);
+    drawTeaching(c);
     drawBubble(c);
     drawMarks(c);
-    drawTeaching(c);
     if (run.signedOff) {
       A.stamp(c, L.cx, L.food.y + 1, "Signed off", L.tall ? 9 : 8, -0.1, Math.min(1, G.endT * 3), 1 + Math.max(0, 0.3 - G.endT) * 2);
     }
@@ -1640,7 +1658,7 @@
   }
 
   function drawHatch(c) {
-    // on a touch screen the Flush button is the hatch
+    // on a phone the Flush button is the hatch
     if (!info().flush || L.pads) return;
     var hh = L.hatch;
     var ready = G.flushWait > 0 ? 1 - G.flushWait / (FLUSH_WAIT * run.mods.flush) : 1;
@@ -1700,10 +1718,13 @@
   // Who's talking, in a bubble by them. It goes beside them or over them,
   // wherever it covers least of what matters, the food first (L.clear), and
   // stays put until they've finished.
+  function settleBubble(c) {
+    var b = G.bubble;
+    if (b && (!b.at || b.at.layout !== L)) b.at = placeBubble(c, b);
+  }
   function drawBubble(c) {
     var b = G.bubble;
     if (!b || G.dark) return;
-    if (!b.at || b.at.layout !== L) b.at = placeBubble(c, b);
     A.bubble(c, b.at.x, b.at.y, b.lines, L.fs, b.at.tx, b.at.ty, clamp((b.secs - b.t) * 5, 0, 1), WW - 1.2, 1.2);
   }
   function placeBubble(c, b) {
@@ -1758,7 +1779,7 @@
       var p = G.pill, fs = L.fs2;
       A.font(c, fs);
       var word = p.text.toUpperCase();
-      var tw = A.textWidth(c, word, fs) + fs * 2.6, th = fs * 1.9;
+      var tw = A.textWidth(c, word, fs) + fs * 2.6, th = pillH(L);
       var x = clamp(L.plate.x - tw / 2, 1, WW - tw - 1), y = pillY(L);
       // under the food, unless the notice is over that: then just above it
       var brief = root.querySelector(".kit-brief.is-on");
@@ -1910,12 +1931,7 @@
     var over = hits(b, { x: f.x - 4, y: f.y - f.s * 0.45, w: 8, h: f.s }) || DESKS.some(function (id) { return G.desks[id].open && hits(b, L[id].box); });
     if (over) { card.ms = 3200; shell.brief(card); }
   }
-  // The kit puts the notice at the bottom, which is where the desks are. If
-  // there's room for it at the top, under the countdown's stamps and over the
-  // chute, clear of the food and the desks, it goes there; the kit still says
-  // how big it is. Breakfast's stays at the bottom on a wide screen, over the
-  // Kidneys' empty chairs.
-  // where it is while it's up, as something a bubble mustn't go behind
+  // Where the notice is while it's up, as something a bubble mustn't go behind
   function noticeBox() {
     var brief = root.querySelector(".kit-brief");
     if (!brief || !brief.classList.contains("is-on")) return null;
@@ -1923,6 +1939,11 @@
     b.cost = 14;
     return b;
   }
+  // The kit puts the notice at the bottom, which is where the desks are. If
+  // there's room for it at the top, under the countdown's stamps and over the
+  // chute, clear of the food and the desks, it goes there; the kit still says
+  // how big it is. Breakfast's stays at the bottom on a wide screen, over the
+  // Kidneys' empty chairs.
   function placeNotice() {
     var brief = root.querySelector(".kit-brief");
     if (!brief || !L) return;
