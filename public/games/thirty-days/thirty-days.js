@@ -16,7 +16,7 @@
 // Fill the pipes and you're signed off, and the day is over.
 //
 // A round is one day in four meals of about thirty seconds of food each,
-// two and a quarter minutes in all. Each meal adds something, said in a
+// two and a half minutes in all. Each meal adds something, said in a
 // notice (shell.brief) before Go:
 //   1. Breakfast (07:30): the Liver and the Pancreas. The Kidneys are on a
 //      break ("Back at lunch").
@@ -37,15 +37,24 @@
 // filed; "Full: signed off" round the pipes the first time they move. A wrong
 // desk brings the desk's ring back (three times a round at most). A full
 // in-tray wears a "Full" stamp, and the first one in the way gets the ring
-// with "Full: wait" (sending to it spills, the dearest mistake). Every send
-// says right or wrong on the plate: a green tick, or a red cross, the screen's
-// edge flashing red and what it cost under the plate ("Wrong desk: pipes +5%").
+// with "Full: wait" (sending to it spills, the dearest mistake), or the hatch
+// gets it with "Full: flush". Every send says right or wrong on the plate: a
+// green tick, or a red cross, the screen's edge flashing red and what it cost
+// under the plate ("Wrong desk: pipes +5%").
 //
 // The clerks tire as the day goes on: each meal they stamp a little slower,
 // so the in-trays fill, and Flush (or holding an item back while the chute
 // has room) is how you keep up.
-// Between meals the speaker asks if you'd like to go large (shell.interlude),
-// with three answers, all of them yes, each with a catch.
+// Between meals the board asks if you'd like to go large (shell.interlude),
+// with three answers, all of them yes, each with a catch. The ones you've
+// taken show: an intern, a third twin, a bigger plunger, bigger food.
+//
+// THE SCREEN has two arrangements, wide and tall (layout()). A round fills the
+// window on a touch screen, where a phone held upright gets the tall one.
+//
+// WHO TALKS. One voice at a time, and people finish (aloud(), say(), speak()):
+// the Heart and most of the Pancreas's lines are recordings, in voice/, and
+// everybody else mumbles in code (mumble()). Every word is on the screen too.
 //
 // SCORING
 // Each item filed scores 10, times the streak (x2 after 10 in a row with
@@ -55,23 +64,27 @@
 // the meal number) and 100 for a clean meal; 250 for making it to bed.
 //
 // DIFFICULTY
-// Tuned with the autopilot at three reaction times (?debug&skill=0.3, 0.45,
-// 0.65 seconds): the quick one usually gets Approved, the middle one gets to
-// bed with a few spills, and the slow one is signed off at dinner or in the
-// late one. Breakfast is for learning and nobody should fail it.
+// Tuned with the autopilot at four reaction times (?debug&autopilot&skill=0.3,
+// 0.45, 0.65 and 0.9 seconds; from 0.45 up it makes mistakes as well): the
+// quick one gets Approved, the middle one gets to bed with about ten things
+// gone wrong, the slow one gets to bed more often than not, and the slowest is
+// signed off in the late one. Breakfast is for learning and nobody should
+// fail it. The food keeps up with a quick player: a clear plate gets its next
+// item within half a second (soon), as long as the pipes are low (COPING).
 //
 // THE LADDER (results stamp)
 //   Approved        made it to bed with four or fewer things gone wrong all day
-//   Pending review  made it to bed
+//   Pending review  made it to bed (the line under it says what Approved allows)
 //   Not approved    signed off at dinner or in the late one
 //   Rejected        signed off at breakfast or lunch
 //
 // THE JOKE
-// The chain's upselling (go large, make it a meal, free refills, a speaker
+// The chain's upselling (go large, make it a meal, free refills, a board
 // that only ever asks if you want more) and our own habits, with the organs
 // as tired council clerks doing the paperwork. The person eating is never
-// seen and never the punchline: the jokes land on the food, the speaker and
-// the clerks. The chain is invented, and has no name.
+// seen and never the punchline: the jokes land on the food, the board and
+// the clerks. The chain is invented, and has no name. The board gets the last
+// word, in the dark, once everybody's in bed (toBed()).
 //
 // Built on the shared kit (/games/kit/kit.js): intro, screens, controls,
 // sound and saving. art.js draws everything.
@@ -123,18 +136,21 @@
   };
 
   // The four meals. gap: seconds between arrivals (give or take a quarter);
+  // soon: how long the plate stays empty once everything's sorted, so a quick
+  // player isn't kept waiting: the faster you file it, the faster it comes
+  // (not once the pipes are up: somebody struggling is left to catch up);
   // mix: how much of each kind; deal: seconds between meal deals.
   var STAGES = [
-    { name: "Breakfast", at: 7 * 60 + 30, time: 28, gap: 1.4, mix: { grease: 0.55, sugar: 0.45, salt: 0 },
+    { name: "Breakfast", at: 7 * 60 + 30, time: 28, gap: 1.4, soon: 0.5, mix: { grease: 0.55, sugar: 0.45, salt: 0 },
       foods: ["muffin", "hashbrown", "burger", "cola", "doughnut", "pie"], deal: 0, leaf: 0.03,
       tired: 1, clear: "Breakfast has been processed. Most of it." },
-    { name: "Lunch", at: 12 * 60 + 30, time: 30, gap: 1.2, mix: { grease: 0.36, sugar: 0.3, salt: 0.34 },
+    { name: "Lunch", at: 12 * 60 + 30, time: 30, gap: 1.32, soon: 0.4, mix: { grease: 0.36, sugar: 0.3, salt: 0.34 },
       foods: null, deal: 9, leaf: 0.03, kidneys: true, tired: 0.84,
       clear: "Lunch has been processed. The Kidneys would like it noted that they were on a break." },
-    { name: "Dinner", at: 18 * 60 + 30, time: 30, gap: 1.15, mix: { grease: 0.36, sugar: 0.34, salt: 0.3 },
+    { name: "Dinner", at: 18 * 60 + 30, time: 30, gap: 1.25, soon: 0.35, mix: { grease: 0.36, sugar: 0.34, salt: 0.3 },
       foods: null, deal: 8.5, leaf: 0.03, kidneys: true, flush: true, refill: true, tired: 0.74,
       clear: "Dinner has been processed. The hatch would like a word." },
-    { name: "The late one", at: 23 * 60 + 45, time: 30, gap: 1.15, mix: { grease: 0.4, sugar: 0.3, salt: 0.3 },
+    { name: "The late one", at: 23 * 60 + 45, time: 30, gap: 1.36, soon: 0.35, mix: { grease: 0.4, sugar: 0.3, salt: 0.3 },
       foods: null, deal: 8, leaf: 0.02, kidneys: true, flush: true, refill: true, bare: 0.5, big: 0.14, tired: 0.68,
       clear: "" }
   ];
@@ -143,7 +159,8 @@
   var CAP = 5;              // things an in-tray holds
   var RATE = 1 / 1.9;      // things a desk stamps through a second
   var QUEUE_MAX = 5;        // things waiting in the chute, not counting the plate
-  var CLOG = { wrong: 5, spill: 14, swallow: 11 };
+  var CLOG = { wrong: 5, spill: 14, swallow: 9 };
+  var COPING = 12;          // the kitchen only speeds up for you while the pipes are under this
   // breakfast opens with these, one at a time, before its clock starts
   var INTRO = ["hashbrown", "cola", "burger", "doughnut"];
   var MOVE = "Match the sticker";
@@ -169,42 +186,105 @@
       apply: function (m, g) { g.pipesStart -= 18; } }
   ];
 
-  var RANKS = [
-    { line: "The doctor has signed you fit for another day. The doctor would like a second opinion." },
-    { line: "Your organs have filed a complaint. It has been put in a tray." },
-    { line: "The pipes have been reported to the council. The council has gone large." },
-    { line: "The Liver has asked to be moved to another body. The request is in a tray." }
-  ];
+  // The doctor's note, under the stamp: what got you, and what to do about it
+  // where it isn't obvious. {n} is how many things went wrong. By what filled
+  // the pipes most: the wrong desk, a full tray, or the chute backing up.
+  var NOTES = {
+    clean: ["Nothing went wrong. Nobody here has seen that.", "Not one mistake. The Liver has asked for a copy."],
+    approved: ["The doctor has signed you fit for another day. The doctor would like a second opinion.",
+               "Your organs have no complaints. They've no energy left."],
+    pending: {
+      wrong: ["{n} things went wrong. Approved allows four. The Kidneys kept a list."],
+      spill: ["{n} things went wrong. Approved allows four. The carpet took most of it."],
+      swallow: ["{n} things went wrong. Approved allows four. You were meant to chew."]
+    },
+    off: {
+      wrong: ["Wrong desks did it. It says on the sticker.", "Wrong desks did it. Your organs have filed a complaint."],
+      spill: ["Full trays did it. Food can wait on the plate.", "Full trays did it. The Liver has asked for another body."],
+      swallow: ["The chute backed up. The next lot was already paid for.", "The chute backed up. The council's been told. The council went large."]
+    }
+  };
 
-  // What the clerks say. Two short lines at most.
+  // ---------------------------------------------------------------------------
+  // What everyone says: two short lines at most. Lines come off shuffled
+  // piles (deal()), so nobody repeats one until they've said all the others.
+  // ---------------------------------------------------------------------------
+  // The wrong desk: the first line names what they've been given ("A cola?"),
+  // so the wrong move is its own joke, and this is the second. Never "Not my
+  // department" (the callout says it at the same moment) or "Wrong desk" (so
+  // does the cost under the plate).
+  var WRONG = {
+    liver: {
+      cola: "I'm off the drink", shake: "That's a pudding", doughnut: "Fried. Still no", pie: "When it's cooled",
+      sundae: "It's Tuesday", fries: "So close", crisps: "Salt. Downstairs", pretzel: "Who tied this",
+      sachet: "It says salt on it"
+    },
+    pancreas: {
+      burger: "Does it look sweet", hashbrown: "Not even with jam", drumstick: "This isn't a band", muffin: "There's egg in it",
+      fries: "Not sugar. Sadly", crisps: "Read the packet", pretzel: "Bring an iced one", sachet: "Easy mistake",
+      quadruple: "Not one of the four", loaded: "Loaded with what"
+    },
+    kidneys: {
+      burger: "We've voted. No", hashbrown: "We only do salt", drumstick: "We'd need two", muffin: "No. And no",
+      cola: "Right through us", shake: "Shaken, not ours", doughnut: "There's two of us", pie: "We'd have to share",
+      sundae: "We work weekdays", bucket: "Of what"
+    },
+    // the other half of a big one, back at the desk that's done its own
+    half: { liver: "I did my half", pancreas: "I did my half", kidneys: "We did our half" }
+  };
   var SAY = {
-    // the first line names what they've been given ("A cola?"), this is the
-    // second. Never "Not my department" (the callout says it at the same
-    // moment) or "Wrong desk" (so does the cost under the plate)
-    wrong: {
-      liver: ["Not grease", "Try next door", "Does that look greasy"],
-      pancreas: ["Not sugar", "Try next door", "Does that look sweet"],
-      kidneys: ["We only do salt", "Not ours", "Not salt. Both of us"]
+    // sent to a full in-tray
+    full: {
+      liver: [["It's on", "the floor"], ["That's the", "carpet"], ["There's", "a queue"], ["Tray's full"]],
+      pancreas: [["We're full"], ["Take a", "number"], ["Tray's full"], ["One pair", "of hands"]],
+      kidneys: [["We're full.", "Both of us"], ["Four hands.", "One tray"], ["Nobody move"]]
     },
-    full: [["We're full"], ["Take a", "number"], ["Tray's full"], ["One pair", "of hands"]],
+    // now and then, about something filed
     filed: {
-      liver: [["More grease"], ["That's lard"], ["Lovely.", "Again"], ["Fine"]],
-      pancreas: [["Sugar.", "Lovely"], ["More sugar"], ["Last nerve"], ["Sugar all", "the way down"]],
-      kidneys: [["Salt again"], ["We'll split it"], ["We filter.", "No miracles"]]
+      liver: [["More grease"], ["That's lard"], ["Lovely.", "Again"], ["Fine"], ["It's dripping"], ["I've seen", "worse"],
+              ["Fried.", "Obviously"], ["That'll need", "a mop"], ["I had plans"], ["Same as", "yesterday"], ["In triplicate"]],
+      pancreas: [["More sugar"], ["Last nerve"], ["Sugar all", "the way down"]],
+      kidneys: [["Salt again"], ["We'll split it"], ["We filter.", "No miracles"], ["Half each"], ["One stamps.", "One files"],
+                ["Some water.", "Please"], ["Is it snowing"], ["Twice the work.", "One wage"]]
     },
-    leaf: [["What is", "this"], ["Is it food"], ["Filed under", "other"]],
-    closed: [["Back at", "lunch"]],
-    heartWorry: [["Pipes are", "fine"], ["Pipes are", "not fine"], ["Getting the", "big plunger"]],
-    heartSpill: [["Who did", "that"], ["I saw", "that"]],
-    speakerStart: [["Hello. Any sides"], ["Go large for 30p"], ["Make it a meal"]],
-    speakerDeal: [["Make it a meal"], ["Meal deal"]],
-    speakerRefill: [["Free refill"]],
-    speakerIdle: [["Any sides"], ["Dessert"], ["Go large"], ["Anything else"], ["Large for 30p more"], ["Try our new bucket"]],
-    speakerEnd: [["Enjoy your meal"]]
+    leaf: {
+      liver: [["It's green"], ["Who ordered", "this"], ["There's no form", "for this"]],
+      pancreas: [["What is", "this"], ["Is it food"], ["Filed under", "other"]],
+      kidneys: [["We've read", "about these"], ["Is it lost"], ["It's a leaf.", "Probably"]]
+    },
+    // the Pancreas, about the Kidneys' empty chairs
+    closed: ["Back at", "lunch"],
+    // clocking on: who speaks up at the start of each meal
+    shift: [null, { who: "kidneys", lines: ["We're back.", "Both of us"] }, { who: "liver", lines: ["I finished", "at five"] },
+            { who: "liver", lines: ["Where are", "the stickers"] }],
+    // the Heart, as the pipes pass a fifth, half and three quarters full
+    heart: { fine: ["Pipes are", "fine"], big: ["Getting the", "big plunger"], bad: ["Pipes are", "not fine"],
+             spill: [["Who did", "that"], ["I saw", "that"]], done: ["That's", "me done"] },
+    // The board. It only ever wants to sell you more
+    hello: [["Morning. Go large", "Hello. Any sides", "Hash brown with that"], ["Make it a meal", "The usual", "Go large for 30p"],
+            ["Any sides with that", "Free refills tonight", "Go large for 30p"], ["We never close", "Still open", "Last orders. Not really"]],
+    deal: ["Make it a meal", "Meal deal", "Buy one, get three", "That's a meal now"],
+    refill: ["Free refill", "And again", "Refill. It's free"],
+    idle: ["Any sides", "Dessert", "Go large", "Anything else", "Large for 30p more", "Try our new bucket", "Sauce", "Extra cheese",
+           "Extra extra cheese", "Is that a yes", "I heard yes", "Say when. Or don't", "We did a salad once", "Shake machine's down",
+           "Bigger. Same price", "Cheese is a side", "Drinks count as food", "Drive round please"],
+    bye: ["See you at lunch", "See you at dinner", "See you at 23:45", "Kitchen's closed"],
+    dark: ["We do delivery", "Midnight snack", "See you at 07:30"],
+    off: ["Anything else", "Is that everything", "Enjoy your meal"]
+  };
+  // The lines with recordings (voice/, DESIGN.md section 9). Everyone else,
+  // and every other line, mumbles (mumble()). Only list a line here with its
+  // file: one that isn't there is a failed request on the live page. The rest
+  // are written down in the project's notes, to record later.
+  var RECORDED = {
+    pancreas: ["More sugar", "Last nerve", "Sugar all the way down", "What is this", "Is it food", "Filed under other",
+               "We're full", "Take a number", "Tray's full", "One pair of hands", "Back at lunch"],
+    heart: ["Pipes are fine", "Getting the big plunger", "Pipes are not fine", "Who did that", "I saw that", "That's me done"]
   };
 
   var LOOKS = {
     liver: { id: "liver", shirt: "paper", hat: "visor", tie: true },
+    intern: { id: "intern", shirt: "paper", hat: "slipped", tie: true },
     pancreas: { id: "pancreas", shirt: "accent", dots: true, hat: "bob", glasses: true, chain: true, cardigan: true },
     kidneys: { id: "kidneys", shirt: "paper", hat: "bowl", bow: true },
     heart: { id: "heart", shirt: "paper", hat: "flatcap", tache: true, overalls: true }
@@ -231,8 +311,26 @@
   function fmt(n) { return Math.round(n).toLocaleString("en-GB"); }
   function info() { return STAGES[run.stage]; }
   function touching() { return root.classList.contains("kit-touching"); }
-  function padsOn() { return touching() && !N.flags.clip; }
+  // The Flush button stands in for the hatch on a phone. On a tablet the
+  // hatch is the bigger of the two, and it's a tap away like the desks are
+  function padsOn() { return touching() && !N.flags.clip && Math.min(W, H) < 600; }
   function pick(list, rnd) { return list[Math.floor((rnd || Math.random)() * list.length)]; }
+  // One off a shuffled pile: nothing comes round again until the rest have
+  var piles = {};
+  function deal(name, list) {
+    var p = piles[name] = piles[name] || { left: [], last: -1 };
+    if (!p.left.length) {
+      p.left = list.map(function (_, i) { return i; });
+      for (var i = p.left.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1)), t = p.left[i];
+        p.left[i] = p.left[j]; p.left[j] = t;
+      }
+      // a new pile never starts with the line that ended the old one
+      if (p.left.length > 1 && p.left[p.left.length - 1] === p.last) p.left.unshift(p.left.pop());
+    }
+    p.last = p.left.pop();
+    return list[p.last];
+  }
   function ease(t) { t = clamp(t, 0, 1); return 1 - (1 - t) * (1 - t); }
   function clockText(mins) {
     mins = Math.floor(mins) % (24 * 60);
@@ -240,6 +338,8 @@
     return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
   }
   function px(n) { return n / U; }       // CSS pixels to world units
+  function fit(n) { return Math.max(n, px(12)); }   // text: never under 12 CSS pixels
+  function hits(a, b) { return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y; }
 
   // ---------------------------------------------------------------------------
   // The round
@@ -292,9 +392,13 @@
       flushWait: 0,
       flushSpin: 0,
       stageWrong: 0, stageSpills: 0, stageFiled: 0,
-      speaker: { talk: 0, say: null, t: 0, idle: 4 },
+      speaker: { say: null, t: 0, secs: 0, idle: 5, hello: false },
+      stamped: -9,                  // when a stamp last landed on the board
+      dark: 0, awake: false,        // the lights, at the end of the day
       intro: run.stage === 0 ? 0 : INTRO.length,
-      heart: { say: null, t: 0, worried: false, poke: 0 },
+      age: 0,                       // seconds of play, the opening few items included
+      bubble: null, pending: null,  // who's saying what, and who's waiting to
+      heart: { poke: 0 },
       intakeOpen: 0,
       endT: 0,
       auto: { think: 0, item: null },
@@ -310,10 +414,10 @@
     };
     run.taught = G.taught;
     DESKS.forEach(function (id) {
-      G.desks[id] = { id: id, tray: [], proc: 0, stampK: 0, say: null, sayT: 0, mood: "idle", moodT: 0, flash: 0, wobble: 0,
+      G.desks[id] = { id: id, tray: [], proc: 0, stampK: 0, mood: "idle", moodT: 0, flash: 0, wobble: 0,
                       open: id !== "kidneys" || !!st.kidneys };
     });
-    speak(pick(SAY.speakerStart), 2.4);
+    hushAll();
     setFlushPad();
   }
 
@@ -331,8 +435,10 @@
   function makeItem(food, opts) {
     var f = FOODS[food];
     opts = opts || {};
+    // side: which side of the chute it comes down, left and right in turn
+    G.side = -(G.side || 1);
     return { id: G.nextId++, food: food, kinds: f.kinds.slice(), step: 0, bare: !!opts.bare, refill: !!opts.refill,
-             isRefill: !!opts.isRefill, y: L ? L.chuteTop - 4 : 0, drop: 0, bounce: 0, big: !!f.big };
+             isRefill: !!opts.isRefill, side: G.side, y: L ? L.chuteTop - 4 : 0, drop: 0, bounce: 0, big: !!f.big };
   }
 
   function rollFood() {
@@ -387,13 +493,16 @@
       it.y -= i * 6;
       arrive(it);
     });
-    speak(pick(SAY.speakerDeal), 1.8);
+    speak(deal("deal", SAY.deal), NEWS);
     G.spawnWait = Math.max(G.spawnWait, info().gap * 0.9);
   }
 
   function toPlate(item) {
     item.drop = 0;
+    // it falls from wherever it was in the chute, in about the same time
+    // whatever the shape of the screen
     item.from = Math.max(item.y, L.chuteTop + 2);
+    item.fall = 0.07 + 0.16 * clamp((L.food.y - item.from) / (L.food.y - L.chuteTop), 0, 1);
     G.plate = item;
     G.auto.item = null;
   }
@@ -413,7 +522,7 @@
     // the "Full: wait" ring has been seen once it's acted on, either way
     if (G.ring && G.ring.full) G.taught.full = true;
     if (!d.open) {
-      say(d, SAY.closed[0], 1.4);
+      say("pancreas", SAY.closed, NEWS);
       d.wobble = 1;
       sfx.nope();
       call("Back at lunch", "routine");
@@ -438,11 +547,12 @@
       d.flash = 1;
       // they say what you gave them, so the wrong move is its own joke
       var what = FOODS[it.food].name;
-      say(d, [what.charAt(0).toUpperCase() + what.slice(1) + "?", pick(SAY.wrong[id])], 1.6);
+      var did = it.kinds.slice(0, it.step).indexOf(DEPT[id]) >= 0;
       mood(d, "shout", 0.9);
       sfx.wrong();
       call("Not my department");
-      judge(false, L.plate.x, L.plate.y - 3);
+      say(id, [what.charAt(0).toUpperCase() + what.slice(1) + "?", did ? WRONG.half[id] : WRONG[id][it.food] || "Not ours"], MUST);
+      judge(false, L.food.x, L.food.y);
       pill("Wrong desk: pipes +" + CLOG.wrong + "%");
       // and the right desk gets its ring back, three times a round at most
       var right = deskFor(need);
@@ -452,7 +562,7 @@
     var full = d.tray.length + countFlying(id) >= cap();
     // right: a tick on the plate, and while it's being taught the edge flashes too
     var learning = (leaf ? !G.taught.leaf : !G.taught[id]) || (run.stage === 0 && G.stageFiled < INTRO.length);
-    if (!full) judge(true, L.plate.x, L.plate.y - 3, !learning);
+    if (!full) judge(true, L.food.x, L.food.y, !learning);
     if (leaf) G.taught.leaf = true;
     else G.taught[id] = true;
     var piece = it;
@@ -466,7 +576,7 @@
     } else {
       nextOnPlate();
     }
-    G.flying.push({ item: piece, to: id, t: 0, spill: full, x0: L.plate.x, y0: L.plate.y - 3 });
+    G.flying.push({ item: piece, to: id, t: 0, spill: full, x0: L.food.x, y0: L.food.y });
     sfx.send();
     if (full) {
       // it goes, but there's nowhere to put it
@@ -481,7 +591,7 @@
     if (leaf) {
       run.leaves++;
       score(25);
-      say(d, pick(SAY.leaf), 1.6);
+      say(id, deal("leaf-" + id, SAY.leaf[id]), NEWS);
       mood(d, "shock", 1);
       call("Lettuce: unrecognised");
     } else {
@@ -489,7 +599,7 @@
       run.streak++;
       run.bestStreak = Math.max(run.bestStreak, run.streak);
       if (run.streak === 10 || run.streak === 20 || run.streak === 30) { call("Streak x" + mult()); sfx.streak(); }
-      if (Math.random() < 0.14 && !d.say) say(d, pick(SAY.filed[id]), 1.3);
+      if (Math.random() < 0.25) say(id, null, CHAT);
     }
     if (it.refill && !it.isRefill && piece === it) {
       // free refill: it comes back
@@ -497,8 +607,7 @@
       again.y = L.chuteTop - 4;
       G.queue.unshift(again);
       if (G.queue.length === 1 && !G.plate) toPlate(G.queue.shift());
-      call("Free refill", "routine");
-      if (!G.speaker.say) speak(SAY.speakerRefill[0], 1.4);
+      speak(deal("refill", SAY.refill), NEWS);
     }
   }
 
@@ -518,7 +627,7 @@
       return;
     }
     var it = G.plate;
-    G.flying.push({ item: it, to: "hatch", t: 0, x0: L.plate.x, y0: L.plate.y - 3 });
+    G.flying.push({ item: it, to: "hatch", t: 0, x0: L.food.x, y0: L.food.y });
     nextOnPlate();
     G.flushWait = FLUSH_WAIT * run.mods.flush;
     run.flushed++;
@@ -529,7 +638,7 @@
   function swallow() {
     var it = G.plate;
     if (!it) return;
-    G.flying.push({ item: it, to: "pipes", t: 0, x0: L.plate.x, y0: L.plate.y - 3 });
+    G.flying.push({ item: it, to: "pipes", t: 0, x0: L.food.x, y0: L.food.y });
     run.swallowed++;
     G.stageSpills++;
     breakStreak();
@@ -539,11 +648,18 @@
   }
 
   function clog(n, from) {
+    var was = G.pipes;
     G.pipes += n;
     tell("pipes", "Full: signed off");
     run.peak = Math.max(run.peak, G.pipes);
     G.blobs.push({ t: 0, x: from ? L[from.id].tray.x : L.plate.x, y: from ? L[from.id].tray.y : L.plate.y, n: n });
-    if (G.pipes > 60 && !G.heart.say && Math.random() < 0.5) heartSay(pick(SAY.heartWorry.slice(1)), 1.6);
+    // the Heart keeps you posted, as they pass a fifth, a half and three quarters
+    if (G.pipes >= 100) return;
+    [[75, "bad"], [50, "big"], [20, "fine"]].some(function (level) {
+      if (was >= level[0] || G.pipes < level[0]) return false;
+      later("heart", SAY.heart[level[1]]);
+      return true;
+    });
   }
 
   function score(n) { run.score += Math.round(n * mult() * run.mods.score); }
@@ -553,16 +669,62 @@
     run.streak = 0;
   }
 
-  function say(d, lines, secs) { d.say = lines; d.sayT = secs || 1.4; }
   function mood(d, m, secs) { d.mood = m; d.moodT = secs || 0.8; }
-  // The board over the chute says it, scrolling if it's long, so it stays up
-  // long enough to read
-  function speak(lines, secs) {
-    G.speaker.say = lines;
-    G.speaker.t = Math.max(secs || 1.8, lines.join(" ").length * 0.13 + 0.6);
-    G.speaker.talk = 1;
+
+  // ---------------------------------------------------------------------------
+  // Who talks when. One voice at a time, and people finish:
+  //   MUST  what you've just done (the wrong desk, a spill) and the Heart's
+  //         warnings. Said at once, over anything
+  //   NEWS  a meal deal, a refill, lettuce. Cuts in on chat, not on MUST
+  //   CHAT  remarks and the board's selling. Only once it's been quiet a bit
+  // A clerk's words are in a bubble by them, one bubble at a time. The board
+  // has its own place for words, so they go up whatever else is being said,
+  // but it's only heard when nobody else is talking.
+  // ---------------------------------------------------------------------------
+  var CHAT = 0, NEWS = 1, MUST = 2;
+  var QUIET = 2.2;
+  var voice = { until: -9, rank: CHAT };
+  // How long a line takes to read, the once
+  function readTime(text) { return 0.9 + text.length * 0.045; }
+  function hushAll() {
+    N.sound.hush();
+    hushMumble();
+    voice.until = anim;
   }
-  function heartSay(lines, secs) { G.heart.say = lines; G.heart.t = secs || 1.6; }
+  // Out loud: the recording, or a mumble. Returns how long it takes, 0 if it
+  // isn't heard.
+  function aloud(who, text, rank) {
+    if (anim < voice.until) {
+      if (rank < MUST && (rank <= voice.rank || who === "board" && voice.who !== who)) return 0;
+      hushAll();
+    }
+    var takes = N.sound.speak(who, text) || mumble(who, text);
+    // with the sound off they still take turns
+    voice.until = anim + (takes || readTime(text) * 0.6);
+    voice.rank = rank;
+    voice.who = who;
+    return takes;
+  }
+  function say(who, lines, rank) {
+    if (N.flags.clip && rank === CHAT) rank = NEWS;
+    if (rank === CHAT && (G.bubble || G.speaker.say || anim < voice.until + QUIET)) return;
+    if (rank === NEWS && G.bubble && G.bubble.rank === MUST) return;
+    lines = lines || deal("filed-" + who, SAY.filed[who]);
+    var text = lines.join(" "), takes = aloud(who, text, rank);
+    G.bubble = { who: who, lines: lines, rank: rank, t: 0, secs: Math.max(readTime(text), takes + 0.35), talk: takes || readTime(text) * 0.6 };
+  }
+  // The Heart waits for whoever's talking, a few seconds at most
+  function later(who, lines) { G.pending = { who: who, lines: lines, t: 0 }; }
+  function speak(text, rank) {
+    if (rank === CHAT && (G.bubble || G.speaker.say || anim < voice.until + QUIET * 0.5)) return;
+    var takes = aloud("board", text, rank), sp = G.speaker;
+    sp.say = text;
+    sp.t = 0;
+    // one that's too long for the board has to run past as well
+    sp.secs = Math.max(readTime(text), takes + 0.3, ctx ? 1.5 + A.boardRun(ctx, L.board.w, L.board.h, text) : 0);
+    sp.idle = 5 + Math.random() * 4;
+  }
+  function saying(who) { var b = G.bubble; return b && b.who === who && b.t < b.talk; }
 
   // In-game stamps: at most one at a time; routine ones not too often
   var lastCall = 0;
@@ -570,6 +732,7 @@
     var now = Date.now();
     if (routine && now - lastCall < 1600) return;
     lastCall = now;
+    G.stamped = anim;
     shell.callout(text);
   }
 
@@ -579,16 +742,23 @@
   function update(dt, input) {
     anim += dt;
     if (!run || !G || !L) return;
+    relayout();
     animate(dt);
     if (shell.state() !== "playing") { prev = {}; return; }
 
     if (G.phase === "play") play(dt, input);
-    else if (G.phase === "clear") {
+    else {
+      var was = G.endT;
       G.endT += dt;
-      if (G.endT > 1.1) stageDone();
-    } else if (G.phase === "off") {
-      G.endT += dt;
-      if (G.endT > 1.4) end();
+      if (G.phase === "clear") {
+        // nobody turns the lights off on somebody talking
+        if (G.endT > 1.1 && (run.stage < LAST || anim > voice.until || G.endT > 2.8)) stageDone();
+      } else if (G.phase === "bed") toBed(was, input);
+      else if (G.phase === "off") {
+        // signed off, and the board hasn't noticed
+        if (was <= 1 && G.endT > 1) speak(deal("off", SAY.off), NEWS);
+        if (G.endT > 1.6) end();
+      }
     }
     paintHud();
   }
@@ -598,6 +768,14 @@
     // breakfast's first few come one at a time, and its clock waits for them
     var intro = G.intro < INTRO.length;
     if (!intro) G.clock += dt;
+    G.age += dt;
+    if (!G.speaker.hello && G.age > 0.45) {
+      // the board says hello, and then somebody clocks on
+      G.speaker.hello = true;
+      speak(deal("hello" + run.stage, SAY.hello[run.stage]), NEWS);
+      var on = SAY.shift[run.stage];
+      if (on) later(on.who, on.lines);
+    }
 
     // controls: a fresh press only
     var auto = AUTOPILOT ? autopilot(dt) : null;
@@ -626,6 +804,9 @@
       }
     } else if (G.clock < st.time) {
       G.spawnWait -= dt;
+      // nothing left to sort, and the pipes are coping: the next one's sent
+      // straight down
+      if (!G.plate && !G.queue.length && G.pipes < COPING) G.spawnWait = Math.min(G.spawnWait, st.soon);
       if (G.spawnWait <= 0) spawn();
       if (st.deal) {
         G.dealWait -= dt;
@@ -658,19 +839,18 @@
     }
     setFlushPad();
 
-    // the speaker, every so often
+    // the board, selling, every so often
     G.speaker.idle -= dt;
-    if (G.speaker.idle <= 0) {
-      G.speaker.idle = 5 + Math.random() * 4;
-      if (!G.speaker.say && G.clock < st.time) speak(pick(SAY.speakerIdle), 1.5);
+    if (G.speaker.idle <= 0 && !intro && G.clock < st.time) {
+      G.speaker.idle = 1;
+      speak(deal("idle", SAY.idle), CHAT);
     }
 
-    // the heart frets when the pipes are high
+    // the alarm, when the pipes are high
     if (G.pipes > 75) {
       G.alarmT -= dt;
       if (G.alarmT <= 0) { G.alarmT = 0.9; sfx.alarm(); }
-      if (!G.heart.worried) { G.heart.worried = true; heartSay(SAY.heartWorry[1], 1.6); }
-    } else if (G.pipes < 55) G.heart.worried = false;
+    }
 
     teach();
 
@@ -680,35 +860,32 @@
     if (G.clock >= st.time && !G.plate && !G.queue.length && !G.flying.length) {
       G.phase = "clear";
       G.endT = 0;
-      speak(SAY.speakerEnd[0], 1.6);
+      G.pending = null;          // too late to start: the next screen has its own voice
+      speak(SAY.bye[run.stage], NEWS);
       sfx.bell();
     }
   }
 
   // Animations that run whatever the state: flights, bounces, faces
   function animate(dt) {
-    var anyFly = G.flying.length;
     G.flying = G.flying.filter(function (f) {
       f.t += dt / (f.to === "pipes" ? 0.5 : f.to === "hatch" ? 0.34 : 0.22);
       if (f.t < 1) return true;
       land(f);
       return false;
     });
-    if (anyFly && !G.flying.length && G.phase === "play") { /* nothing */ }
     G.fx = G.fx.filter(function (e) { e.t += dt / e.dur; return e.t < 1; });
     G.blobs = G.blobs.filter(function (b) { b.t += dt / 0.9; return b.t < 1; });
     if (G.plate) {
       var p = G.plate;
-      // it falls from wherever it was in the chute
-      var fall = Math.max(4, L.plate.y - 3 - (p.from == null ? L.chuteBottom - 3 : p.from));
-      p.drop = Math.min(1, p.drop + dt * 120 / fall);
+      p.drop = Math.min(1, p.drop + dt / (p.fall || 0.2));
       if (p.bounce > 0) p.bounce = Math.max(0, p.bounce - dt * 3);
       if (p.chomp > 0) p.chomp = Math.max(0, p.chomp - dt * 4);
     }
-    // the queue slides down the chute
+    // the pile in the chute drops as the next one goes
     G.queue.forEach(function (it, i) {
       var target = L.slot(i);
-      it.y = it.y < target ? Math.min(target, it.y + dt * 70) : target;
+      it.y = it.y < target ? Math.min(target, it.y + dt * (L.chuteBottom - L.chuteTop) / 0.35) : target;
     });
     G.intakeOpen = Math.max(0, G.intakeOpen - dt * 3);
     G.flushSpin += dt * (G.flushWait > 0 ? 1 : 3);
@@ -717,13 +894,16 @@
       d.stampK = Math.max(0, d.stampK - dt * 5);
       d.flash = Math.max(0, d.flash - dt * 2.5);
       d.wobble = Math.max(0, d.wobble - dt * 3);
-      if (d.sayT > 0) { d.sayT -= dt; if (d.sayT <= 0) d.say = null; }
       if (d.moodT > 0) { d.moodT -= dt; if (d.moodT <= 0) d.mood = "idle"; }
     });
-    var sp = G.speaker;
-    if (sp.t > 0) { sp.t -= dt; if (sp.t <= 0) sp.say = null; }
-    sp.talk = Math.max(0, sp.talk - dt * 1.2);
-    if (G.heart.t > 0) { G.heart.t -= dt; if (G.heart.t <= 0) G.heart.say = null; }
+    var sp = G.speaker, b = G.bubble, w = G.pending;
+    if (sp.say && (sp.t += dt) > sp.secs) sp.say = null;
+    if (b && (b.t += dt) > b.secs) G.bubble = null;
+    if (w) {
+      w.t += dt;
+      if (!G.bubble && anim >= voice.until && !(G.ring && G.ring.what === w.who)) { G.pending = null; say(w.who, w.lines, MUST); }
+      else if (w.t > 3.5) G.pending = null;
+    }
     G.heart.poke = Math.max(0, G.heart.poke - dt * 2);
     G.shake = Math.max(0, G.shake - dt * 3);
     G.hint.flush = Math.max(0, G.hint.flush - dt);
@@ -743,7 +923,7 @@
       pill("Chute full: pipes +" + CLOG.swallow + "%");
       G.fx.push({ kind: "splat", x: L.gauge.x, y: L.gauge.y + L.gauge.h * 0.3, t: 0, dur: 0.6 });
       G.heart.poke = 1;
-      if (!G.heart.say) heartSay(pick(SAY.heartSpill), 1.3);
+      if (!G.pending) later("heart", deal("heart", SAY.heart.spill));
       G.shake = Math.max(G.shake, 0.6);
       return;
     }
@@ -751,12 +931,12 @@
     if (f.spill || d.tray.length >= cap()) {
       clog(CLOG.spill, d);
       d.flash = 1;
-      say(d, pick(SAY.full), 1.5);
       mood(d, "sweat", 1.2);
       G.fx.push({ kind: "splat", x: L[f.to].tray.x, y: L[f.to].tray.y - 2, t: 0, dur: 0.7 });
       G.shake = Math.max(G.shake, 0.8);
       sfx.spill();
       call("Overflow");
+      say(f.to, deal("full-" + f.to, SAY.full[f.to]), MUST);
       judge(false);
       pill("Tray full: pipes +" + CLOG.spill + "%");
       if (!f.spill) { G.stageSpills++; run.spills++; G.stageFiled--; run.filed--; breakStreak(); }
@@ -792,7 +972,7 @@
       G.ring = { what: id, word: keys ? MOVE + ": " + KEYS[id] : MOVE };
     } else if (info().flush && !G.taught.flush && G.flushWait === 0 && id && G.desks[id].tray.length + countFlying(id) >= cap()) {
       // the first time Flush would save a spill: that desk's tray is full
-      G.ring = { what: "hatch", word: keys ? "Flush: Space" : "Flush" };
+      G.ring = { what: "hatch", word: keys ? "Flush: Space" : "Full: flush" };
     } else if (!G.taught.full && id && G.desks[id].open && G.desks[id].tray.length + countFlying(id) >= cap() &&
                !(info().flush && G.flushWait === 0)) {
       // the first full in-tray that's in the way: sending now spills, which
@@ -911,23 +1091,61 @@
     G.endT = 0;
     run.signedOff = true;
     G.pipes = 100;
+    G.pending = null;
     sfx.signedOff();
-    heartSay(["That's", "me done"], 2);
+    say("heart", SAY.heart.done, MUST);
     DESKS.forEach(function (id) { mood(G.desks[id], "shock", 3); });
     G.shake = 1;
   }
 
+  // You made it. Everyone's asleep before the lights are off, and then the
+  // board has one more go. The results wait for it, or for a tap or a key.
   function goToBed() {
     run.score += 250;
     run.done = true;
-    end();
+    G.phase = "bed";
+    G.endT = 0;
+    G.pending = null;
+    prev = { left: true, right: true, up: true, down: true, action: true, flush: true };
+    paintHud();
+  }
+  function toBed(was, input) {
+    var t = G.endT, skip = false;
+    ["left", "right", "up", "down", "action", "flush"].forEach(function (k) {
+      if (input[k] && !prev[k]) skip = true;
+      prev[k] = !!input[k];
+    });
+    function at(when) { return was <= when && t > when; }
+    if (at(0.35)) {
+      G.dark = 1;
+      setFlushPad();
+      G.bubble = null;
+      G.speaker.say = null;
+      hushAll();
+      sfx.lights();
+    }
+    if (at(1.5)) {
+      G.awake = true;
+      speak(deal("dark", SAY.dark), MUST);
+    }
+    if (skip || t > 3.2) end();
+  }
+
+  // What filled the pipes most
+  function blame() {
+    var by = { wrong: run.wrong * CLOG.wrong, spill: run.spills * CLOG.spill, swallow: run.swallowed * CLOG.swallow };
+    return ["wrong", "spill", "swallow"].sort(function (a, b) { return by[b] - by[a]; })[0];
   }
 
   function end() {
+    G.phase = "over";
     var bad = run.spills + run.wrong + run.swallowed;
     var place;
     if (run.done) place = bad <= 4 ? 1 : 2;
     else place = run.stage >= 2 ? 3 : 4;
+    var why = blame();
+    var note = !run.done ? deal("off-" + why, NOTES.off[why]) : place === 2 ? NOTES.pending[why][0] :
+      bad ? deal("approved", NOTES.approved) : deal("clean", NOTES.clean);
     var rec = shell.record(run.score);
     var meal = info().name.charAt(0).toLowerCase() + info().name.slice(1);
     var when = run.stage === LAST ? "in the late one" : "at " + meal;
@@ -945,11 +1163,15 @@
       place: place,
       total: 4,
       heading: heading,
-      line: RANKS[place - 1].line,
+      line: note.replace("{n}", numberWord(bad)),
       stats: stats,
       share: "day " + run.day + " of 30, " + fmt(run.score) + " points, " + (run.done ? "made it to bed" : "signed off " + when),
-      delay: run.done ? 1200 : 1600
+      delay: run.done ? 500 : 1400
     });
+  }
+  function numberWord(n) {
+    var words = ["Nothing", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
+    return words[n] || String(n);
   }
 
   // ---------------------------------------------------------------------------
@@ -984,51 +1206,155 @@
   function setFlushPad() {
     if (!flushPad) flushPad = root.querySelector('.kit-pad[data-key="flush"]');
     if (!flushPad || !run) return;
-    var on = !!info().flush;
+    var on = !!info().flush && padsOn() && !(G && G.dark);
     flushPad.style.visibility = on ? "" : "hidden";
     if (on) shell.padFill("flush", G.flushWait > 0 ? 1 - G.flushWait / (FLUSH_WAIT * run.mods.flush) : 1);
   }
 
   // ---------------------------------------------------------------------------
-  // Layout, in world units: 100 across the screen's shorter side
+  // Layout, in world units: 100 across the screen's shorter side. Two shapes:
+  //   wide (a laptop, a tablet or a phone on its side): the plate in the
+  //     middle, the Liver and the Pancreas either side of it, the Kidneys below
+  //   tall (a phone or a tablet held upright): the board, the chute and the
+  //     plate down the middle, everything bigger, and the desks below them,
+  //     where thumbs are
+  // Both are worked out from the bottom up and from the top down, and what's
+  // left over goes in the middle.
   // ---------------------------------------------------------------------------
+  // The choices you can see: bigger food, a third Kidney, the Liver's intern
+  function choices() {
+    var m = run ? run.mods : null, large = !!m && m.score > 1, twin = !!m && m.speed.kidneys > 1, intern = !!m && m.speed.liver > 1;
+    return { large: large, twin: twin, intern: intern, key: [large, twin, intern].join() };
+  }
   function layout() {
-    var cx = WW / 2;
-    var top = Math.max(px(58), 11);
-    var plateY = clamp(WH * 0.52, top + 32, WH - 40);
-    var side = clamp(WW * 0.34, 31, 48);
-    var deskW = 25, deskY = plateY + 3;
-    var kY = WH - 11;
-    var o = {
-      cx: cx,
-      top: top,
-      board: { y: top + 0.5, w: 28, h: 8.6 },
-      chuteTop: top + 9,
-      chuteBottom: plateY - 6.5,
-      chuteW: 13,
-      plate: { x: cx, y: plateY, r: 11 },
-      deskW: deskW,
-      gauge: { x: 5, y: WH - 31, w: 5, h: 25 },
-      heart: { x: 17.5, y: WH - 21, r: 4.8 },
-      hatch: { x: WW - 11, y: WH - 12, r: 5.2 }
-    };
-    o.liver = { x: cx - side, deskY: deskY, head: { x: cx - side - 2.5, y: deskY - 9.2, r: 7 } };
-    o.pancreas = { x: cx + side, deskY: deskY, head: { x: cx + side + 2.5, y: deskY - 9.2, r: 7 } };
-    o.kidneys = { x: cx, deskY: kY, heads: [{ x: cx - 4, y: kY - 7.5, r: 5.2 }, { x: cx + 7, y: kY - 7.5, r: 5.2 }] };
-    o.liver.tray = { x: o.liver.x + 7.5, y: deskY - 0.6, w: 9.5 };
-    o.pancreas.tray = { x: o.pancreas.x - 7.5, y: deskY - 0.6, w: 9.5 };
-    o.kidneys.tray = { x: cx - 14.5, y: kY - 0.6, w: 9.5 };
-    o.liver.sign = { x: o.liver.head.x, y: deskY - 22 };
-    o.pancreas.sign = { x: o.pancreas.head.x, y: deskY - 22 };
-    o.kidneys.sign = { x: cx + 1.5, y: kY - 19.5 };
-    // hit areas for a click or a tap: the clerk, the desk and the sign
-    o.liver.hit = { x: o.liver.x - deskW / 2 - 2, y: deskY - 27, w: deskW + 4, h: 38 };
-    o.pancreas.hit = { x: o.pancreas.x - deskW / 2 - 2, y: deskY - 27, w: deskW + 4, h: 38 };
-    o.kidneys.hit = { x: cx - 20, y: kY - 24, w: 40, h: 34 };
-    // where the chute's queue sits: slot 0 at the bottom
-    o.slots = Math.max(2, Math.floor((o.chuteBottom - o.chuteTop - 3) / 8.5));
-    o.slot = function (i) { return o.chuteBottom - 4.6 - Math.min(i, o.slots - 1) * 8.5; };
+    var tall = WH > WW * 1.2, cx = WW / 2, pads = padsOn();
+    var top = tall ? Math.max(px(58), 8.5) : Math.max(px(54), 8);
+    // how much taller than it needs to be: 0 an iPad, 1 a long phone
+    var k = tall ? clamp((WH - top - 130) / 70, 0, 1) : 0;
+    var got = choices(), large = got.large ? 1.12 : 1;      // you went large. So did the food
+    var o = { tall: tall, pads: pads, got: got.key, top: top, cx: cx, large: large, twins: got.twin ? 3 : 2 };
+    var i;
+
+    // the words: bubbles, and the pointer's and the pill's
+    o.fs = Math.max(tall ? 4 + 0.6 * k : 3.7, px(13));
+    o.fs2 = Math.max(tall ? 3.6 + 0.6 * k : 3.4, px(13));
+
+    // from the bottom: the floor pipe, the Kidneys, their sign
+    var kh = tall ? 9.6 + 2.4 * k : 8.2, kw = tall ? 43 : 42, kr = tall ? 7.3 + 0.6 * k : 5.8;
+    var kx = tall ? cx + 2 : cx, ky = WH - 4.2 - kh;
+    o.kidneys = { x: kx, deskY: ky, w: kw, h: kh, r: kr, heads: [] };
+    var kt = kw * 0.3, tx = kx - kw / 2 + kt / 2 + 1.4;
+    o.kidneys.tray = { x: tx, y: ky - 0.6, w: kt };
+    var first = tx + kt / 2 + kr * 0.92, gap = Math.min(kr * 1.95, (kx + kw / 2 - first - kr * (tall ? 0.6 : 0.3)) / (o.twins - 1));
+    for (i = 0; i < o.twins; i++) o.kidneys.heads.push({ x: first + i * gap, y: ky - kr * 1.36, r: kr });
+    var ss = tall ? 4.9 + 0.7 * k : 4.4;
+    o.kidneys.sign = { x: first + gap * (o.twins - 1) / 2, y: ky - kr * 2.56 - ss * 0.95, s: fit(ss) };
+    o.kidneys.sticker = { x: kx + kw * 0.13, y: ky + kh * 0.56, s: tall ? 6.4 + 1.4 * k : 5.6 };
+
+    // from the top: the board, the chute, the food on its plate
+    o.board = tall ? { y: top, w: 46 + 16 * k, h: 8.6 + 2.6 * k } : { y: top, w: 40, h: 7.6 };
+    o.chuteTop = top + o.board.h + 0.6;
+    var size = (tall ? 18.5 + 8 * k : 15.5) * large;
+    if (tall) {
+      o.chuteBottom = o.chuteTop + 24 + 8 * k;
+      o.food = { x: cx, y: o.chuteBottom + size * 0.8, s: size };
+      o.plate = { x: cx, y: o.food.y + size * 0.42, r: size * 0.74 / large };
+    } else {
+      // the plate sits over the Kidneys' sign, with room between them for
+      // the pill that says what a mistake cost
+      var under = o.kidneys.sign.y - ss * 0.8 - 8.4;
+      o.plate = { x: cx, y: under - (WH - 100) * 0.35, r: 12 };
+      o.food = { x: cx, y: o.plate.y - size * 0.42, s: size };
+      o.chuteBottom = o.food.y - size * 0.8;
+    }
+    o.chuteW = tall ? 19 + 4 * k : 17;
+    o.sticker = size * 0.36;
+    o.stickerSide = tall ? 0.17 : 0.3;       // on a phone it's nearly as wide as the gap between the signs
+    // what's waiting in the chute: a pile of five, the next one at the bottom
+    o.wait = (tall ? 7.6 + 1.6 * k : 6.6) * (large > 1 ? 1.08 : 1);
+    var room = o.chuteBottom - o.chuteTop;
+    if (room < 19) o.wait *= room / 19;                             // a phone on its side
+    var step = Math.min(o.wait * 0.8, (room - o.wait * 1.25) / (QUEUE_MAX - 1));
+    o.slot = function (n) { return o.chuteBottom - o.wait * 0.72 - 0.8 - Math.min(n, QUEUE_MAX) * step; };
+    o.lane = function (side) { return cx + side * (o.chuteW - o.wait * 1.2) * 0.42; };
+
+    // and in between, the Liver and the Pancreas
+    var dh = tall ? 10.4 + 3 * k : 9, dw = tall ? 36 + 6 * k : 30, r = tall ? 9.4 + 2.8 * k : 8.2;
+    var side, deskY;
+    if (tall) {
+      side = cx - dw / 2 - 1.6;
+      var low = o.kidneys.sign.y - ss * 0.8 - 6 - dh;             // as low as they'll go
+      var high = o.plate.y + r * 0.7;                               // and as high
+      deskY = Math.max(Math.min(high, low), low - Math.max(0, low - high) * 0.3);
+    } else {
+      side = clamp(WW * 0.34, dw / 2 + 17, 56);
+      deskY = o.plate.y + 0.5;
+    }
+    ["liver", "pancreas"].forEach(function (id) {
+      var m = id === "liver" ? -1 : 1, x = cx + m * side;
+      var d = o[id] = { x: x, deskY: deskY, w: dw, h: dh, r: r };
+      d.head = { x: x + m * dw * 0.11, y: deskY - r * 1.32, r: r };
+      d.heads = [d.head];
+      d.tray = { x: x - m * dw * 0.3, y: deskY - 0.6, w: dw * 0.36 };
+      d.sign = { x: d.head.x, y: d.head.y - r * 1.3 - ss * 1.3, s: fit(ss) };
+      d.sticker = { x: x + m * dw * 0.06, y: deskY + dh * 0.56, s: tall ? 7 + 1.6 * k : 6 };
+      // the Pancreas's sign is a wide one: kept on the screen
+      var half = d.sign.s * 3.1;
+      d.sign.x = clamp(d.sign.x, half + 1, WW - half - 1);
+    });
+
+    // the intern sits behind the Liver's in-tray
+    var ir = r * 0.6;
+    o.intern = got.intern ? { x: o.liver.head.x + r * 1.42, y: deskY - ir * 1.7, r: ir } : null;
+
+    // the pipes and the Heart, bottom left, and the hatch, bottom right (on a
+    // phone the Flush button is the hatch)
+    o.gauge = tall ? { x: 5.8, y: WH - 39 - 10 * k, w: 6, h: 32.5 + 10 * k } : { x: 5.6, y: WH - 27.5, w: 5.4, h: 21.5 };
+    o.heart = tall ? { x: 20.6, y: WH - 26.4 - 1.6 * k, r: 6 + 0.7 * k } : { x: 18.4, y: WH - 22, r: 5.2 };
+    o.hatch = pads ? { x: WW - px(44), y: WH - px(44), r: px(32) } : { x: WW - 14, y: WH - 15.5, r: tall ? 6 : 5.4 };
+
+    // where each desk is: box, for its ring and its brackets, and hit, for a
+    // tap, which reaches further (a thumb's worth, and out to the edge)
+    DESKS.forEach(function (id) {
+      var d = o[id], t = d.sign.y - d.sign.s * 1.8, b = Math.min(WH - 0.8, d.deskY + d.h + 1.6);
+      d.box = { x: d.x - d.w / 2 - 1.6, y: t, w: d.w + 3.2, h: b - t };
+    });
+    var L1 = o.liver, P1 = o.pancreas, K1 = o.kidneys, reach = L1.x + dw / 2 + 3;
+    L1.hit = { x: 0, y: L1.box.y - 3, w: tall ? cx - 2 : reach, h: L1.box.h + 5 };
+    P1.hit = { x: tall ? cx + 2 : WW - reach, y: P1.box.y - 3, w: tall ? cx - 2 : reach, h: P1.box.h + 5 };
+    K1.hit = { x: K1.box.x - 1, y: K1.box.y - 1, w: K1.box.w + 2, h: WH - K1.box.y + 1 };
+
+    // what a speech bubble mustn't cover, and how much it matters
+    var f = o.food, e = o.fs * 0.5;
+    o.clear = [{ x: f.x - size * 0.7, y: f.y - size * 0.7, w: size * 1.65, h: size * 1.5, cost: 9 }];
+    DESKS.forEach(function (id) {
+      var d = o[id], sw = d.sign.s * (id === "liver" ? 1.8 : 3.1);
+      d.heads.forEach(function (h) { o.clear.push({ x: h.x - h.r, y: h.y - h.r * 1.1, w: h.r * 2, h: h.r * 2.2, cost: 5 }); });
+      o.clear.push({ x: d.sticker.x - d.sticker.s * 2.2, y: d.deskY, w: d.sticker.s * 4.4, h: d.h, cost: 6 });
+      o.clear.push({ x: d.sign.x - sw, y: d.sign.y - d.sign.s, w: sw * 2, h: d.sign.s * 2, cost: 3 });
+      o.clear.push({ x: d.tray.x - d.tray.w / 2, y: d.tray.y - d.tray.w * 0.6, w: d.tray.w, h: d.tray.w * 0.8, cost: 1.5 });
+    });
+    if (o.intern) o.clear.push({ x: o.intern.x - ir, y: o.intern.y - ir * 1.4, w: ir * 2, h: ir * 2.8, cost: 5 });
+    o.clear.push({ x: o.heart.x - o.heart.r, y: o.heart.y - o.heart.r * 1.2, w: o.heart.r * 2, h: o.heart.r * 2.4, cost: 4 });
+    o.clear.push({ x: o.gauge.x - 4, y: o.gauge.y, w: 10, h: o.gauge.h, cost: 2 });
+    o.clear.push({ x: o.hatch.x - o.hatch.r * 1.3, y: o.hatch.y - o.hatch.r * 1.3, w: o.hatch.r * 2.6, h: o.hatch.r * 2.6, cost: pads ? 7 : 3 });
+    if (!pads) o.clear.push({ x: o.hatch.x - 9, y: o.hatch.y - o.hatch.r * 1.35 - 7.4, w: 18, h: 5.8, cost: 4 });
+    o.clear.push({ x: cx - o.chuteW / 2, y: o.chuteTop, w: o.chuteW, h: o.chuteBottom - o.chuteTop, cost: 1.5 });
+    o.clear.push({ x: cx - 18, y: pillY(o), w: 36, h: pillH(o) + e, cost: 4 });
+    // where the pipes' ring puts its word
+    o.clear.push({ x: 0, y: o.gauge.y - 2 - o.fs2 * 2.4, w: 34, h: o.fs2 * 2, cost: 2 });
     return o;
+  }
+  // the pill's place, under the food: slimmer on a wide screen, where the
+  // Kidneys' sign is right below it
+  function pillY(o) { return o.tall ? o.plate.y + o.plate.r * 0.42 + 1.4 : o.food.y + o.food.s * 0.42 + o.sticker * 0.66; }
+  function pillH(o) { return o.fs2 * (o.tall ? 1.9 : 1.6); }
+  // Refit when something other than the size changes it: touch buttons
+  // coming up, or a choice you can see
+  function relayout() {
+    if (L.pads === padsOn() && L.got === choices().key) return;
+    L = layout();
+    placeCallouts();
   }
 
   // ---------------------------------------------------------------------------
@@ -1036,7 +1362,7 @@
   // ---------------------------------------------------------------------------
   var bg = null, bgKey = "";
   function background() {
-    var key = W + "x" + H + "@" + DPR + ":" + run.stage + ":" + padsOn();
+    var key = W + "x" + H + "@" + DPR + ":" + run.stage + ":" + L.pads;
     if (bg && bgKey === key) return bg;
     bgKey = key;
     bg = document.createElement("canvas");
@@ -1046,13 +1372,14 @@
     c.setTransform(DPR * U, 0, 0, DPR * U, 0, 0);
     c.fillStyle = T.ink;
     c.fillRect(0, 0, WW, WH);
-    // the office wall: panels and a dado rail, in faint ash
+    // the office wall: panels and a dado rail behind the desks, in faint ash
+    var rail = L.liver.deskY + L.liver.h * 0.7;
     c.strokeStyle = T.ash;
     c.lineWidth = 0.5;
-    for (var x = 4; x < WW; x += 16) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, WH * 0.62); c.stroke(); }
-    c.beginPath(); c.moveTo(0, WH * 0.62); c.lineTo(WW, WH * 0.62); c.stroke();
+    for (var x = 4; x < WW; x += 16) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, rail); c.stroke(); }
+    c.beginPath(); c.moveTo(0, rail); c.lineTo(WW, rail); c.stroke();
     c.lineWidth = 0.9;
-    c.beginPath(); c.moveTo(0, WH * 0.62 + 1.4); c.lineTo(WW, WH * 0.62 + 1.4); c.stroke();
+    c.beginPath(); c.moveTo(0, rail + 1.4); c.lineTo(WW, rail + 1.4); c.stroke();
     // a little halftone texture in the corners
     c.save();
     c.globalAlpha = 0.18;
@@ -1066,69 +1393,55 @@
       }
     }
     c.restore();
-    // a poster on the wall, behind the speaker: five a day, with a tally of none
-    var px0 = L.cx - 31, py0 = L.top + 2;
-    var roomy = px0 - 7 > px(130);      // clear of the HUD's top left corner
-    if (roomy && run.stage < 3) {
-      c.save();
-      c.translate(px0, py0);
-      c.rotate(-0.06);
-      A.rr(c, -6, -1, 12, 14, 0.6);
-      A.fill(c, T.paper, 0.5);
-      A.font(c, 2.6);
-      c.fillStyle = T.ink;
-      c.textAlign = "center";
-      c.textBaseline = "middle";
-      A.text(c, "5 A DAY", 0, 2.6, 2.6);
-      A.font(c, 6);
-      c.fillStyle = T.red;
-      A.text(c, "0", 0, 8.4, 6);
-      c.restore();
-    }
+    walls(c);
     // the pipes along the floor, from the hatch to the gauge
     var fy = WH - 2.6;
-    c.beginPath();
-    c.moveTo(L.gauge.x, L.gauge.y + L.gauge.h);
-    c.lineTo(L.gauge.x, fy);
-    c.lineTo(WW - 3, fy);
-    A.stroke(c, 2.4, T.paper);
-    c.beginPath();
-    c.moveTo(L.gauge.x, L.gauge.y + L.gauge.h);
-    c.lineTo(L.gauge.x, fy);
-    c.lineTo(WW - 3, fy);
-    A.stroke(c, 1.2, T.ink);
+    [[2.4, T.paper], [1.2, T.ink]].forEach(function (p) {
+      c.beginPath();
+      c.moveTo(L.gauge.x, L.gauge.y + L.gauge.h);
+      c.lineTo(L.gauge.x, fy);
+      c.lineTo(WW - 3, fy);
+      A.stroke(c, p[0], p[1]);
+    });
     // joints
     [L.cx - 30, L.cx, L.cx + 30].forEach(function (jx) {
       if (jx < 8 || jx > WW - 6) return;
       A.rr(c, jx - 1.2, fy - 1.8, 2.4, 3.6, 0.4);
       A.fill(c, T.paper, 0.4);
     });
-    // the late one: a window with the moon in it
-    if (run.stage === 3) {
-      var wx = L.cx - 31, wy = L.top + 3;
-      if (roomy) {
-        A.rr(c, wx - 7, wy - 1, 14, 13, 0.6);
-        A.fill(c, T.ink, 0.6, T.paper);
-        c.beginPath();
-        c.moveTo(wx, wy - 1); c.lineTo(wx, wy + 12); c.moveTo(wx - 7, wy + 5.5); c.lineTo(wx + 7, wy + 5.5);
-        A.stroke(c, 0.5, T.paper);
-        A.ell(c, wx + 3.4, wy + 2.6, 2, 2);
-        A.fill(c, T.paper);
-        A.ell(c, wx + 2.6, wy + 2.1, 1.6, 1.6);
-        A.fill(c, T.ink);
-      }
-    }
     return bg;
+  }
+
+  // On the walls: five a day (none so far), and a window with the time of day
+  // in it. An upright screen has room either side of the chute for both. A
+  // wide one has a corner where the hatch goes in at dinner, and then a gap
+  // by the board, if there is one.
+  function walls(c) {
+    if (L.tall) {
+      var gap = L.cx - L.chuteW / 2, y = (L.chuteTop + L.chuteBottom) / 2 + 3;
+      var k = clamp(gap / 34, 0.9, 1.3) * (3 * U < 12 ? 12 / (2.9 * U) : 1);
+      A.poster(c, gap * 0.48, y, k);
+      A.pane(c, WW - gap * 0.48, y, 15.5 * k, 15.5 * k, run.stage);
+      return;
+    }
+    var small = 2.9 * U < 12 ? 12 / (2.9 * U) : 1;       // its words are never under 12px
+    if (run.stage < 2) { A.poster(c, WW - 14.5, WH - 17, 1.15 * small); return; }
+    var from = L.liver.sign.x + 11, to = L.cx - L.board.w / 2 - 1;
+    if (to - from < 13 * small) return;
+    if (run.stage === 2) A.poster(c, (from + to) / 2, L.top + 9 * small, small);
+    else A.pane(c, (from + to) / 2, L.top + 8.5, 13, 13, 3);
   }
 
   function render(dt) {
     if (!ctx || !run || !G || !L) return;
+    relayout();
     // each meal's notice goes up with its countdown, so it's read before Go
     if (briefed !== run.stage && shell.state() === "countdown") {
       briefed = run.stage;
       notice();
     }
-    A.init(T, U * DPR);
+    A.init(T, U * DPR, px(12));
+    warmUp();
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.drawImage(background(), 0, 0, W, H);
     var sx = 0, sy = 0;
@@ -1143,11 +1456,13 @@
     drawPlate(c);
     drawFlying(c);
     drawFx(c);
-    drawBubbles(c);
-    drawMarks(c);
+    if (G.dark) lightsOut(c);
+    settleBubble(c);
     drawTeaching(c);
-    if (G.phase === "off") {
-      A.stamp(c, L.cx, L.plate.y - 2, "Signed off", 7, -0.1, Math.min(1, G.endT * 3), 1 + Math.max(0, 0.3 - G.endT) * 2);
+    drawBubble(c);
+    drawMarks(c);
+    if (run.signedOff) {
+      A.stamp(c, L.cx, L.food.y + 1, "Signed off", L.tall ? 9 : 8, -0.1, Math.min(1, G.endT * 3), 1 + Math.max(0, 0.3 - G.endT) * 2);
     }
     // the edge of the screen flashes with a send's result
     if (G.verdict) {
@@ -1161,125 +1476,157 @@
     }
   }
 
+  // The food's drawings are made once at each size and kept: a few a frame
+  // while the countdown's up, so the first of each doesn't hold up play
+  var warm = { key: "", list: [] };
+  function warmUp() {
+    var key = [U, DPR, L.food.s, L.wait].join();
+    if (warm.key !== key) {
+      warm.key = key;
+      warm.list = [];
+      [L.food.s, L.wait, L.liver.tray.w * 0.5, L.kidneys.tray.w * 0.5].forEach(function (size) {
+        Object.keys(FOODS).forEach(function (f) { warm.list.push([f, size]); });
+      });
+    }
+    for (var i = 0; i < 3 && warm.list.length; i++) A.sprite.apply(null, warm.list.shift());
+  }
+
+  function board(c) {
+    var sp = G.speaker;
+    // blank while a stamp's on it, or the lights are off
+    var words = anim - G.stamped < 1.4 || (G.dark && !sp.say) ? "" : sp.say;
+    A.board(c, L.cx, L.board.y, L.board.w, L.board.h, words, sp.t, G.intakeOpen, shell.reduceMotion);
+  }
+
+  // On and off, for something red. Held on where motion's turned down
+  function flick(rate) { return shell.reduceMotion || Math.floor(anim * rate) % 2 === 0; }
+
   function drawChute(c) {
-    var x = L.cx;
-    A.chute(c, x, L.chuteTop + 2, L.chuteBottom, L.chuteW);
+    var x = L.cx, w = L.chuteW;
+    A.chute(c, x, L.chuteTop + 1.6, L.chuteBottom, w);
     c.save();
-    A.rr(c, x - L.chuteW / 2 + 0.6, L.chuteTop + 2.6, L.chuteW - 1.2, L.chuteBottom - L.chuteTop - 3.2, 1);
+    A.rr(c, x - w / 2 + 0.6, L.chuteTop + 2.2, w - 1.2, L.chuteBottom - L.chuteTop - 2.8, 1);
     c.clip();
-    var shown = Math.min(G.queue.length, L.slots);
-    for (var i = shown - 1; i >= 0; i--) {
+    for (var i = G.queue.length - 1; i >= 0; i--) {
       var it = G.queue[i];
       // stickers stay on in the chute: you can see what's coming
-      A.item(c, it, x, it.y, 6.6, { iconSticker: 3.4, rot: (it.id % 3 - 1) * 0.08 });
+      A.item(c, it, L.lane(it.side), it.y, L.wait, { iconSticker: L.wait * 0.52, rot: it.side * 0.08 });
     }
     c.restore();
-    A.board(c, x, L.board.y, L.board.w, L.board.h, G.speaker.say ? G.speaker.say.join(" ") : null, anim, G.intakeOpen, shell.reduceMotion);
-    if (G.queue.length > L.slots) A.label(c, "+" + (G.queue.length - L.slots), x - L.chuteW / 2 - 1.5, L.chuteTop + 5, 4, "right");
-    // queue pressure: the chute's mouth goes red when it's nearly full
-    if (G.queue.length >= QUEUE_MAX - 1) {
-      var blink = Math.floor(anim * 5) % 2;
-      A.rr(c, x - L.chuteW * 0.62, L.chuteBottom - 1.4, L.chuteW * 1.24, 2.4, 0.8);
-      A.fill(c, blink ? T.red : T.paper, 0.5);
-      if (G.queue.length >= QUEUE_MAX) A.label(c, "Chute full", x + L.chuteW / 2 + 1.5, L.chuteBottom - 3, 4, "left", T.paper);
+    board(c);
+    // queue pressure: the chute's mouth flashes red when there's room for one
+    // more, and says so when there isn't
+    var full = G.queue.length >= QUEUE_MAX;
+    if (full || G.queue.length === QUEUE_MAX - 1) {
+      var fs = fit(3.4), h = full ? fs * 1.35 : 2.4;
+      A.rr(c, x - w * 0.62, L.chuteBottom - 0.2 - h / 2, w * 1.24, h, 0.8);
+      A.fill(c, full || flick(5) ? T.red : T.paper, 0.5);
+      if (full) {
+        c.fillStyle = T.paper;
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        A.font(c, fs);
+        A.text(c, "CHUTE FULL", x, L.chuteBottom - 0.2 + fs * 0.05, fs);
+      }
     }
   }
 
   function drawPlate(c) {
-    var p = L.plate;
+    var p = L.plate, f = L.food;
     var it = G.plate;
-    A.plate(c, p.x, p.y + 3.5, p.r, false);
+    A.plate(c, p.x, p.y, p.r, false);
     if (!it) return;
     var k = ease(it.drop);
-    var y = lerp(it.from == null ? L.chuteBottom - 3 : it.from, p.y - 3, k);
-    var bx = 0;
+    var x = lerp(L.lane(it.side), f.x, k), y = lerp(it.from == null ? L.chuteBottom - 3 : it.from, f.y, k);
     if (it.bounce > 0) {
       var b = it.bounce;
-      if (it.bounceDir) bx = Math.sin(b * Math.PI) * it.bounceDir * 7 * b;
-      else y -= Math.sin(b * Math.PI) * 4;
+      if (it.bounceDir) x += Math.sin(b * Math.PI) * it.bounceDir * f.s * 0.5 * b;
+      else y -= Math.sin(b * Math.PI) * f.s * 0.3;
     }
-    var size = it.big ? 15 : 13;
+    // it grows as it comes out of the chute
+    var size = lerp(L.wait, f.s * (it.big ? 1.08 : 1), k);
     if (it.chomp) size *= 1 - it.chomp * 0.12;
-    A.item(c, it, p.x + bx, y, size, { minSticker: 5.4, squash: it.drop < 1 ? 0 : (it.bounce > 0 ? -0.08 * it.bounce : 0) });
+    A.item(c, it, x, y, size, { sticker: L.sticker * lerp(0.5, 1, k), side: L.stickerSide, from: f.s, squash: it.bounce > 0 ? -0.08 * it.bounce : 0 });
     if (it.bare && it.drop >= 1) {
       // the sticker's come off: a dotted outline where it was, in the
       // sticker's place and size, ink on paper so it shows on the plate as
       // well as the food (and blank, so it can't pass for a Salt sticker)
-      var ps = 5.4;
+      var ps = L.sticker;
       c.save();
-      c.translate(p.x + bx + size * 0.3, y + size * 0.42);
+      c.translate(x + size * L.stickerSide, y + size * 0.42);
       c.rotate(-0.12);
-      A.rr(c, -ps * 1.1, -ps / 2, ps * 2.2, ps, ps * 0.22);
+      A.rr(c, -ps * 1.3, -ps / 2, ps * 2.6, ps, ps * 0.22);
       A.fill(c, T.paper);
       c.setLineDash([0.9, 0.7]);
       A.stroke(c, 0.5, T.ink);
       c.setLineDash([]);
       c.restore();
     }
-    if (it.isRefill && it.drop >= 1) A.label(c, "Refill", p.x - size * 0.55 + bx, y - size * 0.5, 4, "right", T.accent);
+    if (it.isRefill && it.drop >= 1) A.label(c, "Refill", x - size * 0.55, y - size * 0.4, fit(4), "right", T.accent);
   }
 
   function drawDesk(c, id) {
-    var d = G.desks[id], lo = L[id];
+    var d = G.desks[id], lo = L[id], t = anim;
     var lit = hover === id && G.phase === "play" && d.open;
-    var keyWord = touching() ? "" : pointerMode === "keys" ? KEYS[id] : "";
-    // the sign
-    A.sign(c, lo.sign.x, lo.sign.y, NAMES[id], d.open ? keyWord : "Back at lunch", 4.4, lit, !d.open);
-    // the clerk(s), then the desk in front
-    var t = anim;
-    if (id === "kidneys") {
-      lo.heads.forEach(function (h, i) {
-        if (!d.open) return;
-        A.clerk(c, h.x, h.y, h.r, LOOKS.kidneys, faceFor(d, h, i, t));
-      });
-      if (!d.open) {
-        // their chairs, empty, with a cardigan over one
-        lo.heads.forEach(function (h) {
-          A.rr(c, h.x - h.r * 1.3, h.y - h.r * 0.2, h.r * 2.6, h.r * 2.4, h.r * 0.6);
-          A.fill(c, T.ink, 0.6, T.paper);
-        });
-      }
-    } else {
-      A.clerk(c, lo.head.x, lo.head.y, lo.head.r, LOOKS[id], faceFor(d, lo.head, 0, t));
+    var keyWord = touching() || pointerMode !== "keys" || N.flags.clip ? "" : KEYS[id].toLowerCase();
+    A.sign(c, lo.sign.x, lo.sign.y, NAMES[id], d.open ? keyWord : "", lo.sign.s, lit, d.open ? "" : "Back at lunch");
+    var w = lo.w, dir = lo.tray.x < lo.heads[0].x ? -1 : 1;
+    var behind = { x0: lo.x - w / 2, x1: lo.x + w / 2, y: lo.deskY, floor: lo.deskY + lo.h * 0.5 };
+    // Add a side: the Liver's intern, behind the in-tray, seeing nothing
+    if (id === "liver" && L.intern) {
+      var bob = shell.reduceMotion ? 0 : Math.abs(Math.sin(t * 7)) * 0.5;
+      var intern = faceFor(d, L.intern, 3, t);
+      intern.desk = behind;
+      A.clerk(c, L.intern.x, L.intern.y - bob, L.intern.r, LOOKS.intern, intern);
     }
-    var w = id === "kidneys" ? 40 : L.deskW;
-    A.desk(c, lo.x, lo.deskY, w, 8.5);
+    lo.heads.forEach(function (h, i) {
+      if (!d.open) {
+        // their chairs, empty
+        A.rr(c, h.x - h.r * 1.0, h.y - h.r * 0.1, h.r * 2, h.r * 2.4, h.r * 0.6);
+        A.fill(c, T.ink, 0.6, T.paper);
+        return;
+      }
+      var f = faceFor(d, h, i, t);
+      f.desk = behind;
+      A.clerk(c, h.x, h.y, h.r, LOOKS[id], f);
+    });
+    A.desk(c, lo.x, lo.deskY, w, lo.h);
     // the department's sticker on the front of the desk
-    A.sticker(c, DEPT[id], lo.x + (id === "kidneys" ? 5 : id === "liver" ? -2 : 2), lo.deskY + 4.6, 5.4, id === "liver" ? -0.05 : 0.05);
-    A.tray(c, lo.tray.x, lo.tray.y, lo.tray.w, d.tray, cap(), d.flash > 0 && Math.floor(anim * 10) % 2 === 0);
+    A.sticker(c, DEPT[id], lo.sticker.x, lo.sticker.y, lo.sticker.s, id === "liver" ? -0.05 : 0.05);
+    A.tray(c, lo.tray.x, lo.tray.y, lo.tray.w, d.tray, cap(), d.flash > 0 && flick(6));
     // mitten hands on the desk, and a stamp coming down on the tray when
     // something's done
     if (d.open) {
-      var heads = id === "kidneys" ? lo.heads : [lo.head];
-      heads.forEach(function (h) {
-        var toward = lo.tray.x < h.x ? -1 : 1;
-        A.mitten(c, h.x - toward * h.r * 0.95, lo.deskY - 0.3, h.r * 0.3);
-        if (!(d.stampK > 0 && h === heads[0])) A.mitten(c, h.x + toward * h.r * 0.95, lo.deskY - 0.3, h.r * 0.3);
+      lo.heads.forEach(function (h, i) {
+        A.mitten(c, h.x - dir * h.r * 0.95, lo.deskY - 0.3, h.r * 0.3);
+        if (!(d.stampK > 0 && !i)) A.mitten(c, h.x + dir * h.r * 0.95, lo.deskY - 0.3, h.r * 0.3);
       });
-      if (d.stampK > 0) A.stamper(c, lo.tray.x, lo.tray.y - 1.5, 3, 1 - Math.abs(d.stampK - 0.5) * 2);
+      if (d.stampK > 0) A.stamper(c, lo.tray.x, lo.tray.y - 1.5, lo.tray.w * 0.3, 1 - Math.abs(d.stampK - 0.5) * 2);
     }
     if (d.open && d.tray.length + countFlying(id) >= cap()) {
       // a full in-tray says so on its front: another one spills (pipes +14%)
-      A.stamp(c, lo.tray.x, lo.tray.y - 1.2, "Full", 3.2, id === "pancreas" ? 0.1 : -0.1, 1, 1);
+      A.stamp(c, lo.tray.x, lo.tray.y - lo.tray.w * 0.1, "Full", fit(lo.tray.w * 0.33), -0.1 * dir, 1, 1);
     }
     if (d.stampK > 0.5) {
-      // a little "Processed" stamp pops up
-      A.stamp(c, lo.tray.x, lo.tray.y - 9 - (1 - d.stampK) * 6, "Done", 3.8, -0.12, d.stampK, 1);
+      // a little "Done" stamp pops up
+      A.stamp(c, lo.tray.x, lo.tray.y - lo.tray.w * 0.9 - (1 - d.stampK) * 6, "Done", fit(3.8), -0.12, d.stampK, 1);
     }
-    if (lit) A.brackets(c, lo.hit.x + 1, lo.hit.y + 3, lo.hit.w - 2, lo.hit.h - 3, T.paper, 3, 0.6);
+    if (lit) A.brackets(c, lo.box.x + 1, lo.box.y + 1, lo.box.w - 2, lo.box.h - 2, T.paper, 3, 0.6);
   }
 
   function faceFor(d, head, i, t) {
-    var m = d.mood;
+    var m = d.mood, talking = saying(d.id);
     var n = d.tray.length, full = n >= cap();
     if (m === "idle") {
-      if (full) m = "sweat";
+      if (talking) m = "talk";
+      else if (G.phase === "bed" && !G.dark) m = "asleep";
+      else if (full) m = "sweat";
       else if (n > 0 && d.proc > 0.75) m = "busy";
     }
     // eyes on the plate
-    var gx = clamp((L.plate.x - head.x) / 30, -1, 1), gy = clamp((L.plate.y - head.y) / 30, -1, 1);
+    var gx = clamp((L.food.x - head.x) / 30, -1, 1), gy = clamp((L.food.y - head.y) / 30, -1, 1);
     return {
-      mood: m, gx: gx, gy: gy, talk: d.say ? (Math.sin(t * 18 + i) + 1) / 2 : 0,
+      mood: m, gx: gx, gy: gy, talk: talking ? (Math.sin(t * 18 + i) + 1) / 2 : 0,
       sweat: full ? 1 : n >= cap() - 1 ? 0.5 : 0, time: t + i,
       wobble: d.wobble > 0 && !shell.reduceMotion ? Math.sin(d.wobble * 20) * 0.08 : 0,
       blink: (Math.floor(t * 0.7 + i * 0.37 + head.x) % 7 === 0) && (t * 0.7 % 1) < 0.08
@@ -1287,46 +1634,68 @@
   }
 
   function drawHeart(c) {
-    var g = L.gauge, h = L.heart;
+    var g = L.gauge, h = L.heart, r = h.r;
     A.gauge(c, g.x, g.y, g.w, g.h, G.pipes / 100, G.pipes > 75, anim);
+    var worried = G.pipes > 60, talking = saying("heart");
+    var mood = run.signedOff ? "sad" : talking ? "talk" : G.phase === "bed" && !G.dark ? "asleep" : worried ? "sweat" : "idle";
+    var poke = G.heart.poke > 0 && !shell.reduceMotion ? Math.sin(G.heart.poke * 12) * 0.2 : 0;
+    // Free refill: the bigger plunger he's always going on about
+    var big = run.mods.drain > 1;
+    var px0 = h.x + r * 1.1, py0 = h.y + r * 1.42;
+    A.plunger(c, px0, py0, r * (big ? 2 : 1.4), 0.25 + poke + (worried && !shell.reduceMotion ? Math.sin(anim * 9) * 0.12 : 0));
+    A.clerk(c, h.x, h.y, r, LOOKS.heart, {
+      mood: mood, gx: -0.8, gy: 0.4, talk: talking ? (Math.sin(anim * 18) + 1) / 2 : 0,
+      sweat: worried ? 1 : 0, time: anim
+    });
+    A.mitten(c, px0, py0, r * 0.3);
+    var size = fit(L.tall ? 4 : 3.8);
     c.save();
     c.translate(g.x + g.w / 2 + 2.4, g.y + g.h * 0.5);
     c.rotate(-Math.PI / 2);
-    A.label(c, "Pipes", 0, 0, 3.8);
+    A.label(c, "Pipes", 0, 0, size);
     c.restore();
-    var worried = G.pipes > 60;
-    var mood = G.phase === "off" ? "sad" : worried ? "sweat" : G.heart.say ? "talk" : "idle";
-    var poke = G.heart.poke > 0 && !shell.reduceMotion ? Math.sin(G.heart.poke * 12) * 0.2 : 0;
-    A.plunger(c, h.x + 5.5, h.y + 7, 7, 0.25 + poke + (worried && !shell.reduceMotion ? Math.sin(anim * 9) * 0.12 : 0));
-    A.clerk(c, h.x, h.y, h.r, LOOKS.heart, {
-      mood: mood, gx: -0.8, gy: 0.4, talk: G.heart.say ? (Math.sin(anim * 18) + 1) / 2 : 0,
-      sweat: worried ? 1 : 0, time: anim
-    });
-    A.mitten(c, h.x + 5.5, h.y + 7, 1.5);
-    A.label(c, "Heart", h.x, h.y + h.r * 3.1, 3.8);
+    A.label(c, "Heart", h.x, Math.min(h.y + r * 2.75, WH - 4.4 - size * 0.6), size);
   }
 
   function drawHatch(c) {
-    // on a touch screen the Flush button is the hatch
-    if (!info().flush || padsOn()) return;
+    // on a phone the Flush button is the hatch
+    if (!info().flush || L.pads) return;
     var hh = L.hatch;
     var ready = G.flushWait > 0 ? 1 - G.flushWait / (FLUSH_WAIT * run.mods.flush) : 1;
-    var word = padsOn() ? "" : "Flush";
-    A.hatch(c, hh.x, hh.y, hh.r, ready, G.flushSpin, word);
-    if (hover === "hatch" && G.phase === "play") A.brackets(c, hh.x - hh.r * 1.5, hh.y - hh.r * 1.5, hh.r * 3, hh.r * 3, T.paper, 2, 0.6);
+    var lit = hover === "hatch" && G.phase === "play";
+    A.sign(c, hh.x, hh.y - hh.r * 1.35 - 4.6, "Flush", pointerMode === "keys" && !touching() && !N.flags.clip ? "Space" : "", fit(4), lit, "");
+    A.hatch(c, hh.x, hh.y, hh.r, ready, G.flushSpin, run.mods.flush < 1);
+    if (lit) A.brackets(c, hh.x - hh.r * 1.6, hh.y - hh.r * 1.6, hh.r * 3.2, hh.r * 3.2, T.paper, 2, 0.6);
   }
 
   function drawFlying(c) {
     G.flying.forEach(function (f) {
-      var k = ease(f.t);
-      var to;
-      if (f.to === "hatch") to = { x: L.hatch.x, y: L.hatch.y };
-      else if (f.to === "pipes") to = { x: L.gauge.x, y: L.gauge.y + 4 };
-      else to = { x: L[f.to].tray.x, y: L[f.to].tray.y - 3 };
+      var k = ease(f.t), from = L.food.s;
+      var to = f.to === "hatch" ? { x: L.hatch.x, y: L.hatch.y, s: L.hatch.r * 0.8 } :
+        f.to === "pipes" ? { x: L.gauge.x, y: L.gauge.y + 4, s: 4 } :
+        { x: L[f.to].tray.x, y: L[f.to].tray.y - 3, s: L[f.to].tray.w * 0.5 };
       var x = lerp(f.x0, to.x, k), y = lerp(f.y0, to.y, k) - Math.sin(k * Math.PI) * (f.to === "kidneys" ? 3 : 7);
-      var s = lerp(13, f.to === "hatch" || f.to === "pipes" ? 4 : 6, k);
+      var s = lerp(from, to.s, k);
       if (!shell.reduceMotion) A.motion(c, f.x0, f.y0, x, y, s * 0.7);
-      A.item(c, f.item, x, y, s, { noSticker: true, rot: (f.to === "hatch" ? k * 6 : f.to === "pipes" ? k * 3 : 0) });
+      A.item(c, f.item, x, y, s, { noSticker: true, from: from, rot: (f.to === "hatch" ? k * 6 : f.to === "pipes" ? k * 3 : 0) });
+    });
+  }
+
+  // The end of the day: the lights go off, and the only things still on are
+  // the board, when it speaks, and everybody's eyes
+  function lightsOut(c) {
+    c.save();
+    c.globalAlpha = 0.92;
+    c.fillStyle = T.ink;
+    c.fillRect(-2, -2, WW + 4, WH + 4);
+    c.restore();
+    if (G.speaker.say) board(c);
+    if (!G.awake) return;
+    DESKS.map(function (id) { return L[id].heads; }).concat([[L.heart]]).forEach(function (heads) {
+      heads.forEach(function (h, i) {
+        var gx = clamp((L.cx - h.x) / 30, -1, 1);
+        A.eyes(c, h.x, h.y, h.r, gx, -1, (anim * 0.9 + i * 0.2 + h.x) % 1.7 < 0.1);
+      });
     });
   }
 
@@ -1346,43 +1715,43 @@
     });
   }
 
-  function drawBubbles(c) {
-    var size = 3.8;
-    DESKS.forEach(function (id) {
-      var d = G.desks[id];
-      if (!d.say) return;
-      var lo = L[id];
-      var head = id === "kidneys" ? lo.heads[1] : lo.head;
-      // beside the head, towards the middle, clear of the sign above
-      var side = id === "pancreas" ? -1 : 1;
-      var bw = A.bubbleWidth(c, d.say, size);
-      var bx = head.x + side * (head.r + 2.6 + bw / 2);
-      // the Kidneys talk to their right, unless the Flush button is there (a
-      // touch screen): then the left twin says it, to the left
-      if (id === "kidneys" && flushBox() && bx + bw / 2 > flushBox().x - 1) {
-        head = lo.heads[0];
-        side = -1;
-        bx = head.x - (head.r + 2.6 + bw / 2);
-      }
-      // on a narrow screen a long line reaches the plate: then it goes up,
-      // clear of the food that's just been thrown back (it's needed next)
-      var by = head.y - 2, bh = d.say.length * size * 1.08 + size * 0.75;
-      var foodTop = L.plate.y - 3 - 8.5, foodL = L.plate.x - 8, foodR = L.plate.x + 8;
-      if (id !== "kidneys" && bx - bw / 2 < foodR && bx + bw / 2 > foodL && by + bh / 2 > foodTop) by = foodTop - bh / 2;
-      A.bubble(c, bx, by, d.say, size, head.x + side * head.r * 0.7, head.y, Math.min(1, d.sayT * 4), WW - 1.5, 1.5);
-    });
-    if (G.heart.say) {
-      var h = L.heart;
-      var hw = A.bubbleWidth(c, G.heart.say, size);
-      A.bubble(c, h.x + h.r + 3 + hw / 2, h.y - 3, G.heart.say, size, h.x + h.r * 0.7, h.y, Math.min(1, G.heart.t * 4), WW - 1.5, 1.5);
-    }
+  // Who's talking, in a bubble by them. It goes beside them or over them,
+  // wherever it covers least of what matters, the food first (L.clear), and
+  // stays put until they've finished.
+  function settleBubble(c) {
+    var b = G.bubble;
+    if (b && (!b.at || b.at.layout !== L)) b.at = placeBubble(c, b);
   }
-
-  // the Flush button, in world units, while it's on screen (touch only)
-  function flushBox() {
-    if (!padsOn() || !info().flush) return null;
-    var pad = root.querySelector('.kit-pad[data-key="flush"]');
-    return pad && pad.offsetParent ? boxOf(pad) : null;
+  function drawBubble(c) {
+    var b = G.bubble;
+    if (!b || G.dark) return;
+    A.bubble(c, b.at.x, b.at.y, b.lines, L.fs, b.at.tx, b.at.ty, clamp((b.secs - b.t) * 5, 0, 1), WW - 1.2, 1.2);
+  }
+  function placeBubble(c, b) {
+    var fs = L.fs, w = A.bubbleWidth(c, b.lines, fs), h = b.lines.length * fs * 1.08 + fs * 0.75, g = fs * 0.85, best = null;
+    var lo = b.who === "heart" ? null : L[b.who], sign = lo && lo.sign, up = noticeBox(), clear = up ? L.clear.concat(up) : L.clear;
+    (lo ? lo.heads : [L.heart]).forEach(function (hd) {
+      var r = hd.r, side = hd.y + r * 0.1, over = hd.y - r * 1.3 - g - h / 2;
+      [[hd.x + r * 1.1 + g + w / 2, side], [hd.x - r * 1.1 - g - w / 2, side], [hd.x + w * 0.34, over], [hd.x - w * 0.34, over], [hd.x, over],
+       [hd.x + r * 1.1 + g + w / 2, side - h * 0.7], [hd.x - r * 1.1 - g - w / 2, side - h * 0.7],
+       // over the sign, or on an upright screen under the desk
+       [hd.x, sign ? sign.y - sign.s * 1.5 - g * 0.5 - h / 2 : over],
+       [hd.x, L.tall && lo && b.who !== "kidneys" ? lo.deskY + lo.h + g + h / 2 : over]].forEach(function (p, i) {
+        var x = clamp(p[0], 1.2 + w / 2, WW - 1.2 - w / 2), y = clamp(p[1], L.top + h / 2, WH - 1 - h / 2);
+        // where it would be, and what that costs
+        var cost = i * 0.03 + Math.hypot(x - p[0], y - p[1]) * 0.06, box = { x: x - w / 2, y: y - h / 2, w: w, h: h };
+        clear.forEach(function (k) {
+          if (!hits(box, k)) return;
+          var ow = Math.min(box.x + w, k.x + k.w) - Math.max(box.x, k.x), oh = Math.min(box.y + h, k.y + k.h) - Math.max(box.y, k.y);
+          cost += k.cost * ow * oh / Math.min(w * h, k.w * k.h);
+        });
+        if (best && cost >= best.cost) return;
+        var above = i >= 2 && i <= 4 || i === 7, under = y > hd.y + r * 2;
+        best = { layout: L, cost: cost, box: box, x: x, y: y, tx: above || under ? hd.x : hd.x + (x > hd.x ? 1 : -1) * r * 0.8,
+                 ty: under ? lo.deskY + lo.h : above ? hd.y - r : hd.y + r * 0.35 };
+      });
+    });
+    return best;
   }
 
   // Right or wrong, said at once on the plate, where the eyes are: a green
@@ -1397,8 +1766,8 @@
 
   function drawMarks(c) {
     G.marks.forEach(function (m) {
-      var k = m.t / 0.5, s = 4.2 * (shell.reduceMotion ? 1 : 0.8 + Math.min(1, k * 4) * 0.2);
-      var x = m.x + (m.ok ? L.plate.r * 0.75 : 0), y = m.y - (m.ok ? 5 + (shell.reduceMotion ? 0 : k * 3) : 0);
+      var k = m.t / 0.5, s = L.food.s * 0.28 * (shell.reduceMotion ? 1 : 0.8 + Math.min(1, k * 4) * 0.2);
+      var x = m.x + (m.ok ? L.food.s * 0.6 : 0), y = m.y - (m.ok ? L.food.s * 0.34 + (shell.reduceMotion ? 0 : k * 3) : 0);
       c.save();
       c.globalAlpha *= 1 - Math.max(0, k - 0.6) / 0.4;
       A.ell(c, x, y, s, s);
@@ -1407,14 +1776,14 @@
       c.restore();
     });
     if (G.pill) {
-      var p = G.pill, fs = Math.max(3.4, px(13));
+      var p = G.pill, fs = L.fs2;
       A.font(c, fs);
       var word = p.text.toUpperCase();
-      var tw = A.textWidth(c, word, fs) + fs * 2.6, th = fs * 1.9;
-      var x = clamp(L.plate.x - tw / 2, 1, WW - tw - 1), y = L.plate.y + L.plate.r * 0.5 + 2;
-      // under the plate, unless the notice is over that: then just over the food
+      var tw = A.textWidth(c, word, fs) + fs * 2.6, th = pillH(L);
+      var x = clamp(L.plate.x - tw / 2, 1, WW - tw - 1), y = pillY(L);
+      // under the food, unless the notice is over that: then just above it
       var brief = root.querySelector(".kit-brief.is-on");
-      if (brief && brief.getBoundingClientRect().top - root.getBoundingClientRect().top < (y + th) * U) y = L.plate.y - 13 - th;
+      if (brief && hits({ x: x, y: y, w: tw, h: th }, boxOf(brief))) y = L.food.y - L.food.s * 0.66 - th;
       c.save();
       c.globalAlpha *= p.t > 1 ? 1 - (p.t - 1) / 0.3 : 1;
       A.rr(c, x, y, tw, th, th / 2);
@@ -1458,7 +1827,7 @@
 
   function drawTeaching(c) {
     if (G.phase !== "play" || shell.state() !== "playing") { if (shell.state() !== "paused") tag = null; return; }
-    var r = null, word = null, below = true, tuck = false;
+    var r = null, word = null, below = true, tuck = false, beside = false;
     if (tag) {
       var age = anim - tag.born;
       if (age > TAG_LEN || (age > 1.2 && G.ring)) tag = null;
@@ -1466,11 +1835,11 @@
         word = tag.word;
         if (tag.what === "pipes") {
           var g = L.gauge;
-          r = { x: g.x - g.w / 2 - 2, y: g.y - 2, w: g.w + 7, h: g.h + 4 };
-          // the word sits on the ring's top edge: any higher and it covers
-          // the Liver's sticker, the thing a player is matching against
+          r = { x: g.x - g.w / 2 - 2, y: g.y - 2, w: g.w + 7.4, h: g.h + 3.4 };
+          // the word sits on the ring's top edge: any higher and on a wide
+          // screen it covers the Liver's sticker, the thing you're matching
           below = false;
-          tuck = true;
+          tuck = !L.tall;
         } else if (hudEls && hudEls.meals) {
           r = boxOf(hudEls.meals);
           r.x -= 1; r.y -= 0.6; r.w += 2; r.h += 1.2;
@@ -1489,15 +1858,23 @@
         // gone: on a phone the Kidneys' word sits where the pill is
         r = null;
       } else {
-        var b = L[G.ring.what].hit;
-        r = { x: b.x, y: b.y + 1, w: b.w, h: b.h - 1 };
-        // the Kidneys are at the bottom, so their word goes over them
-        below = false;
+        var b = L[G.ring.what].box;
+        r = { x: b.x, y: b.y, w: b.w, h: b.h };
+        // the word goes where it covers nothing you're matching: under a desk
+        // on an upright screen, over it on a wide one. The Kidneys are under
+        // the plate, so theirs goes beside them, and a square screen that
+        // hasn't room for that gets the ring on its own
+        var low = G.ring.what === "kidneys";
+        below = L.tall && !low;
+        beside = !L.tall && low;
+        if (beside && WW - r.x - r.w < 40) word = "";
       }
     }
     if (!r) return;
     var lw = Math.max(0.5, px(3));
     c.save();
+    r.x = Math.max(0.6, r.x);
+    r.w = Math.min(r.w, WW - 0.6 - r.x);
     A.rr(c, r.x, r.y, r.w, r.h, 1.6);
     c.lineWidth = lw;
     c.strokeStyle = T.paper;
@@ -1505,13 +1882,18 @@
     c.lineDashOffset = shell.reduceMotion ? 0 : -anim * px(20);
     c.stroke();
     c.setLineDash([]);
-    var fs = Math.max(3.4, px(13));
+    if (!word) { c.restore(); return; }
+    var fs = L.fs2;
     A.font(c, fs);
     var text = word.toUpperCase();
     var tw = A.textWidth(c, text, fs) + fs * 1.2, th = fs + fs * 0.8;
     var bob = shell.reduceMotion ? 0 : Math.sin(anim * 6) * 0.4;
-    var tx = clamp(r.x + r.w / 2 - tw / 2, 1, WW - tw - 1);
-    var ty = below ? r.y + r.h + 1 + bob : tuck ? r.y - th * 0.55 + bob : r.y - th - 1 + bob;
+    var tx = beside ? r.x + r.w + 1 : clamp(r.x + r.w / 2 - tw / 2, 1, WW - tw - 1), up = noticeBox();
+    if (below && up && hits(up, { x: tx, y: r.y + r.h, w: tw, h: th + 2 })) below = false;
+    var ty = beside ? r.y + r.h * 0.3 : below ? r.y + r.h + 1 : tuck ? r.y - th * 0.55 : r.y - th - 1;
+    // somebody's talking there: the ring says enough until they've finished
+    if (G.bubble && G.bubble.at && hits(G.bubble.at.box, { x: tx, y: ty, w: tw, h: th })) { c.restore(); return; }
+    ty += bob;
     A.rr(c, tx, ty, tw, th, 1);
     A.fill(c, T.ink, lw * 0.8, T.paper);
     c.fillStyle = T.paper;
@@ -1529,29 +1911,62 @@
     var text;
     if (run.stage === 0) {
       // goal, move, cost: three short sentences
-      text = "Get through four meals to make it to bed. Match the sticker: " + (touch ? "tap" : "send the food to") +
+      text = "Four meals, then bed. Match the sticker: " + (touch ? "tap" : "send the food to") +
         " the desk wearing the same one. Mistakes fill the pipes, and full pipes sign you off.";
     } else if (run.stage === 1) {
-      text = "The Kidneys are back from their break. Match the sticker: salt goes to them" + (touch ? "." : " (down arrow).") +
-        " Meal deals come three at a time.";
+      text = "The Kidneys are back, and they take salt" + (touch ? "." : " (down arrow).") + " Meal deals come three at a time.";
     } else if (run.stage === 2) {
-      text = "New: Flush " + (touch ? "(the Flush button)" : "(Space or up arrow)") +
-        " sends anything down the hatch, then recharges. Drinks come with a free refill: they come back once.";
+      text = "New: " + (touch ? "tap Flush to get rid of" : "press Space to flush") +
+        " anything you can't file. Drinks come with a free refill: they come back once.";
     } else {
       text = "Half the stickers have come off. A doughnut is sugar. You know this. Big items have two stickers: sort them twice.";
     }
-    var card = { title: info().name + ", " + clockText(info().at), text: text, ms: N.flags.clip ? 3600 : run.stage === 0 ? 8000 : 6800 };
+    var card = { title: info().name + ", " + clockText(info().at), text: text, ms: N.flags.clip ? 3600 : run.stage === 0 ? 8000 : 5600 };
     shell.brief(card);
-    // it sits at the bottom, over the Kidneys once they're open and over the
-    // plate on a phone in the page: then it comes down as the first item
+    placeNotice();
+    if (N.flags.clip) return;
+    // where it's over the food or the desks it comes down as the first item
     // lands (Go is 2.35s after the countdown starts), so it's never in the way
-    if (!N.flags.clip && (run.stage > 0 || briefOverPlate())) { card.ms = 3200; shell.brief(card); }
+    var b = boxOf(root.querySelector(".kit-brief")), f = L.food;
+    var over = hits(b, { x: f.x - 4, y: f.y - f.s * 0.45, w: 8, h: f.s }) || DESKS.some(function (id) { return G.desks[id].open && hits(b, L[id].box); });
+    if (over) { card.ms = 3200; shell.brief(card); }
   }
-  function briefOverPlate() {
+  // Where the notice is while it's up, as something a bubble mustn't go behind
+  function noticeBox() {
     var brief = root.querySelector(".kit-brief");
-    if (!brief || !L) return false;
-    var r = brief.getBoundingClientRect(), base = root.getBoundingClientRect();
-    return r.height > 0 && r.top - base.top < (L.plate.y + L.plate.r) * U;
+    if (!brief || !brief.classList.contains("is-on")) return null;
+    var b = boxOf(brief);
+    b.cost = 14;
+    return b;
+  }
+  // The kit puts the notice at the bottom, which is where the desks are. If
+  // there's room for it at the top, under the countdown's stamps and over the
+  // chute, clear of the food and the desks, it goes there; the kit still says
+  // how big it is. Breakfast's stays at the bottom on a wide screen, over the
+  // Kidneys' empty chairs.
+  function placeNotice() {
+    var brief = root.querySelector(".kit-brief");
+    if (!brief || !L) return;
+    var half = "min(var(--kit-brief-w), 100% - 2rem) / 2";
+    brief.style.top = "";
+    brief.style.bottom = "";
+    brief.style.left = "";
+    if (L.tall || run && run.stage > 0) {
+      // under the countdown's stamp (its top and its type size are the kit's),
+      // which may stand on the notice's top edge but not on its words
+      var top = Math.max(Math.max(51, W * 0.07) + clamp(window.innerWidth * 0.03 + 17.6, 32, 57.6) * 1.5 + 4, (L.board.y + L.board.h) * U + 6);
+      brief.style.top = Math.round(top) + "px";
+      brief.style.bottom = "auto";
+      if (top + brief.offsetHeight <= (L.food.y - L.food.s * 0.42) * U) return;
+      brief.style.top = "";
+      brief.style.bottom = "";
+    }
+    // At the bottom (the kit lifts it over touch buttons, but there's only the
+    // one here, in the corner) it moves over just far enough to leave the
+    // pipes and the Heart in view, if there's room to
+    var button = info().flush && L.pads;
+    if (!L.tall && !(button && brief.offsetWidth > W - 2 * 84)) brief.style.bottom = "0.9rem";
+    brief.style.left = "clamp(50%, " + Math.round((L.heart.x + L.heart.r * 1.7) * U) + "px + " + half + ", 100% - 1rem - " + half + ")";
   }
 
   // ---------------------------------------------------------------------------
@@ -1589,8 +2004,123 @@
       S.tone(74, 1.2, { type: "sawtooth", slide: 44, vol: 0.09 });
       S.noise(0.9, { type: "lowpass", freq: 500, vol: 0.22 });
       S.stamp(0.25);
-    }
+    },
+    // a big switch by the door
+    lights: function () { S.noise(0.03, { freq: 3200, vol: 0.2 }); S.tone(120, 0.12, { type: "square", slide: 60, vol: 0.09 }); S.noise(0.02, { freq: 1800, vol: 0.12, delay: 0.09 }); }
   };
+
+  // Recorded voices: the Heart's lines, and most of the Pancreas's
+  // (RECORDED, above), in voice/ beside this file.
+  var VOICE_DIR = ((document.currentScript && document.currentScript.src) || "/games/thirty-days/thirty-days.js").replace(/thirty-days\.js(\?.*)?$/, "voice/");
+  S.cast(VOICE_DIR, RECORDED);
+
+  // Everyone else mumbles: a buzz through two filters, set for each vowel in
+  // the line in turn, with a bit of hiss for its s's and t's. The tune and
+  // the rhythm are the line's, the words are on the screen. The Kidneys are
+  // two people, a moment apart; the board does it through a drive-thru
+  // speaker. hz: how high; size: how small a throat; pace: seconds a syllable.
+  var VOX = {
+    board: { hz: 150, size: 1.04, pace: 0.088, vol: 0.46, speaker: true },
+    liver: { hz: 88, size: 0.88, pace: 0.11, vol: 0.92 },
+    kidneys: { hz: 158, size: 1.08, pace: 0.1, vol: 0.66, twin: { hz: 214, size: 1.2, late: 0.045 } },
+    pancreas: { hz: 205, size: 1.18, pace: 0.092, vol: 0.74 },
+    heart: { hz: 118, size: 0.92, pace: 0.112, vol: 0.9 }
+  };
+  var VOWELS = { a: [760, 1240], e: [540, 1820], i: [380, 2200], o: [520, 900], u: [370, 980], y: [350, 2100] };
+  var mumbling = null;
+
+  // The line in syllables: { v: the vowel, hiss: it starts with a hiss, gap: seconds after it }
+  function syllables(text) {
+    var out = [];
+    text.toLowerCase().split(/\s+/).forEach(function (word) {
+      var plain = word.replace(/[^a-z0-9]/g, "").replace(/[0-9]+p?/g, "o").replace(/([^aeiouy])e(s?)$/, function (all, c, end) { return /[aeiouy]/.test(word.slice(0, -2)) ? c + end : all; });
+      var bits = plain.match(/[^aeiouy]*[aeiouy]+/g) || ["e"];
+      bits.forEach(function (bit, i) {
+        var last = i === bits.length - 1;
+        out.push({ v: bit.match(/[aeiouy]/)[0], hiss: /^(s|t|c|k|f|p|x|z|h)/.test(bit) ? (/^(s|x|z|f)/.test(bit) ? 0.055 : 0.028) : 0,
+                   gap: !last ? 0 : /[.,]$/.test(word) ? 0.17 : 0.03 });
+      });
+    });
+    return out;
+  }
+
+  function hushMumble() {
+    var m = mumbling, ac = S.ctx();
+    mumbling = null;
+    if (!m || !ac) return;
+    try {
+      m.out.gain.cancelScheduledValues(ac.currentTime);
+      m.out.gain.setTargetAtTime(0, ac.currentTime, 0.015);
+      m.oscs.forEach(function (o) { o.stop(ac.currentTime + 0.1); });
+    } catch (e) {}
+  }
+
+  // One throat saying all of it, from start, into dest
+  function babble(ac, v, bits, start, dest) {
+    var o = ac.createOscillator(), env = ac.createGain(), t = start;
+    // two vowel filters and a bit of chest
+    var f1 = ac.createBiquadFilter(), f2 = ac.createBiquadFilter(), low = ac.createBiquadFilter();
+    f1.type = f2.type = "bandpass";
+    f1.Q.value = 5; f2.Q.value = 9;
+    low.type = "lowpass"; low.frequency.value = 420;
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(v.hz, ac.currentTime);
+    env.gain.setValueAtTime(0, ac.currentTime);
+    [[f1, 1], [f2, 0.55], [low, 0.16]].forEach(function (p) {
+      var g = ac.createGain();
+      g.gain.value = p[1];
+      o.connect(p[0]); p[0].connect(g); g.connect(env);
+    });
+    bits.forEach(function (b, i) {
+      var last = i === bits.length - 1, len = v.pace * (last ? 1.5 : 1), form = VOWELS[b.v];
+      if (b.hiss) S.noise(b.hiss, { type: "bandpass", freq: 3600 * v.size, q: 0.9, vol: 0.045 * (v.speaker ? 1.5 : 1), delay: t - ac.currentTime });
+      t += b.hiss * 0.7;
+      // up and down a bit as it goes, and down at the end
+      o.frequency.setTargetAtTime(v.hz * (1 + 0.11 * Math.sin(i * 1.7 + bits.length) - (last ? 0.12 : 0)), t, 0.02);
+      if (last) o.frequency.setTargetAtTime(v.hz * 0.78, t + len * 0.45, 0.06);
+      f1.frequency.setTargetAtTime(form[0] * v.size, t, 0.016);
+      f2.frequency.setTargetAtTime(form[1] * v.size, t, 0.016);
+      env.gain.setTargetAtTime(1, t, 0.012);
+      env.gain.setTargetAtTime(b.gap ? 0 : 0.35, t + len * 0.72, 0.016);
+      t += len + b.gap;
+    });
+    env.gain.setTargetAtTime(0, t - 0.02, 0.02);
+    env.connect(dest);
+    o.start(start - 0.02);
+    o.stop(t + 0.15);
+    return { osc: o, end: t };
+  }
+
+  // Say it, more or less. Returns how long it takes, 0 with the sound off.
+  function mumble(who, text) {
+    var ac = S.ctx();
+    if (!ac || ac.state !== "running" || S.isMuted() || N.flags.speed > 1) return 0;
+    hushMumble();
+    var v = VOX[who], bits = syllables(text), start = ac.currentTime + 0.03;
+    var out = ac.createGain(), into = out;
+    out.gain.value = v.vol;
+    out.connect(S.out());
+    if (v.speaker) {
+      // out of a drive-thru speaker: tinny, and a bit overdriven
+      var hp = ac.createBiquadFilter(), lp = ac.createBiquadFilter(), crush = ac.createWaveShaper(), curve = new Float32Array(257);
+      for (var i = 0; i < 257; i++) curve[i] = Math.tanh((i / 128 - 1) * 5) * 0.6;
+      crush.curve = curve;
+      hp.type = "highpass"; hp.frequency.value = 620;
+      lp.type = "lowpass"; lp.frequency.value = 2700;
+      hp.connect(crush); crush.connect(lp); lp.connect(out);
+      into = hp;
+    }
+    var said = [babble(ac, v, bits, start, into)];
+    if (v.twin) said.push(babble(ac, { hz: v.twin.hz, size: v.twin.size, pace: v.pace }, bits, start + v.twin.late, into));
+    var end = said[said.length - 1].end;
+    if (v.speaker) {
+      // and a click at each end
+      S.noise(0.04, { type: "bandpass", freq: 1700, q: 1.2, vol: 0.07 });
+      S.noise(0.05, { type: "bandpass", freq: 1500, q: 1.2, vol: 0.06, delay: end - ac.currentTime + 0.03 });
+    }
+    mumbling = { out: out, oscs: said.map(function (m) { return m.osc; }) };
+    return end - start + 0.05;
+  }
 
   // ---------------------------------------------------------------------------
   // Pointer: a click or a tap on a desk sends it the food; a swipe from the
@@ -1607,7 +2137,7 @@
   function inBox(p, b) { return p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h; }
   function targetAt(p) {
     if (!L) return null;
-    if (info().flush && Math.hypot(p.x - L.hatch.x, p.y - L.hatch.y) < L.hatch.r * 1.7) return "hatch";
+    if (info().flush && !L.pads && Math.hypot(p.x - L.hatch.x, p.y - L.hatch.y) < L.hatch.r * 1.7) return "hatch";
     for (var i = 0; i < DESKS.length; i++) if (inBox(p, L[DESKS[i]].hit)) return DESKS[i];
     return null;
   }
@@ -1618,6 +2148,7 @@
     else pointerMode = "mouse";
     if (e.pointerType !== "mouse") pointerMode = "touch";
     if (AUTOPILOT) return;
+    if (G.phase === "bed") { if (G.endT > 0.35) end(); return; }
     var p = local(e);
     var t = targetAt(p);
     if (t === "hatch") flush();
@@ -1652,15 +2183,13 @@
     ctx = (shell ? shell.canvas : root.querySelector("canvas")).getContext("2d");
     L = layout();
     bg = null;
-    // in-game stamps land on the speaker's board, over the chute: never over
-    // the plate or a desk, and (on a phone) clear of the clerks' bubbles
-    // beside their heads, where "A cola? Try next door" used to go under
-    // "Not my department"
-    if (shell) shell.placeCallouts({ top: (L.board.y - 0.5) * U });
-    // the notice sits in the middle at the bottom (kit.css), which on an
-    // upright iPad is across the Heart: there it moves over, just far enough
-    var brief = root.querySelector(".kit-brief"), half = "min(var(--kit-brief-w), 100% - 2rem) / 2";
-    if (brief) brief.style.left = "clamp(50%, " + Math.round(26 * U) + "px + " + half + ", 100% - 1rem - " + half + ")";
+    placeCallouts();
+    if (run) placeNotice();
+  }
+  // In-game stamps land on the board, over the chute: never over the plate or
+  // a desk. The board goes blank under one, so the two are never read at once.
+  function placeCallouts() {
+    if (shell) shell.placeCallouts({ top: (L.board.y + L.board.h / 2) * U - 17 });
   }
 
   // ---------------------------------------------------------------------------
@@ -1680,6 +2209,7 @@
     },
     againLabel: "Another day",
     daily: true,
+    fullOnTouch: true,
     smallCallouts: true,
     keys: {
       up: ["ArrowUp", "KeyW"],
@@ -1712,6 +2242,8 @@
       state: function () { return shell.state(); },
       send: send,
       flush: flush,
+      // a line out loud, recorded or mumbled, for checking the sound
+      hear: function (who, text) { return aloud(who, text, MUST); },
       // where a desk is on the page, for tests that click and tap
       desk: function (id) {
         var r = root.getBoundingClientRect(), b = L[id].hit;
