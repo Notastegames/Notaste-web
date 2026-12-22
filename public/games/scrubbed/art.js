@@ -1060,15 +1060,15 @@
   }
 
   // A bobbing arrow pointing down with a word over it (DESIGN.md, section 10),
-  // in CSS pixels
-  function arrow(c, x, y, word, size) {
-    var k = size || 1;
+  // in CSS pixels; or pointing up, with the word under it
+  function arrow(c, x, y, word, size, up) {
+    var k = size || 1, d = up ? -k : k;
     c.save();
     c.translate(x, y);
     c.lineJoin = "round";
     c.beginPath();
-    c.moveTo(-5 * k, -22 * k); c.lineTo(5 * k, -22 * k); c.lineTo(5 * k, -10 * k); c.lineTo(12 * k, -10 * k);
-    c.lineTo(0, 3 * k); c.lineTo(-12 * k, -10 * k); c.lineTo(-5 * k, -10 * k);
+    c.moveTo(-5 * k, -22 * d); c.lineTo(5 * k, -22 * d); c.lineTo(5 * k, -10 * d); c.lineTo(12 * k, -10 * d);
+    c.lineTo(0, 3 * d); c.lineTo(-12 * k, -10 * d); c.lineTo(-5 * k, -10 * d);
     c.closePath();
     c.fillStyle = T.paper; c.fill();
     c.lineWidth = 2.4; c.strokeStyle = T.ink; c.stroke();
@@ -1077,9 +1077,10 @@
     c.textAlign = "center";
     c.textBaseline = "alphabetic";
     c.lineWidth = 4; c.strokeStyle = T.ink;
-    c.strokeText(word.toUpperCase(), 0, -27 * k);
+    var ty = up ? 27 * k + fs * 0.75 : -27 * k;
+    c.strokeText(word.toUpperCase(), 0, ty);
     c.fillStyle = T.paper;
-    c.fillText(word.toUpperCase(), 0, -27 * k);
+    c.fillText(word.toUpperCase(), 0, ty);
     c.restore();
   }
 

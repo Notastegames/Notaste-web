@@ -1,13 +1,27 @@
 /*
-  Scrubbed: the four things this game does differently on the page. The
-  Thrust button is the one you hold all round, so it's bigger than the lean
-  buttons; the fuel meter says when it's running low, with a pulse; a tall
-  phone keeps the joke and the numbers between stages; and the title's pool
-  of shade sits lower, because the cover's fire is under the words.
-  Everything else is the kit's (games/kit/kit.css).
+  Scrubbed: what this game does differently on the page. The Thrust button is
+  the one you hold all round, so it's bigger than the lean buttons, and it
+  pulses until it's first used; the notice keeps clear of it; the fuel meter
+  says when it's running low, with a pulse; a tall phone keeps the joke and
+  the numbers between stages; and the title's pool of shade sits lower,
+  because the cover's fire is under the words, with another over the cover's
+  speech bubble. Everything else is the kit's (games/kit/kit.css).
 */
 body[data-game="scrubbed"] .kit-pad[data-key="up"] { width: 5.25rem; height: 5.25rem; }
 body[data-game="scrubbed"] .kit-pad[data-key="up"] .kit-pad-face { font-size: 1.05rem; }
+body[data-game="scrubbed"] .kit-pad.is-teach:not(.is-down) .kit-pad-face { border-color: var(--paper); border-width: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  body[data-game="scrubbed"] .kit-pad.is-teach:not(.is-down) .kit-pad-face { animation: scrubbed-teach 0.55s ease-in-out infinite alternate; }
+}
+@keyframes scrubbed-teach { from { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.55); } to { box-shadow: 0 0 0 8px rgba(255, 255, 255, 0.3); } }
+
+/* The notice: above the bigger button on a phone, and down between the
+   buttons where there's the width for it, so the rocket gets the height */
+body[data-game="scrubbed"] #game-root.kit-touching:has(.kit-pad) .kit-brief { bottom: 6.4rem; }
+@container kit (min-width: 640px) {
+  body[data-game="scrubbed"] #game-root.kit-touching:has(.kit-pad) .kit-brief { bottom: 0.9rem; width: min(25rem, calc(100% - 20rem)); }
+}
+
 body[data-game="scrubbed"] .scrubbed-fuel .kit-meter-bar { width: 5.5rem; }
 body[data-game="scrubbed"] .scrubbed-fuel.is-low .kit-meter-label { color: var(--paper); }
 @media (prefers-reduced-motion: no-preference) {
@@ -20,14 +34,27 @@ body[data-game="scrubbed"] .scrubbed-fuel.is-low .kit-meter-label { color: var(-
   body[data-game="scrubbed"] .kit-callouts { inset: 15.5rem 0 auto; }
 }
 
-/* Between stages, a tall phone (the round goes full-window) has room for
-   the joke and the numbers, which the kit leaves out on narrow screens */
+/* Between stages, "Stage 2 complete." stays on one line, and a tall phone
+   (the round goes full-window) has room for the joke and the numbers, which
+   the kit leaves out on narrow screens */
+body[data-game="scrubbed"] .kit-inter .kit-heading { max-width: none; }
 @container kit (max-width: 440px) and (min-height: 600px) {
   body[data-game="scrubbed"] .kit-inter .kit-line { display: block; }
   body[data-game="scrubbed"] .kit-inter .kit-stats { display: flex; }
 }
 
-/* The cover's barge and fire sit under the title's words: a deeper, lower pool of shade */
+/* The cover's barge and fire sit under the title's words: a deeper, lower
+   pool of shade, and one over the cover's bubble, whose words would show
+   between the title and the button */
 body[data-game="scrubbed"] .kit-title {
-  background: radial-gradient(ellipse 72% 58% at 50% 62%, rgba(0, 0, 0, 0.86), rgba(0, 0, 0, 0.45) 72%, rgba(0, 0, 0, 0.18));
+  background:
+    radial-gradient(ellipse 19% 16% at 41% 32%, rgba(0, 0, 0, 0.95) 72%, rgba(0, 0, 0, 0)),
+    radial-gradient(ellipse 72% 58% at 50% 62%, rgba(0, 0, 0, 0.86), rgba(0, 0, 0, 0.45) 72%, rgba(0, 0, 0, 0.18));
+}
+@container kit (max-width: 440px) {
+  body[data-game="scrubbed"] .kit-title {
+    background:
+      radial-gradient(ellipse 25% 16% at 37% 32%, rgba(0, 0, 0, 0.95) 72%, rgba(0, 0, 0, 0)),
+      radial-gradient(ellipse 72% 58% at 50% 62%, rgba(0, 0, 0, 0.86), rgba(0, 0, 0, 0.45) 72%, rgba(0, 0, 0, 0.18));
+  }
 }
