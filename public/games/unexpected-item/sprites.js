@@ -968,7 +968,7 @@
   // headset, and a bun with a pencil through it (from behind, the bun is how
   // you know it's her). She walks slowly and never looks at what she approves.
   // o: { phase, walking, reach 0..1 (the card arm out to the right), look,
-  //      shut, shout, mug, xmas, face (1 right, -1 left), badge (her name on it) }
+  //      shut, shout (her mouth's open), talking, mug, xmas, face (1 right, -1 left), badge (her name on it) }
   function bev(c, x, y, o) {
     var R = 8.2;
     var bob = o.walking ? Math.abs(Math.sin(o.phase)) * 0.9 : 0;
@@ -1056,7 +1056,7 @@
     ink(c, 0.6);
     c.stroke();
     solid(c, ell(side * 2.4, hy + 5.6, 0.8, 0.7), T.accent, 0.35);
-    face(c, 0, hy + 0.6, R, { look: o.look, shut: o.shut, shout: o.shout, lids: !o.shout, brows: 0.8 });
+    face(c, 0, hy + 0.6, R, { look: o.look, shut: o.shut, shout: o.shout, lids: !o.talking, brows: 0.8 });
     if (o.xmas) hat(c, 0, hy - R * 0.58, R, "santa");
     c.restore();
   }
