@@ -11,7 +11,12 @@
 // frown and a second chin. Each wears one thing that tells them apart: the
 // Liver an eyeshade, the Pancreas a pair of glasses on a chain and a dotted
 // cardigan, the Kidneys (twins) matching bowl cuts and bow ties, the Heart a
-// flat cap, a moustache and a plunger.
+// flat cap, a moustache and a plunger. The Liver's intern has the Liver's
+// eyeshade, a size too big.
+//
+// The office is black, so anything in ink needs an edge to be seen against
+// it: food is drawn once at each size it's needed, with a paper edge round
+// its whole outline like a cut-out sticker, and kept (food(), below).
 (function () {
   "use strict";
 
@@ -21,10 +26,12 @@
   var GAP = 0.3;         // the space between words, in ems (see text())
   var dotTile = null, lightTile = null;
   var OUT = 0.72;        // the standard outline, in world units
+  var MIN = 0;           // the smallest text allowed (12 CSS pixels), in world units
 
-  function init(tokens, scale) {
+  function init(tokens, scale, minText) {
     T = tokens;
-    if (Math.abs(scale - S) > 0.001) { dotTile = null; lightTile = null; }
+    MIN = minText || 0;
+    if (Math.abs(scale - S) > 0.001) { dotTile = null; lightTile = null; kept = {}; }
     S = scale;
   }
 
@@ -249,6 +256,24 @@
     fill(c, T.accent, OUT * 0.5, T.ink);
   }
 
+  // The print on a packet: words when they'd be big enough to read, or a
+  // couple of lines standing in for them when they wouldn't
+  function print(c, str, x, y, size, colour) {
+    font(c, size);
+    if (size >= MIN) {
+      c.fillStyle = colour;
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      text(c, str, x, y, size);
+      return;
+    }
+    var w = textWidth(c, str, size);
+    c.beginPath();
+    c.moveTo(x - w * 0.45, y - size * 0.2); c.lineTo(x + w * 0.45, y - size * 0.2);
+    c.moveTo(x - w * 0.3, y + size * 0.3); c.lineTo(x + w * 0.3, y + size * 0.3);
+    stroke(c, size * 0.24, colour);
+  }
+
   var FOOD = {
     burger: function (c, x, y, s) {
       var w = s * 1.05;
@@ -408,11 +433,7 @@
       rr(c, x - s * 0.42, y - s * 0.32, s * 0.84, s * 0.2, s * 0.08);
       fill(c, T.paper, OUT * 0.8);
       c.save(); c.clip(); rr(c, x - s * 0.42, y - s * 0.32, s * 0.84, s * 0.2, s * 0.08); dots(c, true); c.restore();
-      font(c, s * 0.26);
-      c.fillStyle = T.paper;
-      c.textAlign = "center";
-      c.textBaseline = "middle";
-      text(c, "HOT", x, y + s * 0.07, s * 0.26);
+      print(c, "HOT", x, y + s * 0.07, s * 0.26, T.paper);
     },
     sundae: function (c, x, y, s) {
       c.beginPath();
@@ -472,11 +493,7 @@
       fill(c, T.accent, OUT * 0.7);
       ell(c, x, y + s * 0.03, s * 0.2, s * 0.2);
       c.save(); c.clip(); c.translate(s * 0.08, s * 0.08); dots(c); c.restore();
-      font(c, s * 0.18);
-      c.fillStyle = T.ink;
-      c.textAlign = "center";
-      c.textBaseline = "middle";
-      text(c, "CRISPS", x, y - s * 0.28, s * 0.18);
+      print(c, "CRISPS", x, y - s * 0.28, s * 0.18, T.ink);
     },
     pretzel: function (c, x, y, s) {
       c.beginPath();
@@ -508,11 +525,7 @@
       c.beginPath();
       for (var i = 0; i <= 8; i++) c.lineTo(-s * 0.36 + i * s * 0.09, -s * 0.24 + (i % 2 ? s * 0.04 : 0));
       stroke(c, s * 0.03);
-      font(c, s * 0.24);
-      c.fillStyle = T.ink;
-      c.textAlign = "center";
-      c.textBaseline = "middle";
-      text(c, "SALT", 0, s * 0.04, s * 0.24);
+      print(c, "SALT", 0, s * 0.04, s * 0.24, T.ink);
       c.restore();
     },
     loaded: function (c, x, y, s) {
@@ -578,27 +591,62 @@
     }
   };
 
+  // A food's drawing at size s, with a paper edge round its whole outline so
+  // the ink in it (a patty, a straw's edge) shows on the black office as well
+  // as on the plate. Drawn once for each size and kept.
+  var kept = {};
+  function sprite(name, s) {
+    var key = name + ":" + Math.round(s * S);
+    if (kept[key]) return kept[key];
+    var half = s * 0.9 + 1, n = Math.max(4, Math.ceil(half * 2 * S));
+    function sheet() {
+      var cv = document.createElement("canvas");
+      cv.width = cv.height = n;
+      return cv;
+    }
+    var plain = sheet(), p = plain.getContext("2d");
+    p.setTransform(S, 0, 0, S, n / 2, n / 2);
+    (FOOD[name] || FOOD.burger)(p, 0, 0, s);
+    // its silhouette, in paper
+    var shape = sheet(), q = shape.getContext("2d");
+    q.drawImage(plain, 0, 0);
+    q.globalCompositeOperation = "source-in";
+    q.fillStyle = T.paper;
+    q.fillRect(0, 0, n, n);
+    // the silhouette nudged all the way round, then the food on top
+    var out = sheet(), o = out.getContext("2d"), e = Math.max(1, clampEdge(s) * S);
+    for (var i = 0; i < 16; i++) o.drawImage(shape, Math.cos(i / 16 * TAU) * e, Math.sin(i / 16 * TAU) * e);
+    o.drawImage(plain, 0, 0);
+    kept[key] = { canvas: out, half: n / S / 2 };
+    return kept[key];
+  }
+  function clampEdge(s) { return Math.max(0.28, Math.min(0.62, s * 0.04)); }
+  // Draw it. from: the size to take the drawing at, for something that
+  // changes size as it goes (so it isn't drawn again every frame)
+  function food(c, name, x, y, s, from) {
+    var pic = sprite(name, from || s), h = pic.half * s / (from || s);
+    c.drawImage(pic.canvas, x - h, y - h, h * 2, h * 2);
+  }
+
   // An item: its food, then its sticker(s) on the lower right.
-  // opts: { stickers: [kind...], hidden: true (stickers off), alpha, rot, squash }
+  // opts: { sticker: its height, side: how far right it goes (0.3 of the
+  //         food), iconSticker: the same with no word on it, noSticker,
+  //         showBare, rot, squash, from (see food()) }
   function item(c, it, x, y, s, opts) {
     opts = opts || {};
     c.save();
-    if (opts.alpha != null) c.globalAlpha *= opts.alpha;
     c.translate(x, y);
     if (opts.rot) c.rotate(opts.rot);
     if (opts.squash) c.scale(1 + opts.squash, 1 - opts.squash);
-    (FOOD[it.food] || FOOD.burger)(c, 0, 0, s);
+    food(c, it.food, 0, 0, s, opts.from);
     c.restore();
     if (opts.noSticker) return;
     var kinds = it.kinds.slice(it.step || 0);
     if (it.bare && !opts.showBare) return;
-    var ss = opts.iconSticker || Math.max(opts.minSticker || 0, s * 0.3);
+    var ss = opts.iconSticker || opts.sticker || s * 0.3;
     kinds.forEach(function (k, i) {
-      c.save();
-      if (opts.alpha != null) c.globalAlpha *= opts.alpha;
       if (opts.iconSticker) sticker(c, k, x + s * 0.34 + i * ss * 1.1, y + s * 0.3, ss, -0.12 + i * 0.1, null, true);
-      else sticker(c, k, x + s * 0.3 - i * s * 0.12, y + s * 0.42 + i * ss * 1.05, ss, -0.12 + i * 0.1);
-      c.restore();
+      else sticker(c, k, x + s * (opts.side || 0.3) - i * s * 0.12, y + s * 0.42 + i * ss * 1.05, ss, -0.12 + i * 0.1);
     });
   }
 
@@ -606,10 +654,19 @@
   // The clerks
   // ---------------------------------------------------------------------------
   // look: { id, shirt, dots, hat, glasses, chain, tie, bow, tache, cardigan }
-  // f: { mood, gx, gy, talk, stamp (0..1, the stamping arm), sweat, blink }
+  // f: { mood, gx, gy, talk, sweat, blink, desk }
+  // desk: { x0, x1, y, floor }, the one they're sitting at: below its top (y)
+  // they only show between its ends, and not under its front (floor)
   function clerk(c, x, y, r, look, f) {
     f = f || {};
     var shirt = T[look.shirt] || look.shirt;
+    c.save();
+    if (f.desk) {
+      c.beginPath();
+      c.rect(x - r * 3, y - r * 3, r * 6, f.desk.y - y + r * 3);
+      c.rect(f.desk.x0, f.desk.y - 0.1, f.desk.x1 - f.desk.x0, f.desk.floor - f.desk.y);
+      c.clip();
+    }
     // the body: round, mostly behind the desk
     ell(c, x, y + r * 1.75, r * 1.55, r * 1.15);
     fill(c, shirt);
@@ -658,32 +715,74 @@
     crescent(c, 0, 0, r, r, 0.09);
     ell(c, 0, 0, r, r);
     stroke(c, OUT);
-    hat(c, r, look);
-    face(c, r, look, f);
+    if (look.hat === "slipped") { face(c, r, look, f); hat(c, r, look); }
+    else { hat(c, r, look); face(c, r, look, f); }
+    c.restore();
     c.restore();
   }
 
+  // The Liver's eyeshade: a mint strap round the brow and a stiff bill out
+  // over the eyes, dotted along its front edge. The brows go on top of it.
+  // drop: how far it has slipped down (the intern's)
+  function eyeshade(c, r, drop) {
+    c.save();
+    c.translate(0, r * drop);
+    // the strap, going round behind
+    c.beginPath();
+    c.moveTo(-r * 1.02, -r * 0.3);
+    c.quadraticCurveTo(-r * 0.98, -r * 0.52, -r * 0.86, -r * 0.66);
+    c.quadraticCurveTo(0, -r * 1.06, r * 0.86, -r * 0.66);
+    c.quadraticCurveTo(r * 0.98, -r * 0.52, r * 1.02, -r * 0.3);
+    c.quadraticCurveTo(0, -r * 0.9, -r * 1.02, -r * 0.3);
+    c.closePath();
+    fill(c, T.accent, OUT * 0.8);
+    // the bill
+    function bill() {
+      c.beginPath();
+      c.moveTo(-r * 0.98, -r * 0.46);
+      c.quadraticCurveTo(0, -r * 0.98, r * 0.98, -r * 0.46);
+      c.quadraticCurveTo(r * 0.72, -r * 0.24, 0, -r * 0.24);
+      c.quadraticCurveTo(-r * 0.72, -r * 0.24, -r * 0.98, -r * 0.46);
+      c.closePath();
+    }
+    bill();
+    fill(c, T.accent);
+    c.save();
+    c.clip();
+    c.beginPath();
+    c.moveTo(-r * 1.1, 0);
+    c.lineTo(-r * 1.1, -r * 0.5);
+    c.quadraticCurveTo(0, -r * 0.42, r * 1.1, -r * 0.5);
+    c.lineTo(r * 1.1, 0);
+    c.closePath();
+    dots(c, true);
+    c.restore();
+    bill();
+    stroke(c, OUT * 0.8);
+    c.restore();
+  }
   function hat(c, r, look) {
     switch (look.hat) {
       case "visor": {
-        // an eyeshade: a mint band and a brim out over the eyes
+        // a few hairs left on top, then the eyeshade
         c.beginPath();
-        c.arc(0, 0, r * 1.02, Math.PI + 0.55, -0.55);
-        c.lineTo(Math.cos(-0.55) * r * 0.86, Math.sin(-0.55) * r * 0.86);
-        c.arc(0, 0, r * 0.86, -0.55, Math.PI + 0.55, true);
-        c.closePath();
-        fill(c, T.accent, OUT * 0.8);
+        c.moveTo(-r * 0.2, -r * 0.94); c.lineTo(-r * 0.27, -r * 1.2);
+        c.moveTo(0, -r * 0.96); c.lineTo(r * 0.02, -r * 1.25);
+        c.moveTo(r * 0.2, -r * 0.94); c.lineTo(r * 0.29, -r * 1.17);
+        stroke(c, OUT * 1.5, T.paper);
+        eyeshade(c, r, 0);
+        break;
+      }
+      case "slipped": {
+        // the intern's: the same one, a size too big, down over the eyes
         c.beginPath();
-        c.moveTo(-r * 0.9, -r * 0.5);
-        c.quadraticCurveTo(0, -r * 0.18, r * 0.9, -r * 0.5);
-        c.quadraticCurveTo(0, -r * 0.02, -r * 0.9, -r * 0.5);
-        fill(c, T.accent, OUT * 0.8);
-        // a few hairs poking through the top
-        c.beginPath();
-        c.moveTo(-r * 0.2, -r * 0.98); c.lineTo(-r * 0.28, -r * 1.25);
-        c.moveTo(0, -r); c.lineTo(r * 0.02, -r * 1.3);
-        c.moveTo(r * 0.2, -r * 0.98); c.lineTo(r * 0.3, -r * 1.22);
-        stroke(c, OUT * 0.8);
+        c.moveTo(-r * 0.1, -r * 0.94); c.quadraticCurveTo(-r * 0.3, -r * 1.3, -r * 0.05, -r * 1.42);
+        c.moveTo(r * 0.12, -r * 0.94); c.quadraticCurveTo(r * 0.1, -r * 1.2, r * 0.34, -r * 1.3);
+        stroke(c, OUT * 1.5, T.paper);
+        c.save();
+        c.scale(1.12, 1.12);
+        eyeshade(c, r, 0.42);
+        c.restore();
         break;
       }
       case "bob": {
@@ -704,17 +803,23 @@
         break;
       }
       case "bowl": {
-        // matching bowl cuts, straight across
+        // matching bowl cuts, straight across and down over the ears, with a
+        // paper edge and combed: ink hair in an ink room is no hair at all
         c.beginPath();
-        c.arc(0, 0, r * 1.06, Math.PI * 0.97, Math.PI * 2.03);
-        c.lineTo(r * 1.0, -r * 0.42);
-        c.lineTo(-r * 1.0, -r * 0.42);
+        c.arc(0, 0, r * 1.1, Math.PI * 0.99, Math.PI * 2.01);
+        c.lineTo(r * 0.98, r * 0.02);
+        c.lineTo(r * 0.92, -r * 0.4);
+        c.lineTo(-r * 0.92, -r * 0.4);
+        c.lineTo(-r * 0.98, r * 0.02);
         c.closePath();
-        fill(c, T.ink, OUT * 0.6, T.ink);
+        stroke(c, OUT * 1.6, T.paper);
+        fill(c, T.ink);
         c.beginPath();
-        c.moveTo(-r * 0.6, -r * 0.42); c.lineTo(-r * 0.6, -r * 0.62);
-        c.moveTo(r * 0.1, -r * 0.42); c.lineTo(r * 0.1, -r * 0.66);
-        stroke(c, OUT * 0.5, T.paper);
+        [-0.72, -0.44, -0.16, 0.14, 0.42, 0.7].forEach(function (a) {
+          c.moveTo(r * a, -r * 0.5);
+          c.quadraticCurveTo(r * a * 0.92, -r * 0.8, r * (0.06 + a * 0.35), -r * 0.98);
+        });
+        stroke(c, OUT * 0.42, T.paper);
         break;
       }
       case "flatcap": {
@@ -747,8 +852,8 @@
     var HY = 0;
     [-1, 1].forEach(function (side) {
       var ex = side * 5, ey = HY + 0.6;
-      if (mood === "busy" || f.blink) {
-        // eyes down at the paperwork
+      if (mood === "busy" || mood === "asleep" || f.blink) {
+        // eyes down at the paperwork, or shut
         c.beginPath();
         c.moveTo(ex - 3, ey + 0.6);
         c.quadraticCurveTo(ex, ey + 2.4, ex + 3, ey + 0.6);
@@ -776,7 +881,10 @@
     }
     // eyebrows: down at the middle, furious at all times
     c.beginPath();
-    if (mood === "sad" || mood === "sweat") {
+    if (mood === "asleep") {
+      c.moveTo(-1.8, -5.4); c.lineTo(-8.4, -5.8);
+      c.moveTo(1.8, -5.4); c.lineTo(8.4, -5.8);
+    } else if (mood === "sad" || mood === "sweat") {
       c.moveTo(-1.6, -7.4); c.lineTo(-8.4, -4.6);
       c.moveTo(1.6, -7.4); c.lineTo(8.4, -4.6);
     } else {
@@ -837,6 +945,24 @@
     c.restore();
   }
 
+  // Just the eyes, for when the lights are off
+  function eyes(c, x, y, r, gx, gy, blink) {
+    var k = r / 13.5;
+    [-1, 1].forEach(function (side) {
+      var ex = x + side * 5 * k, ey = y + 0.6 * k;
+      if (blink) {
+        c.beginPath();
+        c.moveTo(ex - 3 * k, ey); c.lineTo(ex + 3 * k, ey);
+        stroke(c, 1.2 * k, T.paper);
+        return;
+      }
+      ell(c, ex, ey, 3.4 * k, 4.6 * k);
+      fill(c, T.paper);
+      ell(c, ex + gx * 1.5 * k, ey + gy * 2 * k, 1.3 * k, 1.4 * k);
+      fill(c, T.ink);
+    });
+  }
+
   // A mitten hand at x, y (radius r), with an outline
   function mitten(c, x, y, r) {
     ell(c, x, y, r, r * 0.86);
@@ -873,31 +999,60 @@
     fill(c, T.paper, OUT);
   }
 
-  // A hanging sign: the department's name, and how to send things there
-  function sign(c, x, y, name, key, size, lit, shut) {
+  // A hanging sign: the department's name, and beside it the key that sends
+  // things there on a key cap ("left", "right" and "down" are arrows, anything
+  // else is the word on the key). note: a second line, on a closed desk's.
+  function sign(c, x, y, name, key, size, lit, note) {
+    var word = name.toUpperCase(), ink = note ? T.paper : T.ink, ground = note ? T.ink : lit ? T.accent : T.paper;
+    var ks = Math.max(size * 0.66, MIN), ns = Math.max(size * 0.62, MIN);
     font(c, size);
-    var ks = Math.max(size * 0.62, 3.8);
-    font(c, ks);
-    var kw = key ? textWidth(c, key.toUpperCase(), ks) : 0;
-    font(c, size);
-    var w = Math.max(textWidth(c, name.toUpperCase(), size), kw) + size * 1.4;
-    var h = size * 1.45 + (key ? ks * 1.05 : 0);
+    var nw = textWidth(c, word, size), capW = 0, noteW = 0;
+    var arrow = { left: Math.PI, right: 0, down: Math.PI / 2 }[key];
+    if (key) {
+      font(c, ks);
+      capW = arrow == null ? textWidth(c, key.toUpperCase(), ks) + ks * 0.9 : size * 1.14;
+    }
+    if (note) { font(c, ns); noteW = textWidth(c, note.toUpperCase(), ns); }
+    var row = nw + (key ? size * 0.5 + capW : 0);
+    var w = Math.max(row, noteW) + size * 1.2, h = size * 1.55 + (note ? ns * 1.15 : 0);
     // the two strings it hangs from
     c.beginPath();
     c.moveTo(x - w * 0.3, y - h / 2); c.lineTo(x - w * 0.22, y - h / 2 - size * 0.9);
     c.moveTo(x + w * 0.3, y - h / 2); c.lineTo(x + w * 0.22, y - h / 2 - size * 0.9);
     stroke(c, size * 0.1, T.paper);
     rr(c, x - w / 2, y - h / 2, w, h, size * 0.2);
-    fill(c, shut ? T.ink : lit ? T.accent : T.paper, size * 0.14, shut ? T.paper : T.ink);
-    c.fillStyle = shut ? T.paper : T.ink;
-    c.textAlign = "center";
+    fill(c, ground, size * 0.14, note ? T.paper : T.ink);
+    var ty = y - (note ? ns * 0.55 : 0), left = x - row / 2;
+    c.fillStyle = ink;
+    c.textAlign = "left";
     c.textBaseline = "middle";
     font(c, size);
-    text(c, name.toUpperCase(), x, y - (key ? ks * 0.52 : 0) + size * 0.05, size);
+    text(c, word, left, ty + size * 0.05, size);
     if (key) {
-      font(c, ks);
-      c.fillStyle = shut ? T.paper : T.ink;
-      text(c, key.toUpperCase(), x, y + size * 0.5, ks);
+      var kx = left + nw + size * 0.5, kh = size * 1.06;
+      rr(c, kx, ty - kh / 2, capW, kh, size * 0.2);
+      fill(c, ink);
+      if (arrow != null) {
+        c.save();
+        c.translate(kx + capW / 2, ty);
+        c.rotate(arrow);
+        c.beginPath();
+        c.moveTo(-size * 0.3, 0); c.lineTo(size * 0.26, 0);
+        c.moveTo(size * 0.02, -size * 0.25); c.lineTo(size * 0.28, 0); c.lineTo(size * 0.02, size * 0.25);
+        stroke(c, size * 0.15, ground);
+        c.restore();
+      } else {
+        c.fillStyle = ground;
+        c.textAlign = "center";
+        font(c, ks);
+        text(c, key.toUpperCase(), kx + capW / 2, ty + ks * 0.05, ks);
+      }
+    }
+    if (note) {
+      c.fillStyle = ink;
+      c.textAlign = "center";
+      font(c, ns);
+      text(c, note.toUpperCase(), x, y + size * 0.52, ns);
     }
     return { x: x - w / 2, y: y - h / 2, w: w, h: h };
   }
@@ -910,7 +1065,7 @@
     for (var i = 0; i < n; i++) {
       var it = items[i];
       var sx = x + ((i * 37) % 7 - 3) * w * 0.02;
-      (FOOD[it.food] || FOOD.burger)(c, sx, y - h * 0.4 - i * w * 0.13, w * 0.5);
+      food(c, it.food, sx, y - h * 0.4 - i * w * 0.13, w * 0.5);
     }
     c.beginPath();
     c.moveTo(x - w / 2, y - h);
@@ -969,12 +1124,13 @@
     fill(c, T.paper, OUT);
   }
 
-  // The intake at the top: a drive-thru board over the chute. When the
-  // speaker's talking, its words run along the board in mint; otherwise it
-  // says what it is. t: a clock for the scrolling. open: the flap, 0..1.
-  // still: reduced motion, so a long line shows a few words at a time
-  // instead of scrolling
-  function board(c, x, y, w, h, msg, t, open, still) {
+  // The intake at the top: a drive-thru board over the chute. When it's
+  // talking its words are on it in mint; otherwise it says what it is. One
+  // too long for the board starts at its first word, waits to be read, and
+  // then runs along to its last. msg: the words, null for its name, "" for
+  // blank. age: how long they've been up. open: the flap, 0..1.
+  // still: reduced motion, so a long line comes a few words at a time instead
+  function board(c, x, y, w, h, msg, age, open, still) {
     // the flap the food drops through, under the board
     rr(c, x - w * 0.22, y + h - 0.6 + open * 1.4, w * 0.44, 2.2, 0.6);
     fill(c, T.ink, OUT * 0.6, T.paper);
@@ -986,30 +1142,28 @@
     c.save();
     rr(c, sx, sy, sw, sh, h * 0.1);
     c.clip();
-    var size = sh * 0.7;
+    var size = sh * 0.7, room = sw - size * 0.7, ty = sy + sh / 2 + size * 0.06;
     font(c, size);
     c.textBaseline = "middle";
-    var str = (msg || "Intake").toUpperCase();
+    var str = (msg == null ? "Intake" : msg).toUpperCase();
     var tw = textWidth(c, str, size);
     c.fillStyle = msg ? T.accent : T.paper;
     c.textAlign = "left";
-    if (tw <= sw - size * 0.6) {
-      text(c, str, x - tw / 2, sy + sh / 2 + size * 0.06, size);
+    if (tw <= room) {
+      text(c, str, x - tw / 2, ty, size);
     } else if (still) {
       // split into pieces that fit, and show each in turn
-      var words = str.split(" "), parts = [], cur = "";
-      words.forEach(function (wd) {
+      var parts = [], cur = "";
+      str.split(" ").forEach(function (wd) {
         var next = cur ? cur + " " + wd : wd;
-        if (cur && textWidth(c, next, size) > sw - size * 0.6) { parts.push(cur); cur = wd; } else cur = next;
+        if (cur && textWidth(c, next, size) > room) { parts.push(cur); cur = wd; } else cur = next;
       });
       if (cur) parts.push(cur);
-      var part = parts[Math.floor(t * 0.8) % parts.length];
-      text(c, part, x - textWidth(c, part, size) / 2, sy + sh / 2 + size * 0.06, size);
+      var part = parts[Math.min(parts.length - 1, Math.floor(age / 1.2))];
+      text(c, part, x - textWidth(c, part, size) / 2, ty, size);
     } else {
-      // too long for the board: it scrolls, the way they do
-      var span = tw + sw * 0.6, off = (t * size * 4) % span;
-      text(c, str, sx + sw - size * 0.3 - off + (off > tw + sw * 0.3 ? span : 0), sy + sh / 2 + size * 0.06, size);
-      text(c, str, sx + sw - size * 0.3 - off + span, sy + sh / 2 + size * 0.06, size);
+      var off = Math.max(0, Math.min(tw - room, (age - 0.7) * size * 6));
+      text(c, str, sx + size * 0.35 - off, ty, size);
     }
     // LED dots over it
     c.globalAlpha = 0.35;
@@ -1021,6 +1175,12 @@
     // two bolts
     ell(c, x - w / 2 + h * 0.09, y + h / 2, h * 0.05, h * 0.05); fill(c, T.ink);
     ell(c, x + w / 2 - h * 0.09, y + h / 2, h * 0.05, h * 0.05); fill(c, T.ink);
+  }
+  // How long a line needs to run past, if it's too long for the board
+  function boardRun(c, w, h, msg) {
+    var size = h * 0.64 * 0.7;
+    font(c, size);
+    return Math.max(0, (textWidth(c, msg.toUpperCase(), size) - (w - h * 0.36 - size * 0.7)) / (size * 6));
   }
 
   // The pipes gauge: a glass tube with the clog in it, by the Heart.
@@ -1057,35 +1217,108 @@
     stroke(c, OUT * 0.5, T.paper);
   }
 
-  // The hatch: a porthole in the floor marked Flush. ready: 0..1 recharge.
-  function hatch(c, x, y, r, ready, spin, label) {
-    ell(c, x, y, r * 1.18, r * 1.18);
+  // The hatch: a porthole by the floor. ready: 0..1 recharge. bucket: the
+  // rim's in the chain's stripes, once you've upgraded to a bucket
+  function hatch(c, x, y, r, ready, spin, bucket) {
+    var i, a;
+    ell(c, x, y, r * 1.2, r * 1.2);
     fill(c, T.paper, OUT);
-    ell(c, x, y, r, r);
-    fill(c, T.ink, OUT * 0.6);
+    if (bucket) {
+      for (i = 0; i < 9; i++) {
+        a = i / 9 * TAU;
+        c.beginPath();
+        c.arc(x, y, r * 1.16, a, a + TAU / 18);
+        c.arc(x, y, r * 0.9, a + TAU / 18, a, true);
+        c.closePath();
+        fill(c, T.red);
+      }
+    }
+    ell(c, x, y, r * 0.94, r * 0.94);
+    fill(c, T.ink, OUT * 0.6, T.ink);
     // the swirl inside
     c.save();
     c.translate(x, y);
     c.rotate(spin);
     c.beginPath();
-    for (var a = 0; a < 3; a++) {
+    for (a = 0; a < 3; a++) {
       c.moveTo(0, 0);
-      c.quadraticCurveTo(Math.cos(a * 2.1) * r * 0.8, Math.sin(a * 2.1) * r * 0.8, Math.cos(a * 2.1 + 1.2) * r * 0.85, Math.sin(a * 2.1 + 1.2) * r * 0.85);
+      c.quadraticCurveTo(Math.cos(a * 2.1) * r * 0.74, Math.sin(a * 2.1) * r * 0.74, Math.cos(a * 2.1 + 1.2) * r * 0.8, Math.sin(a * 2.1 + 1.2) * r * 0.8);
     }
     stroke(c, OUT * 0.7, ready >= 1 ? T.accent : T.paper);
     c.restore();
     // the recharge, as a mint arc round the rim
-    if (ready < 1) {
-      c.beginPath();
-      c.arc(x, y, r * 1.18, -Math.PI / 2, -Math.PI / 2 + TAU * ready);
-      stroke(c, OUT * 1.6, T.accent);
-    } else {
-      ell(c, x, y, r * 1.18, r * 1.18);
-      stroke(c, OUT * 1.4, T.accent);
-    }
-    if (label) label_(c, label, x, y + r * 1.9, Math.max(3.8, r * 0.62));
+    c.beginPath();
+    c.arc(x, y, r * 1.32, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, ready));
+    stroke(c, OUT * (ready < 1 ? 1.6 : 1.3), T.accent);
   }
-  function label_(c, str, x, y, size) { label(c, str, x, y, size); }
+
+  // On the wall: a poster saying five a day, with the count so far. x, y: its
+  // middle, k: its scale (12 by 14 units at 1)
+  function poster(c, x, y, k) {
+    c.save();
+    c.translate(x, y);
+    c.rotate(-0.06);
+    c.scale(k, k);
+    rr(c, -6.4, -7.4, 12.8, 14.8, 0.6);
+    fill(c, T.paper, 0.5);
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillStyle = T.ink;
+    font(c, 2.9);
+    text(c, "5 A DAY", 0, -3.8, 2.9);
+    c.fillStyle = T.red;
+    font(c, 6.6);
+    text(c, "0", 0, 2.4, 6.6);
+    c.restore();
+  }
+
+  // And a window, for the time of day: 0 the sun coming up, 1 overhead,
+  // 2 going down behind the drive-thru's sign, 3 the moon
+  function pane(c, x, y, w, h, when) {
+    c.save();
+    c.translate(x, y);
+    rr(c, -w / 2, -h / 2, w, h, 0.6);
+    fill(c, T.ink, 0.9, T.paper);
+    c.save();
+    rr(c, -w / 2 + 0.4, -h / 2 + 0.4, w - 0.8, h - 0.8, 0.4);
+    c.clip();
+    var sun = w * 0.2, sy = [h * 0.3, -h * 0.1, h * 0.26, 0][when], sx = [-w * 0.12, 0, w * 0.14, 0][when];
+    if (when < 3) {
+      ell(c, sx, sy, sun, sun);
+      fill(c, T.paper);
+      c.beginPath();
+      for (var i = 0; i < 12; i++) {
+        var a = i / 12 * TAU;
+        c.moveTo(sx + Math.cos(a) * sun * 1.3, sy + Math.sin(a) * sun * 1.3);
+        c.lineTo(sx + Math.cos(a) * sun * 1.75, sy + Math.sin(a) * sun * 1.75);
+      }
+      stroke(c, 0.5, T.paper);
+    } else {
+      ell(c, w * 0.12, -h * 0.1, sun, sun);
+      fill(c, T.paper);
+      ell(c, w * 0.03, -h * 0.15, sun * 0.86, sun * 0.86);
+      fill(c, T.ink);
+      [[-0.3, -0.32], [-0.2, 0.05], [0.34, 0.12], [-0.34, 0.2]].forEach(function (p) { ell(c, p[0] * w, p[1] * h, 0.35, 0.35); fill(c, T.paper); });
+    }
+    if (when !== 1) {
+      // roofs along the bottom
+      c.beginPath();
+      c.moveTo(-w, h);
+      [[-0.5, 0.36], [-0.3, 0.26], [-0.1, 0.36], [0.05, 0.36], [0.05, 0.3], [0.3, 0.3], [0.3, 0.38], [0.5, 0.34]].forEach(function (p) { c.lineTo(p[0] * w, p[1] * h); });
+      c.lineTo(w, h);
+      c.closePath();
+      fill(c, T.ink, 0.5, T.paper);
+    }
+    c.restore();
+    // the bars
+    c.beginPath();
+    c.moveTo(0, -h / 2); c.lineTo(0, h / 2);
+    c.moveTo(-w / 2, 0); c.lineTo(w / 2, 0);
+    stroke(c, 0.6, T.paper);
+    rr(c, -w / 2 - 0.9, h / 2 - 0.3, w + 1.8, 1.5, 0.4);
+    fill(c, T.paper, 0.4);
+    c.restore();
+  }
 
   // A plunger, held at x, y and pointing up and out
   function plunger(c, x, y, s, rot) {
@@ -1304,10 +1537,10 @@
     shade: shade, shadeLight: shadeLight, dots: dots,
     rr: rr, ell: ell, fill: fill, stroke: stroke, pen: pen,
     font: font, text: text, textWidth: textWidth, label: label,
-    sticker: sticker, item: item, kindIcon: kindIcon,
-    clerk: clerk, mitten: mitten, stamper: stamper,
-    desk: desk, sign: sign, tray: tray, plate: plate, chute: chute, board: board,
-    gauge: gauge, hatch: hatch, plunger: plunger,
+    sticker: sticker, item: item, food: food, sprite: sprite, kindIcon: kindIcon,
+    clerk: clerk, eyes: eyes, mitten: mitten, stamper: stamper,
+    desk: desk, sign: sign, tray: tray, plate: plate, chute: chute, board: board, boardRun: boardRun,
+    gauge: gauge, hatch: hatch, plunger: plunger, poster: poster, pane: pane,
     bubble: bubble, bubbleWidth: bubbleWidth, stamp: stamp, brackets: brackets, arrow: arrow, puff: puff, splat: splat, motion: motion
   };
 })();
