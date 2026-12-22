@@ -909,6 +909,17 @@
       if (next !== "paused") pauseBtn.setAttribute("aria-label", "Pause");
       if (next === "title") screen.classList.remove("kit-live");
       else screen.classList.add("kit-live");
+      runOn();
+    }
+    // On a short screen (kit.css says which) a joke runs on, instead of breaking
+    // between its sentences, wherever that saves a line
+    function runOn() {
+      root.querySelectorAll(".kit-note, .kit-line").forEach(function (words) {
+        words.classList.remove("is-run-on");
+        var whole = words.offsetHeight;
+        words.classList.add("is-run-on");
+        if (words.offsetHeight >= whole) words.classList.remove("is-run-on");
+      });
     }
 
     function announce(text) {
@@ -925,6 +936,7 @@
       dpr = Math.min(2, window.devicePixelRatio || 1);
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
+      runOn();
       if (game.resize) game.resize(w, h, dpr);
       if (started) game.render(0, shell);
     }
