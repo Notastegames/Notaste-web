@@ -1152,19 +1152,22 @@
     placeKitBits();
   }
 
-  // The notice goes over the top of the chat (old news), never over the
-  // replies; callouts land on the bot (its header on a phone)
+  // The notice goes up with the countdown, on the map, just under where the
+  // stamps land (7% of the screen's width or 3.2rem down, tilted a little:
+  // kit.css). An order started again has no map, so there it goes over the
+  // top of the chat (old news), never over the replies. Callouts land on the
+  // bot (its header on a phone).
   function placeKitBits() {
     var brief = root.querySelector(".kit-brief");
     if (brief && Lay.chat) {
-      // clear of the countdown's stamps (7% or 3.2rem down, kit.css), over the chat's old news
       var rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       var font = clamp(window.innerWidth * 0.03 + 1.1 * rem, 2 * rem, 3.6 * rem);
-      var countBottom = Math.max(H * 0.07, 3.2 * rem) + font * 1.75;
-      brief.style.top = Math.round(Math.max(Lay.chat.y + 6, Math.min(countBottom, H * 0.4))) + "px";
+      var countBottom = Math.max(W * 0.07, 3.2 * rem) + font * 1.9 + 14;
+      var from = sg && sg.phase === "track" ? 0 : Lay.chat.y + 6;
+      brief.style.top = Math.round(Math.max(from, Math.min(countBottom, H * 0.4))) + "px";
       brief.style.bottom = "auto";
       brief.style.left = Math.round(Lay.chat.x + Lay.chat.w / 2) + "px";
-      brief.style.width = "min(25rem, " + Math.round(Lay.chat.w - 12) + "px)";
+      brief.style.width = "min(var(--kit-brief-w), " + Math.round(Lay.chat.w - 12) + "px)";
     }
     if (Lay.wide) {
       // under the bar, or over the bot's head where there's no room under it (a landscape phone)
@@ -1898,6 +1901,16 @@
     return path[path.length - 1];
   }
 
+  // Where the photo lands: the middle of the map, or of what the notice leaves
+  // of it while that's up (below it, or to its left on a wide screen)
+  function photoSpot(cy) {
+    var right = W, top = hudB, notice = root.querySelector(".kit-brief.is-on"), nw = notice ? notice.offsetWidth : 0;
+    if (nw && Lay.wide) right = notice.offsetLeft - nw / 2;     // it's centred with a transform
+    else if (nw) top = notice.offsetTop + notice.offsetHeight;
+    var w = Math.min(W * 0.48, right * 0.86, (cy - top) * 0.72, 260);
+    return { x: right / 2, y: (top + cy) / 2, w: Math.max(w, 120) };
+  }
+
   function drawTracking() {
     var box = { x: 0, y: hudB - 4, w: W, h: H - hudB + 4 };
     var t = sg.trackT;
@@ -1969,13 +1982,13 @@
     // the photo
     if (t > deliveredAt + 0.15) {
       var k = calm ? 1 : ease((t - deliveredAt - 0.15) / 0.3);
-      var pw = Math.min(W * 0.48, (cy - hudB) * 0.72, 260);
-      var py = hudB + (cy - hudB) / 2;
+      var spot = sg.photo || photoSpot(cy);
+      if (shell.state() === "playing") sg.photo = spot;     // it stays put (the pause screen hides the notice, so not from there)
       ctx.save();
       ctx.globalAlpha = calm ? k : 1;
-      ctx.translate(W / 2, py);
+      ctx.translate(spot.x, spot.y);
       if (!calm) ctx.scale(0.6 + 0.4 * k, 0.6 + 0.4 * k);
-      A.photo(ctx, 0, 0, pw, st.key, st.key === "hedge" ? "Not my hedge" : st.key === "drink" ? "Where is the drink" : st.key === "chips" ? "Chips. Cold" : "Mostly fees", -0.05);
+      A.photo(ctx, 0, 0, spot.w, st.key, st.key === "hedge" ? "Not my hedge" : st.key === "drink" ? "Where is the drink" : st.key === "chips" ? "Chips. Cold" : "Mostly fees", -0.05);
       ctx.restore();
     }
   }
@@ -1991,6 +2004,7 @@
     if (shell.state() === "countdown" && sg && !sg.briefed) {
       sg.briefed = true;
       // what's new this order, said once, before it starts (not while filming)
+      placeKitBits();
       if (!CLIP) brief({ title: (sg.i + 1) + ". " + sg.st.name, text: sg.st.brief, ms: sg.phase === "track" ? 7000 : 3400 });
     }
     if (++hudCheck % 30 === 0) paintHud();
@@ -2072,6 +2086,7 @@
     W = w; H = h; DPR = dpr;
     ctx = (shell ? shell.canvas : root.querySelector("canvas")).getContext("2d");
     wrapCache = {};
+    if (sg) sg.photo = null;     // a new shape of screen: find it a new place
     if (shell) { layout(); measureHud(); }
   }
 

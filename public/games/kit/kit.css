@@ -272,13 +272,15 @@
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6);
 }
 
-/* A notice card (shell.brief): paper, the game's colour along the top */
+/* A notice card (shell.brief): paper, the game's colour along the top. A game
+   that puts it somewhere narrower uses --kit-brief-w for the widest it goes. */
 .kit-brief {
+  --kit-brief-w: 25rem;
   position: absolute;
   left: 50%;
   bottom: 0.9rem;
   z-index: 2;
-  width: min(25rem, calc(100% - 2rem));
+  width: min(var(--kit-brief-w), calc(100% - 2rem));
   padding: 0.55rem 0.8rem 0.65rem;
   border-top: 5px solid var(--accent, var(--paper));
   border-radius: 3px;
@@ -309,6 +311,18 @@
   text-transform: uppercase;
 }
 .kit-brief-text { margin: 0.3rem 0 0; font-size: 0.82rem; font-weight: 600; line-height: 1.35; }
+/* A big screen (an iPad filling its window, a laptop gone full screen): it's
+   what a new player reads before Go, so it grows with everything round it */
+@container kit (min-width: 640px) and (min-height: 600px) {
+  .kit-brief { --kit-brief-w: 33rem; padding: 0.85rem 1.15rem 0.95rem; }
+  .kit-brief-title { font-size: 1.5rem; }
+  .kit-brief-text { font-size: 1.05rem; }
+}
+/* ...and where there's the width for it, down between the touch buttons in the
+   corners, so it covers less of the game */
+@container kit (min-width: 850px) and (min-height: 600px) {
+  #game-root.kit-touching:has(.kit-pad) .kit-brief { bottom: 0.9rem; }
+}
 
 /* ---------- Title, pause and results ---------- */
 

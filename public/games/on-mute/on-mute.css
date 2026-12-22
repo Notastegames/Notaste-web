@@ -93,8 +93,6 @@
 /* Callouts land in a lane of their own, sized by the game to fit it */
 #game-root .kit-callouts .stamp-label { font-size: var(--om-callout, 0.9rem); }
 
-/* The notice stays at the kit's smallest size, 12px, on every screen */
-#game-root .kit-brief-text { font-size: max(0.75rem, 12px); }
 #game-root .kit-stat small { font-size: max(0.62em, 0.75rem); }
 
 /*
@@ -125,16 +123,6 @@
   .om-line { gap: 0.3rem; }
   .om-pips { gap: 0.1rem; }
   .om-pip { width: 0.48rem; height: 0.48rem; }
-}
-
-/*
-  The first notice is what a new player reads, so on an iPad or a big window
-  it's bigger. It sits over the call, where nobody's said anything yet.
-*/
-@container kit (min-width: 700px) and (min-height: 560px) {
-  #game-root .kit-brief { width: min(33rem, 92%); padding: 0.85rem 1.15rem 0.95rem; }
-  #game-root .kit-brief-title { font-size: 1.5rem; }
-  #game-root .kit-brief-text { font-size: 1.05rem; }
 }
 
 /*
