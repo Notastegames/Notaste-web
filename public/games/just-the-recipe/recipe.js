@@ -119,7 +119,8 @@
   var VIDEO_LIFE = 11;           // seconds before it gives up
   var MANAGE_WAIT = 1.7;         // loading your preferences
   var TAB_TIME = 1.8;            // the new tab an advert opens
-  var READ_FROM = 34, READ_TO = -22;   // where a heading is, from the fingertip, when the author starts reading it out
+  var READ_FROM = 75, READ_TO = -22;   // where a heading is, from the fingertip, when the author starts reading it out: as it comes onto most screens
+  var CUT_OFF = 0.45;            // a Jump cuts her off mid-sentence: at least this far in, in seconds, and this far from the end
   var PATIENCE = 2;              // the longest an answer waits for someone else to finish talking, in seconds
   // time against par: approved (1:48 for the meal, earned on a good run), then
   // pending review (to about 2:13), not approved (to about 2:46), then rejected
@@ -221,8 +222,13 @@
       recipe: page.items[page.items.length - 1], read: 0, scroll: START, v: 0, clock: 0,
       popups: [], video: null, tab: null, jump: null, blocked: null, blockT: 0, wade: false, wadeT: 0, skimT: 0,
       calls: {}, over: false, endT: 0, hover: null, warned: false, caught: {},
-      reading: null, last: null
+      reading: null, punch: null, last: null
     };
+    // the last heading is what the page has been building to, so you hear it
+    // whatever you skip (jumpFrom, endJump)
+    G.items.forEach(function (it) {
+      (it.blocks || []).forEach(function (b) { if (b.type === "quote") G.punch = { it: it, b: b }; });
+    });
     hand.x = 50; hand.kv = 0; hand.press = 0; hand.squash = 0;
     prevAct = true;
     bubbles = []; fx = [];
@@ -559,10 +565,13 @@
       if (it.kind === "banner" && it.state !== "gone") { to = it.y + it.row - 16; at = it; break; }
       if ((it.kind === "advert" && !it.behind && !run.mods.adblock) || it.kind === "video" || it.kind === "recipe") { to = it.y - 16; at = it; break; }
     }
-    // the one thing that does cut the author off, and she minds (endJump)
-    var mid = G.reading && G.reading.stop == null && saidSoFar(G.reading) < 0.9;
+    // the one thing that does cut the author off, and she minds (endJump).
+    // With a word said, or a word to go, she talks on as you go by instead,
+    // and nobody cuts off the punchline
+    var r = G.reading, now = audioNow();
+    var mid = !!r && r.stop == null && r !== G.punch.b.said && now - r.from > CUT_OFF && r.from + r.takes - now > CUT_OFF;
     if (mid) {
-      G.reading.stop = saidSoFar(G.reading);
+      r.stop = saidSoFar(r);
       N.sound.hush();
       quietAt = 0;
     }
@@ -576,10 +585,14 @@
   // advert you're about to run into says so itself. No stamp sound: the
   // jump has its whoosh.
   function endJump(hit) {
-    var d = G.scroll - G.jump.from, at = G.jump.at;
-    if (!G.calls.cut && (G.jump.cut || d > 40)) {
+    var d = G.scroll - G.jump.from, at = G.jump.at, p = G.punch;
+    if (!p.b.said && p.it.y > G.jump.from && p.it.y + p.it.h < G.scroll) {
+      // you jumped right over the punchline: she leans in and tells you anyway
+      p.b.said = { from: 0, takes: 1, stop: 1 };
+      say(leanIn("author"), "author", p.b.text, { wait: PATIENCE });
+    } else if (!G.calls.cut && (G.jump.cut || d > 40)) {
       G.calls.cut = true;
-      say(leanIn("author"), "author", G.jump.cut ? SAY.author.cut[0] : SAY.author.cut);
+      say(leanIn("author"), "author", G.jump.cut ? SAY.author.cut[0] : SAY.author.cut, { wait: PATIENCE });
     }
     G.jump = null;
     var opts = { tilt: -4, sound: false };
@@ -903,15 +916,17 @@
 
   // Whoever's had enough looks over the top of the recipe card and has the
   // last word on it (page.js, says), once anyone who's talking has finished.
-  // Returns when the panel can come up, in milliseconds: when they're done.
+  // Only the punchline is worth waiting long for, or, with the sound off, the
+  // time it takes to read. Returns when the panel can come up, in
+  // milliseconds: when they're done.
   function lastWord() {
-    var r = G.def.recipe, text = deal(r.says), at = 0.55;
-    if (talking() > 1.2) { N.sound.hush(); quietAt = 0; }
+    var r = G.def.recipe, text = deal(r.says), punch = G.punch.b.text, left = talking();
+    if (left > 1.2 && saying !== punch) { N.sound.hush(); quietAt = left = 0; }
     waiting = null;
-    at = Math.max(at, talking() + 0.1);
-    var voice = N.sound.isMuted() ? null : N.sound.line(r.last + "-" + N.sound.slug(text));
+    bubbles.forEach(function (b) { if (b.key === "lean" && b.text === punch) left = Math.max(left, b.talk + 0.4 - b.t); });
+    var at = Math.max(0.55, left + 0.1);
     G.last = { who: r.last, text: text, at: at, said: false };
-    return Math.round((at + Math.max(voice ? voice.duration : 0, 1.2 + text.length * 0.03) + 0.5) * 1000);
+    return Math.round((at + Math.max(lasts(r.last, text), 1.2 + text.length * 0.03) + 0.5) * 1000);
   }
 
   // Three settings to choose from, the same for everyone in today's run
@@ -984,6 +999,7 @@
     var l = G.last;
     if (l && !l.said && G.endT >= l.at) {
       l.said = true;
+      bubbles = bubbles.filter(function (b) { return b.key !== "lean"; });
       say(lastAnchor(), l.who, l.text, { wait: 1 });
     }
     takeTurns();
@@ -1373,6 +1389,7 @@
   // the audio's own clock, which stops when the game's paused.
   // ---------------------------------------------------------------------------
   var quietAt = 0;        // when whoever's talking will have finished
+  var saying = "";        // and what they're saying
   var waiting = null;     // the answer waiting its turn
   function audioNow() { var a = N.sound.ctx(); return a ? a.currentTime : 0; }
   // for how much longer someone's talking, in seconds
@@ -1384,8 +1401,16 @@
   // polite: not over the kit's Clerk, either.
   function speak(who, text, polite) {
     var takes = N.sound.speak(who, text, { polite: polite });
-    if (takes) quietAt = audioNow() + takes + 0.12;   // and a breath
+    if (takes) {
+      quietAt = audioNow() + takes + 0.12;   // and a breath
+      saying = text;
+    }
     return takes;
+  }
+  // How long they'd take to say it, or 0 if there's no recording to play
+  function lasts(who, text) {
+    var voice = N.sound.isMuted() ? null : N.sound.line(who + "-" + N.sound.slug(text));
+    return voice ? voice.duration : 0;
   }
   (function () {
     // in the order a round needs them, which is the order they're fetched in
@@ -1467,14 +1492,15 @@
 
   // Anyone with something to say who isn't on the page (the author, who never
   // is; the chef, once his banner's gone; the cat, once its pop-up is) leans
-  // in from the edge of it, on the side away from your hand, for as long as
-  // their bubble's up
+  // in from the edge of it, on the side away from your hand (which is about to
+  // go to the print button on the right, by the recipe), for as long as their
+  // bubble's up
   var leaner = null, LEAN_R = 4.6;
   function leanIn(who) {
     return {
       key: "lean",
       enter: function () {
-        if (!leaner || leaner.who !== who) leaner = { who: who, side: hand.x < 50 ? 1 : -1, k: 0 };
+        if (!leaner || leaner.who !== who) leaner = { who: who, side: hand.x < 50 && G.recipe.y - G.scroll > 40 ? 1 : -1, k: 0 };
       },
       at: function () { return leaner ? { x: leaner.side > 0 ? 95 : 5, y: leanY() - LEAN_R * (leaner.who === "chef" ? 2.3 : 1.4) } : null; }
     };
@@ -1487,22 +1513,25 @@
     if (!up && !leaner.k) leaner = null;
   }
 
-  // The author reads her headings out as they come up, whether you're reading
-  // or not (the words go rust as she does, drawQuote). She lets you deal with
-  // a banner or a pop-up first, and drops one that's gone by before she could
-  // get to it.
+  // The author reads her headings out as they come onto the screen, whether
+  // you're reading or not (the words go rust as she does, drawQuote). A long
+  // one the far side of a banner or a video waits until you've met it, so the
+  // chef gets his say, and she drops one that's gone by before she could get
+  // to it.
   function narrate() {
     if (G.jump || talking() || modal() || bannerNear(G.scroll, 12)) return;
+    var from = Math.min(READ_FROM, VH - HY - 9), chef = false;
     for (var i = 0; i < G.items.length; i++) {
       var it = G.items[i], to = it.y - G.scroll;
-      if (to > READ_FROM) return;
+      if (to > from) return;
+      if (it.kind === "banner" && it.state !== "gone" && to + it.row > 0) chef = true;
+      if (it.kind === "video" && !it.gone && to > 0) chef = true;
       if (it.kind !== "story" || to < READ_TO) continue;
       for (var k = 0; k < it.blocks.length; k++) {
         var b = it.blocks[k];
-        if (b.type === "quote" && !b.said) {
-          b.said = readOut(b.text);
-          return;
-        }
+        if (b.type !== "quote" || b.said) continue;
+        if (!chef || lasts("author", b.text) < PATIENCE - 0.2) b.said = readOut(b.text);
+        return;
       }
     }
   }

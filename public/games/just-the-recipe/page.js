@@ -218,9 +218,10 @@
     grandad: { photo: ["I hated sponge. Read it anyway.", "In my day we read the whole thing."] }
   };
 
-  // Everything there's a recording of, by voice: page by page, in the order a
-  // first round needs it, since that's the order the files are fetched in
-  function voices() {
+  // Everything there's a recording of, by voice, in the order a round needs it,
+  // since that's the order the files are fetched in. telling: which way it's
+  // told first. The other way comes last, for the next round.
+  function voices(telling) {
     var out = [], seen = {};
     function add(who, text) {
       var k = who + ":" + text;
@@ -229,22 +230,25 @@
       if (!out.length || out[out.length - 1][0] !== who) out.push([who, []]);
       out[out.length - 1][1].push(text);
     }
-    function all(who, keys) { keys.forEach(function (k) { SAY[who][k].forEach(function (t) { add(who, t); }); }); }
+    function each(who, list) { list.forEach(function (t) { add(who, t); }); }
+    function all(who, keys) { keys.forEach(function (k) { each(who, SAY[who][k]); }); }
     COURSES.forEach(function (def, n) {
+      var story = def.story[telling];
       add("author", def.dish);
+      each("author", story.slice(0, 2));   // on screen before you've moved
       if (!n) all("chef", ["rejected", "accepted", "banner", "manage"]);
-      def.story[0].forEach(function (t) { add("author", t); });
+      each("author", story);
       if (!n) all("author", ["cut", "read", "photo"]);
       if (n === 1) all("cat", ["warn", "open", "closed", "missed", "wrong"]);
       if (n === 2) { all("chef", ["video", "closed"]); all("cat", ["knew"]); }
       def.photos.forEach(function (ph) {
-        if (ph.says) ph.says.forEach(function (t) { [].concat(t).forEach(function (one) { add(ph.who, one); }); });
+        if (ph.says) ph.says.forEach(function (t) { each(ph.who, [].concat(t)); });
         else if (SAY[ph.who]) all(ph.who, ["photo"]);
       });
-      def.recipe.says.forEach(function (t) { add(def.recipe.last, t); });
+      each(def.recipe.last, def.recipe.says);
     });
     all("chef", ["adblock"]);
-    COURSES.forEach(function (def) { def.story[1].forEach(function (t) { add("author", t); }); });
+    COURSES.forEach(function (def) { each("author", def.story[1 - telling]); });
     return out;
   }
 
