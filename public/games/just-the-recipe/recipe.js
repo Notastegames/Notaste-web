@@ -581,12 +581,13 @@
   }
 
   // The jump says how it went only when nothing else is about to: a banner,
-  // a video or a pop-up waiting at the end of it is the moment, and an
-  // advert you're about to run into says so itself. No stamp sound: the
-  // jump has its whoosh.
+  // a video or a pop-up waiting at the end of it is the moment, an advert
+  // you're about to run into says so itself, and if the author has the
+  // punchline to get out, it's hers. No stamp sound: the jump has its whoosh.
   function endJump(hit) {
     var d = G.scroll - G.jump.from, at = G.jump.at, p = G.punch;
-    if (!p.b.said && p.it.y > G.jump.from && p.it.y + p.it.h < G.scroll) {
+    var unheard = !p.b.said && p.it.y > G.jump.from && p.it.y + p.it.h < G.scroll;
+    if (unheard) {
       // you jumped right over the punchline: she leans in and tells you anyway
       p.b.said = { from: 0, takes: 1, stop: 1 };
       say(leanIn("author"), "author", p.b.text, { wait: PATIENCE });
@@ -598,7 +599,7 @@
     var opts = { tilt: -4, sound: false };
     if (hit) { if (hit.kind === "advert") shell.callout("Jumped. Into an advert", opts); return; }
     var inWay = at.kind === "advert" && hand.x > at.x0 - TIP - 2 && hand.x < at.x1 + TIP + 2;
-    if (at.kind === "recipe" || (at.kind === "advert" && !inWay)) shell.callout(d > 70 ? "Jumped to recipe. Nearly" : "Jumped. Not far", opts);
+    if (!unheard && (at.kind === "recipe" || (at.kind === "advert" && !inWay))) shell.callout(d > 70 ? "Jumped to recipe. Nearly" : "Jumped. Not far", opts);
   }
 
   // ---------- Cookie banners ----------
@@ -656,6 +657,8 @@
           if (!shell.reduceMotion) shake = Math.max(shake, 0.35);
           hand.squash = 1;
           judge(false, null, null);
+          // it lands on top of the photos, and on whatever anyone in one was saying
+          bubbles.forEach(function (b) { if (b.key === "photo") b.life = Math.min(b.life, b.t + 0.15); });
           var still = { wait: PATIENCE, still: function () { return p.state === "open"; } };
           if (p.kind === "news") say(catAnchor(p), "cat", SAY.cat.open, still);
           else say(adblockAnchor(p), "chef", SAY.chef.adblock, still);
@@ -961,11 +964,13 @@
   function end(wait) {
     var par = COURSES[0].par + COURSES[1].par + COURSES[2].par;
     var skipped = run.total ? 1 - run.read / run.total : 1;
-    var total = run.time;
-    var rank = run.expired ? 3 : rankOf(total / par);
-    var rec = run.expired ? shell.record(0, { lower: true }) : shell.record(Math.round(total * 1000), { lower: true });
+    // to the millisecond, once, so the time and the best that's kept can't
+    // come out a hundredth apart
+    var ms = Math.round(run.time * 1000), time = N.fmtTime(ms);
+    var rank = run.expired ? 3 : rankOf(run.time / par);
+    var rec = shell.record(run.expired ? 0 : ms, { lower: true });
     var stats = [
-      { label: "Time", value: run.expired ? "Expired" : N.fmtTime(total * 1000) },
+      { label: "Time", value: run.expired ? "Expired" : time },
       { label: "Life story skipped", value: pct(skipped) },
       { label: "Cookies accepted", value: String(run.accepted) }
     ];
@@ -978,10 +983,10 @@
     shell.finish({
       place: rank + 1,
       total: 4,
-      heading: run.expired ? "Session expired at the " + where + "." : "You reached the pudding in " + N.fmtTime(total * 1000) + ".",
+      heading: run.expired ? "Session expired at the " + where + "." : "You reached the pudding in " + time + ".",
       line: run.expired ? "Please log in to keep reading about the author's nan." : RANKS[rank].line,
       stats: stats,
-      share: (run.expired ? "session expired at the " + where : N.fmtTime(total * 1000) + " to the pudding") +
+      share: (run.expired ? "session expired at the " + where : time + " to the pudding") +
              ", " + pct(skipped) + " of the life story skipped",
       delay: wait
     });
@@ -1437,7 +1442,7 @@
     bubbles = bubbles.filter(function (b) { return b.key !== anchor.key; });
     if (bubbles.length >= 2) bubbles.shift();
     bubbles.push({ at: anchor.at, key: anchor.key, text: text, t: 0, talk: takes || 0.3 + text.length * 0.04,
-                   life: Math.max(2.2 + text.length * 0.03, takes + 0.4) });
+                   life: Math.max(2.2 + text.length * 0.03, takes + 0.4), clear: 0 });
   }
   function takeTurns() {
     var w = waiting;
@@ -1558,16 +1563,19 @@
     if (talkWait > 0) return;
     for (var i = 0; i < G.items.length; i++) {
       var it = G.items[i];
-      if (it.kind !== "story" || it.said || it.y > G.scroll) continue;
-      if (it.y + it.h * 0.3 > G.scroll) continue;
+      if (it.kind !== "story" || it.said || it.y > G.scroll + 14) continue;
+      // they've until you're a third of the way past to get a word in
+      var past = it.y + it.h * 0.3 < G.scroll;
+      if (!past && (talking() || G.jump)) continue;
       it.said = true;
+      if (past) continue;
       var ph = null;
       it.blocks.forEach(function (b) { if (b.type === "photo") ph = b; });
       var lines = ph && (ph.says || (SAY[ph.who] && SAY[ph.who].photo));
-      if (!lines || talking() || Math.random() < 0.25) continue;
+      if (!lines || Math.random() < 0.25) continue;
       (function (row, b) {
-        var side = b.x0 < 50 ? b.x1 + 5 : b.x0 - 5;
-        say({ key: "photo", at: function () { return { x: side, y: HY + row.y - G.scroll + 9 }; } }, b.who, lines);
+        // over the top of the photo: the gap beside it is where your hand goes
+        say({ key: "photo", at: function () { return { x: (b.x0 + b.x1) / 2, y: HY + row.y - G.scroll + 1 }; } }, b.who, lines);
         b.bubble = bubbles[bubbles.length - 1];
       })(it, ph);
       talkWait = 3;
@@ -1855,6 +1863,17 @@
     drawVideo(c);
     drawPopups(c);
     if (!G.tab) drawLeaner(c);
+
+    // speech bubbles, in CSS pixels, like the pointer. They keep off the hand,
+    // and it goes over any it catches up with
+    c.setTransform(DPR, 0, 0, DPR, 0, 0);
+    if (++boxAge > 60) { boxes = null; boxAge = 0; }
+    var placed = keepClear();
+    var ring = hint && shell.state() === "playing" && !G.tab ? (hint.rect || rectOf(hint.hv)) : null;
+    if (ring) placed.push({ x: OX + (ring.x0 - 3) * U, y: (ring.y0 - 9) * U, w: (ring.x1 - ring.x0 + 6) * U, h: (ring.y1 - ring.y0 + 11) * U });
+    if (!G.tab) bubbles.forEach(function (b) { drawBubble(c, b, placed); });
+
+    screenSpace(c, sx, sy);
     drawHover(c, G.hover);
     drawHover(c, armed);
     if (!G.tab) drawHand(c);
@@ -1862,13 +1881,7 @@
     drawScrollbar(c);
     drawTab(c);
 
-    // speech bubbles and the pointer, in CSS pixels
     c.setTransform(DPR, 0, 0, DPR, 0, 0);
-    if (++boxAge > 60) { boxes = null; boxAge = 0; }
-    var placed = keepClear();
-    var ring = hint && shell.state() === "playing" && !G.tab ? (hint.rect || rectOf(hint.hv)) : null;
-    if (ring) placed.push({ x: OX + (ring.x0 - 3) * U, y: (ring.y0 - 9) * U, w: (ring.x1 - ring.x0 + 6) * U, h: (ring.y1 - ring.y0 + 11) * U });
-    if (!G.tab) bubbles.forEach(function (b) { drawBubble(c, b, placed); });
     if (ring) drawRing(c, OX + ring.x0 * U, ring.y0 * U, (ring.x1 - ring.x0) * U, (ring.y1 - ring.y0) * U, hint.word, false);
     else if (tags.length && tags[0].age >= 0 && hudEls && shell.state() === "playing" && !G.tab) {
       var el = shell.hud.querySelector(tags[0].el), base = root.getBoundingClientRect();
@@ -2775,7 +2788,9 @@
 
   // ---------- bubbles and the arrow ----------
   // Where a bubble goes: where it wants to be, or the nearest spot above,
-  // below or beside whatever's in the way. Never under the HUD.
+  // below or beside whatever's in the way (or below one thing and beside
+  // another), nearest to where it was if it's being moved on, so it's nudged
+  // along and doesn't hop from side to side. Never under the HUD.
   function clash(x, y, w, h, placed) {
     for (var k = 0; k < placed.length; k++) {
       var o = placed[k];
@@ -2789,16 +2804,17 @@
     hudBoxes().forEach(function (r) { if (x < r.right + 4 && x + w > r.left - 4) topY = Math.max(topY, r.bottom + 4); });
     return [x, clamp(y, topY, H - h - 4)];
   }
-  function placeBubble(x, y, w, h, placed) {
-    var want = fit(x, y, w, h);
-    if (!clash(want[0], want[1], w, h, placed)) return want;
-    var best = null, bd = Infinity;
+  function placeBubble(want, was, w, h, placed) {
+    if (!was && !clash(want[0], want[1], w, h, placed)) return want;
+    var from = was || want, best = null, bd = Infinity, xs = [want[0], from[0]], ys = [want[1], from[1]];
     placed.forEach(function (o) {
-      [[want[0], o.y - h - 8], [want[0], o.y + o.h + 8], [o.x - w - 8, want[1]], [o.x + o.w + 8, want[1]]].forEach(function (cand) {
-        var at = fit(cand[0], cand[1], w, h);
-        if (clash(at[0], at[1], w, h, placed)) return;
-        var d = Math.abs(at[0] - want[0]) + Math.abs(at[1] - want[1]);
-        if (d < bd) { bd = d; best = at; }
+      xs.push(o.x - w - 8, o.x + o.w + 8);
+      ys.push(o.y - h - 8, o.y + o.h + 8);
+    });
+    xs.forEach(function (tryX) {
+      ys.forEach(function (tryY) {
+        var at = fit(tryX, tryY, w, h), d = Math.abs(at[0] - from[0]) + Math.abs(at[1] - from[1]);
+        if (d < bd && !clash(at[0], at[1], w, h, placed)) { bd = d; best = at; }
       });
     });
     return best || want;
@@ -2808,7 +2824,7 @@
     var a = b.at();
     if (!a) return;
     var ax = OX + a.x * U, ay = a.y * U;
-    var size = clamp(U * 3.4, 13, 22);
+    var size = clamp(U * 3.4, 13, 28);
     c.font = size + "px " + T.display;
     var lines = wrapBy(function (t) { return t.length; }, b.text.toUpperCase(), 20);
     var tw = 0;
@@ -2824,17 +2840,31 @@
     if (b.key === "last") hudBoxes().forEach(function (r) {
       if (ax < r.left - 20 && wantX + bw > r.left - 8 && wantY < r.bottom + 4) wantX = r.left - 8 - bw;
     });
-    // it stays where it's put for as long as it can, or it's hard to read
     var taken = placed.concat([face]), spot = null;
-    if (b.off) {
-      spot = fit(ax + b.off[0], ay + b.off[1], bw, bh);
-      if (Math.abs(spot[0] - ax - b.off[0]) + Math.abs(spot[1] - ay - b.off[1]) > 2 || clash(spot[0], spot[1], bw, bh, taken)) spot = null;
+    // whoever's leaning in by the recipe keeps off its words, and off where
+    // they're about to stop (ending)
+    if (b.key === "lean" && G.recipe.y - G.scroll < 40) {
+      var top = (Math.min(HY + G.recipe.y - G.scroll, VH * 0.5 - 23) + 4.5) * U;
+      taken.push({ x: OX + 8 * U, y: top, w: 84 * U, h: H - top });
     }
-    if (!spot) spot = placeBubble(clamp(wantX, 4, W - bw - 4), wantY, bw, bh, taken);
+    // it stays where it's put for as long as it can, or it's hard to read, and
+    // the hand can brush past it. If it's ended up nowhere near who's talking,
+    // it goes back once there's room
+    var home = fit(wantX, wantY, bw, bh);
+    if (!b.off) spot = placeBubble(home, null, bw, bh, taken);
+    else {
+      spot = fit(ax + b.off[0], ay + b.off[1], bw, bh);
+      var gap = Math.max(0, face.x - spot[0] - bw, spot[0] - face.x - face.w) + Math.max(0, face.y - spot[1] - bh, spot[1] - face.y - face.h);
+      if (!clash(spot[0], spot[1], bw, bh, placed.slice(0, 1))) b.clear = b.t;
+      if (b.key === "photo" && spot[1] > ay + b.off[1] + 0.5) {
+        // a photo scrolling up under the HUD takes its bubble with it
+        b.life = Math.min(b.life, b.t + 0.3);
+        spot = [ax + b.off[0], ay + b.off[1]];
+      } else if (gap > 40 && !clash(home[0], home[1], bw, bh, taken)) spot = home;
+      else if (b.t - b.clear > 0.3 || clash(spot[0], spot[1], bw, bh, taken.slice(1))) spot = placeBubble(home, spot, bw, bh, taken);
+    }
     b.off = [spot[0] - ax, spot[1] - ay];
     var bx = spot[0], by = spot[1];
-    // a photo scrolling up under the HUD takes its bubble with it
-    if (b.key === "photo" && by > wantY + 2) b.life = Math.min(b.life, b.t + 0.3);
     placed.push({ x: bx, y: by, w: bw, h: bh });
     var tailX = clamp(ax, bx + 12, bx + bw - 12);
     var pop = shell.reduceMotion ? 1 : clamp(b.t * 8, 0, 1);
@@ -2864,8 +2894,8 @@
     c.globalAlpha = 1;
   }
 
-  // What speech bubbles keep clear of, in CSS pixels: the fist, the row of
-  // buttons on a banner you're at, and the callout that's showing
+  // What speech bubbles keep clear of, in CSS pixels: the fist (always first),
+  // the row of buttons on a banner you're at, and the callout that's showing
   var calloutEl = null, calloutBox = null;
   function keepClear() {
     var at = handSpot(), out = [{ x: OX + (at.x - 8) * U, y: (at.y - 24) * U, w: 16 * U, h: 26 * U }];
@@ -2877,7 +2907,7 @@
       calloutBox = null;
       if (el) {
         var base = root.getBoundingClientRect(), box = el.parentNode.getBoundingClientRect();
-        var w = el.offsetWidth + 16, h = el.offsetHeight + 12;
+        var w = el.offsetWidth + 8, h = el.offsetHeight + 12;
         calloutBox = { x: box.left - base.left + (box.width - w) / 2, y: box.top - base.top - 6, w: w, h: h };
       }
     }
