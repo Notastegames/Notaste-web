@@ -71,7 +71,7 @@
       clear: "Some of them are in space now. They send their love. It takes a while." },
     { rival: "loudspeaker", target: 300, time: 105, pits: 2, plinth: "Our god. Louder.",
       clear: "Nobody remembers what the shouting was about. Everyone agrees with it." },
-    { rival: "sea", target: 350, time: 110, pits: 1, plinth: "Our god. Wetter.", old: 1,
+    { rival: "sea", target: 330, time: 110, pits: 1, plinth: "Our god. Wetter.", old: 1,
       clear: "The statue's feet are wet. Nobody's mentioned it." },
     { rival: "office", target: 380, time: 115, pits: 1, plinth: "Our god. Approved.", old: 1,
       clear: "Permit filed. The statue is now officially a statue." },
