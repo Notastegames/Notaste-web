@@ -243,7 +243,10 @@ About three seconds the first time in a visit, about one second after that (titl
 | The office | On Mute's everyone else: the men, the women | Zak, Evie | same |
 | Sam | You, in On Mute. One word, a few takes: "Yep." | Reece, easygoing | same |
 | Gaz, Lorraine, Derek | Heavy Traffic's rivals, every line they have | Zak, full of himself; Gee Louise, outraged; Gerald, indignant | `games/heavy-traffic/voice/` |
-| Space Billionaire | Scrubbed, every line he has. A type, never a sound-alike of anyone | Posh Josh, smug and pleased with himself; off air, furious through gritted teeth | `games/scrubbed/voice/` |
+| Space Billionaire | Scrubbed and Thonglets' rocket, every line he has. A type, never a sound-alike of anyone | Posh Josh, smug and pleased with himself; off air, furious through gritted teeth | `games/scrubbed/voice/`, `games/thonglets/voice/` |
+| The Thonglets | Thonglets, every line the crowd has | Alfwyn, small, earnest and delighted, in five sizes (the same takes, a touch higher or lower) | `games/thonglets/voice/` |
+| The Priest | Thonglets | Grimblewood Thornwhisker, pompous, oily and in no hurry | same |
+| The Landlord, the Feed, the Loudspeaker, the Planning Office | Thonglets' other rival gods | Timothy Pemberton, posh and unbothered; Laura, far too keen, out of a phone's speaker; Jase, enjoying his megaphone; Daniel, the Clerk's voice, because it's that sort of office | same |
 | The Gaffer, Legal | Slop Cannon's boss; Terms and Conditions' lawyer | Jase, loud and pompous | `games/slop-cannon/voice/`, `games/terms-and-conditions/voice/` |
 | The Moderator | Slop Cannon | George, weary | `games/slop-cannon/voice/` |
 | The mascots | Terms and Conditions' app mascots | Alfwyn, small and squeaky | `games/terms-and-conditions/voice/` |
@@ -353,7 +356,9 @@ How they look and how a smite, a pit and a notice work are in sections 6, 7 and 
 
 **Words on the field.** Nothing is under 12px on screen: every size goes through `px()`, and a plinth with no room for its whole line just says "Our god". A stamp lands on what it's about, clear of the HUD: a tier on top of the building work, "Faith: tested" on the pit, "Permit: approved" on the Office.
 
-**Who says what.** Lines come off shuffled piles, so nobody hears one again until the rest of its pile is used up. Things that happen every second or two (a fee, a brick taken for rent, somebody left behind or falling over) get a remark every few seconds at most. A moment that comes round again and again in a run (boarding, the Landlord's return, a rival smitten, a permit stamped) has two or three lines to itself.
+**Who says what.** Lines come off shuffled piles, so nobody hears one again until the rest of its pile is used up. Things that happen every second or two (a fee, a brick taken for rent, somebody left behind or falling over) get a remark every few seconds at most. A moment that comes round again and again in a run (boarding, the Landlord's return, a rival smitten, a permit stamped) has two or three lines to itself. The Priest only ever says the Priest's lines.
+
+**Who's heard.** Every line is recorded (section 9), but a whole congregation talking at once is a racket, so what's heard is rationed and the rest stays written down: somebody's talking for a bit over a third of a run. One voice at a time, with a few seconds' quiet between them. A big moment is always said out loud (a god turning up or being smitten, a launch, a permit, the statue finished). Other news needs a gap to come along inside a second or two, and a remark or idle chat needs it to have been quiet for a while already. A line you've heard this run drops a place, which leaves room for one you haven't. People finish what they're saying, and the bubble stays up until they do, unless something happens to them: smite a god mid-sentence and it breaks off to complain. Only the Loudspeaker talks over anybody. Voices come from where people are standing, a little to the left or the right. When a statue's finished, either a Thonglet says something nice about it or the Priest mentions money (a stage each, in turns), and the next screen waits for them, for three and a half seconds at most. A new or reworded line needs its file in the same pull request, because the game asks for every line it has.
 
 ### Heavy Traffic
 
